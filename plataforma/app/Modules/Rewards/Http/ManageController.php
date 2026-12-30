@@ -80,7 +80,7 @@ final readonly class ManageController
             'minutes' => ['nullable', 'integer', 'between:1,60'], 'points' => ['required', 'integer', 'between:0,500'],
             'badge.name' => ['required', 'string', 'max:40'], 'badge.drawing' => ['required', Rule::in(Medal::DRAWINGS)], 'badge.color' => ['required', 'integer', 'between:1,'.Medal::COLORS],
         ], [
-            'title.*' => 'Escribe un nombre, en hasta 50 letras.', 'description.*' => 'Usa hasta 120 letras.', 'topic_ids.*' => 'Elige de 1 a 4 temas.', 'level.*' => 'Elige un nivel.',
+            'title.*' => 'Escribe un nombre, en hasta 50 letras.', 'description.*' => 'Usa hasta 120 letras.', 'topic_ids.*' => 'Elige de 1 a 4 categorías.', 'level.*' => 'Elige un nivel.',
             'questions.*' => 'Escribe un número de 3 a 20.', 'goal.*' => 'Escribe un número de 10 a 100.', 'minutes.*' => 'Escribe un número de 1 a 60, o déjalo vacío.', 'points.*' => 'Escribe un número de 0 a 500.',
             'badge.name.*' => 'Escribe el nombre de la insignia, en hasta 40 letras.', 'badge.*' => 'Elige un dibujo y un color.',
         ]);

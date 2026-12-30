@@ -119,9 +119,9 @@ export const texts = {
         'Para los términos del curso, y que el alumno también aporte los suyos. A diferencia de ponerlos en una «Página», aquí se buscan por palabra y crecen con el curso. Por ejemplo: el vocabulario técnico que aparece en las normas.',
       LIVE: 'Para una clase por Zoom, Meet o Teams con su fecha, que queda en el calendario del alumno. A diferencia de pegar el enlace en un «Texto», avisa cuándo es y recuerda que se acerca. Por ejemplo: la asesoría de los miércoles antes del examen.',
       ACTIVITY:
-        'Para que practiquen lo recién visto con preguntas que eliges tú una por una de tu banco, sin que cuenten para la nota. A diferencia de «Práctica por niveles», donde eliges temas y el alumno decide hasta dónde llegar; y de «Cuestionario», que lleva tiempo, intentos y nota. Por ejemplo: seis preguntas al terminar la clase de fracciones, sin presión.',
+        'Para que practiquen lo recién visto con preguntas que eliges tú una por una de tu banco, sin que cuenten para la nota. A diferencia de «Práctica por niveles», donde eliges una categoría y el alumno decide hasta dónde llegar; y de «Cuestionario», que lleva tiempo, intentos y nota. Por ejemplo: seis preguntas al terminar la clase de fracciones, sin presión.',
       PRACTICE:
-        'Para que cada alumno practique a su ritmo: eliges el tema y el nivel de partida, y el sistema le sirve preguntas mientras quiera seguir. A diferencia de «Actividad interactiva», donde las preguntas las eliges tú y son las mismas para todos. Por ejemplo: dejar abierto el tema del examen de admisión para que practiquen en vacaciones.',
+        'Para que cada alumno practique a su ritmo: eliges la categoría y el nivel de partida, y el sistema le sirve preguntas mientras quiera seguir. A diferencia de «Actividad interactiva», donde las preguntas las eliges tú y son las mismas para todos. Por ejemplo: dejar abierta la categoría del examen de admisión para que practiquen en vacaciones.',
       QUIZ: 'Para evaluar con nota, con su tiempo y sus intentos. A diferencia de «Actividad interactiva» y «Práctica», que son para practicar, esto cuenta para el promedio. Por ejemplo: el examen de la unidad, treinta minutos y un solo intento.',
       TASK: 'Para que entreguen un archivo y tú lo califiques con comentarios. A diferencia del «Cuestionario», que se corrige solo, aquí lees cada trabajo. Por ejemplo: el informe de laboratorio en PDF, con fecha de cierre.',
       SCORM:
@@ -494,6 +494,7 @@ export const texts = {
     comments: 'Permitir comentarios',
     completion: 'Se completa',
     passes: 'Al aprobarlo',
+    passesVideo: 'Al aprobar sus preguntas',
     sent: 'Al entregarlo, con cualquier nota',
     minPercent: 'Con qué porcentaje',
     minPercentHint: 'De 1 a 100. Vacío: la nota de aprobar del curso.',
@@ -509,7 +510,7 @@ export const texts = {
       ACTIVITY: 'Al terminar la actividad',
       QUIZ: 'Al enviar el cuestionario',
       TASK: 'Al entregar la tarea',
-      PRACTICE: 'Al terminar una práctica de ese tema y nivel',
+      PRACTICE: 'Al terminar una práctica de esa categoría y nivel',
       WALL: 'Al publicar en el muro',
       GLOSSARY: 'Al agregar una palabra; si no se puede, al abrirlo',
       CHOICE: 'Al votar',
@@ -537,7 +538,7 @@ export const texts = {
       noQuestions: 'Agrega una pregunta para verla aquí.',
       random: (n: number) =>
         n === 1 ? 'Además, 1 pregunta al azar.' : `Además, ${String(n)} preguntas al azar.`,
-      noTopic: 'Elige el tema y el nivel para verlo aquí.',
+      noTopic: 'Elige la categoría y el nivel para verlo aquí.',
       noFile: 'Sube un archivo para verlo aquí.',
       noLink: 'Escribe la dirección para verlo aquí.',
       pauses: (n: number) =>
@@ -547,11 +548,11 @@ export const texts = {
     },
   },
   practice: {
-    topic: 'Tema',
-    choose: 'Elige un tema',
+    topic: 'Categoría',
+    choose: 'Elige una categoría',
     level: 'Nivel',
     chooseLevel: 'Elige un nivel',
-    hint: 'Se da por terminada al responder una práctica de ese tema en ese nivel. El alumno puede seguir con los niveles que vienen.',
+    hint: 'Se da por terminada al responder una práctica de esa categoría en ese nivel. El alumno puede seguir con los niveles que vienen.',
     none: 'Todavía no hay preguntas publicadas para practicar. Créalas en el banco de este curso.',
   },
   certificate: 'El alumno ve aquí qué le falta y, al cumplirlo, su certificado.',
@@ -754,6 +755,7 @@ export const texts = {
     shorter: 'Verlo más chico',
     openLink: 'Abrir enlace',
     openWindow: 'Ver aquí',
+    openApart: 'Abrir aparte',
     notSeen: '¿No se ve? Ábrelo aparte',
     wordImages: (n: number) =>
       n === 1

@@ -97,13 +97,13 @@ export function HowToPay({ instructions }: { instructions: string | null }) {
   return (
     <form onSubmit={form.onSubmit} noValidate className={card}>
       <h2 className="text-2xl font-bold">{t.howToPay}</h2>
-      <p className="text-muted">{t.howToPayHint}</p>
+      <p className="text-muted">{t.howToPayHint()}</p>
       {form.message && <Notice>{form.message}</Notice>}
       <TextArea
         label={t.howToPayField}
         rows={4}
         maxLength={1000}
-        placeholder={t.howToPayPlaceholder}
+        placeholder={t.howToPayPlaceholder()}
         value={text}
         error={form.fields.instructions}
         onChange={(e) => {

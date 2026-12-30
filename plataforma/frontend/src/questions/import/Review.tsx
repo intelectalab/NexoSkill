@@ -15,7 +15,7 @@ import { categoryOptions } from '../categories';
 import type { License } from '../images';
 import { texts } from '../texts';
 import { Compared } from './Card';
-import { Saved } from './Saved';
+import { Saved, type Taken } from './Saved';
 import { gather, keyOf, type Listed, type Settings, type Source, withTrait } from './sources';
 
 const t = texts.import.review;
@@ -45,7 +45,7 @@ export function Review({
   sources,
   busy,
   saved,
-  onUndo,
+  onUndone,
   settings,
   onSettings,
   choices,
@@ -61,9 +61,9 @@ export function Review({
   sources: Source[];
   /** Qué se está leyendo o guardando. */
   busy: string | null;
-  saved: number;
-  /** Quitar lo que se acaba de guardar. */
-  onUndo: (() => Promise<void>) | null;
+  saved: Taken | null;
+  /** Se quitó lo que se acababa de guardar. */
+  onUndone: (next: Taken) => void;
   settings: Settings;
   onSettings: (next: Settings) => void;
   choices: Choices;
@@ -74,7 +74,7 @@ export function Review({
   fixed: ReadonlySet<string>;
   onFix: (key: string, question: UnreadQuestion) => void;
   onSave: () => void;
-  onDrafts: (published: boolean) => void;
+  onDrafts: ((published: boolean) => void) | undefined;
   onClear: () => void;
 }) {
   const [seeing, setSeeing] = useState<Seeing | null>(null);
@@ -152,9 +152,7 @@ export function Review({
           {busy}
         </p>
       )}
-      {saved > 0 && !busy && (
-        <Saved count={saved} published={settings.publish} onDrafts={onDrafts} onUndo={onUndo} />
-      )}
+      {saved && !busy && <Saved taken={saved} onChange={onUndone} onSee={onDrafts} />}
       {exams}
       {noted.length > 0 && (
         <ul className="bg-warn-soft grid gap-2 rounded-xl px-4 py-3">
@@ -306,13 +304,7 @@ export function Review({
       )}
       {toSave > 0 && (
         <div className="grid gap-1">
-          <Check
-            checked={settings.publish}
-            onChange={(e) => onSettings({ ...settings, publish: e.target.checked })}
-          >
-            <span className="block font-semibold">{t.publish}</span>
-            <span className="text-muted block">{t.publishHint}</span>
-          </Check>
+          <Publish settings={settings} onSettings={onSettings} />
           <More used={settings.level !== ''}>
             <div className="grid gap-1 sm:max-w-md">
               <Select
@@ -352,8 +344,26 @@ export function Review({
   );
 }
 
-/** Las que trae el archivo y no están en el banco: todas a la vista, y ninguna se crea sin que se pueda cambiar. */
-function NewCategories({
+export function Publish({
+  settings,
+  onSettings,
+}: {
+  settings: Settings;
+  onSettings: (next: Settings) => void;
+}) {
+  return (
+    <Check
+      checked={settings.publish}
+      onChange={(e) => onSettings({ ...settings, publish: e.target.checked })}
+    >
+      <span className="block font-semibold">{t.publish}</span>
+      <span className="text-muted block">{t.publishHint}</span>
+    </Check>
+  );
+}
+
+/** Las que trae el archivo o el texto y no están en el banco: todas a la vista, y ninguna se crea sin que se pueda cambiar. */
+export function NewCategories({
   bank,
   list,
   settings,

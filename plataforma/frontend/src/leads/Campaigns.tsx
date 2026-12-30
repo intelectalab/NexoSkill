@@ -14,7 +14,7 @@ import { TextEditor } from '../ui/TextEditor';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { countryNames } from '../countries';
-import { type Filters, filterQuery } from './api';
+import { type Filters, filterQuery, type LeadsApi } from './api';
 
 type Channel = 'EMAIL' | 'WHATSAPP';
 interface Audience {
@@ -56,13 +56,15 @@ export const campaignTexts = {
   channels: { EMAIL: 'Correo, desde aquí', WHATSAPP: 'WhatsApp, con tu herramienta' },
   subject: 'Asunto',
   body: 'Mensaje',
-  bodyHint:
-    'Con {nombre} se saluda a cada uno. Lleva el logo de tu institución y, al final, cómo darse de baja.',
+  bodyHint: 'Con {nombre} se saluda a cada uno. Al final lleva cómo darse de baja.',
   send: (n: number) => (n === 1 ? 'Enviar a 1' : `Enviar a ${String(n)}`),
   sentTo: (n: number) => `Va en camino a ${people(n)}.`,
   name: 'Nombre de la campaña',
   whatsapp:
     'Descargas la lista con los teléfonos completos y la subes a tu herramienta de WhatsApp. Aquí queda anotado a quién se le escribió.',
+  whatsappLeave:
+    'Cada contacto trae su «Enlace de baja». Termina tu mensaje así, y quien ya no quiera recibirlos se da de baja solo:',
+  whatsappEnd: 'Si no quieres más mensajes, responde BAJA o entra aquí: {Enlace de baja}',
   take: (n: number) => (n === 1 ? 'Descargar 1 contacto' : `Descargar ${String(n)} contactos`),
   taken:
     'La lista se descargó. Cuando tengas la respuesta de tu herramienta, súbela en «Enviadas».',
@@ -78,9 +80,10 @@ export const campaignTexts = {
       .join(' · '),
   list: 'Ver la lista',
   results: 'Subir resultados',
-  resultsHint: 'Un Excel o CSV con «Teléfono» y «Resultado»: entregado, respondió o no entregado.',
-  matched: (n: number, unknown: number) =>
-    `Se anotó en ${n === 1 ? '1 ficha' : `${String(n)} fichas`}.${unknown > 0 ? ` ${String(unknown)} filas no eran de esta campaña.` : ''}`,
+  resultsHint:
+    'Un Excel o CSV con «Teléfono» y «Resultado»: entregado, respondió, no entregado o baja. A quien pidió la baja no se le vuelve a escribir.',
+  matched: (n: number, unknown: number, gone: number) =>
+    `Se anotó en ${n === 1 ? '1 ficha' : `${String(n)} fichas`}.${gone > 0 ? ` ${gone === 1 ? '1 pidió' : `${String(gone)} pidieron`} la baja: ya no se les escribe.` : ''}${unknown > 0 ? ` ${String(unknown)} filas no eran de esta campaña.` : ''}`,
   phones: {
     warn: (n: number) =>
       n === 1
@@ -103,10 +106,12 @@ const t = campaignTexts;
 
 /** Escribirle a muchos a la vez, solo a quien se puede; y lo que ya se envió. */
 export function Campaigns({
+  api,
   filters,
   onSent,
   onClose,
 }: {
+  api: LeadsApi;
   filters: Filters;
   onSent: () => void;
   onClose: () => void;
@@ -129,13 +134,17 @@ export function Campaigns({
             </button>
           ))}
         </div>
-        {tab === 'new' ? <New filters={filters} onSent={onSent} /> : <History />}
+        {tab === 'new' ? (
+          <New api={api} filters={filters} onSent={onSent} />
+        ) : (
+          <History api={api} />
+        )}
       </div>
     </Dialog>
   );
 }
 
-function New({ filters, onSent }: { filters: Filters; onSent: () => void }) {
+function New({ api, filters, onSent }: { api: LeadsApi; filters: Filters; onSent: () => void }) {
   const [channel, setChannel] = useState<Channel>('EMAIL');
   const [name, setName] = useState('');
   const [body, setBody] = useState('');
@@ -145,7 +154,7 @@ function New({ filters, onSent }: { filters: Filters; onSent: () => void }) {
     (signal) =>
       request<{ data: Audience }>(
         'GET',
-        `/sales/leads/campaigns/audience?${query}&channel=${channel}`,
+        `${api.base}/campaigns/audience?${query}&channel=${channel}`,
         { signal },
       ).then((r) => r.data),
     `${query}/${channel}`,
@@ -154,10 +163,10 @@ function New({ filters, onSent }: { filters: Filters; onSent: () => void }) {
   const form = useSubmit(async () => {
     const { data } = await request<{ data: { id: string | null; count: number } }>(
       'POST',
-      `/sales/leads/campaigns?${query}`,
+      `${api.base}/campaigns?${query}`,
       { body: { channel, name, body: mail ? body : null } },
     );
-    if (data.id) location.assign(hrefOf(`/api/v1/sales/leads/campaigns/${data.id}/sheet`));
+    if (data.id) location.assign(hrefOf(`/api/v1${api.base}/campaigns/${data.id}/sheet`));
     setDone(mail ? t.sentTo(data.count) : t.taken);
     onSent();
   });
@@ -211,7 +220,11 @@ function New({ filters, onSent }: { filters: Filters; onSent: () => void }) {
           error={form.fields.body}
         />
       ) : (
-        <p>{t.whatsapp}</p>
+        <div className="grid gap-2">
+          <p>{t.whatsapp}</p>
+          <p>{t.whatsappLeave}</p>
+          <p className="bg-soft rounded-xl px-4 py-3">{t.whatsappEnd}</p>
+        </div>
       )}
       <Button
         type="submit"
@@ -224,12 +237,12 @@ function New({ filters, onSent }: { filters: Filters; onSent: () => void }) {
   );
 }
 
-function History() {
+function History({ api }: { api: LeadsApi }) {
   const [said, setSaid] = useState<Record<string, string>>({});
   const [version, setVersion] = useState(0);
   const [sent, error] = useLoad(
     (signal) =>
-      request<{ data: Sent[] }>('GET', '/sales/leads/campaigns', { signal }).then((r) => r.data),
+      request<{ data: Sent[] }>('GET', `${api.base}/campaigns`, { signal }).then((r) => r.data),
     String(version),
   );
   const upload = async (id: string, file: File) => {
@@ -237,12 +250,10 @@ function History() {
     body.set('file', file);
     const say = (text: string) => setSaid((now) => ({ ...now, [id]: text }));
     try {
-      const { data } = await request<{ data: { matched: number; unknown: number } }>(
-        'POST',
-        `/sales/leads/campaigns/${id}/results`,
-        { body },
-      );
-      say(t.matched(data.matched, data.unknown));
+      const { data } = await request<{
+        data: { matched: number; unknown: number; gone: number };
+      }>('POST', `${api.base}/campaigns/${id}/results`, { body });
+      say(t.matched(data.matched, data.unknown, data.gone));
       setVersion((n) => n + 1);
     } catch (e) {
       const problem = e as { message: string; fields?: Record<string, string> };
@@ -267,7 +278,7 @@ function History() {
                 <p>{t.line(one)}</p>
                 <div className="flex flex-wrap items-center gap-4">
                   <a
-                    href={hrefOf(`/api/v1/sales/leads/campaigns/${one.id}/sheet`)}
+                    href={hrefOf(`/api/v1${api.base}/campaigns/${one.id}/sheet`)}
                     download
                     className="text-brand-ink inline-flex min-h-11 items-center font-semibold underline"
                   >
@@ -306,10 +317,12 @@ function History() {
 
 /** Los teléfonos de antes, que no dicen de qué país son. */
 export function Phones({
+  api,
   country: usual,
   onDone,
   onClose,
 }: {
+  api: LeadsApi;
   country: string;
   onDone: () => void;
   onClose: () => void;
@@ -323,7 +336,7 @@ export function Phones({
     (signal) =>
       request<{ data: { id: string; name: string; phone: string }[] }>(
         'GET',
-        '/sales/leads/phones',
+        `${api.base}/phones`,
         { signal },
       ).then((r) => r.data),
     String(version),
@@ -332,7 +345,7 @@ export function Phones({
   const save = useSubmit(async () => {
     const { data } = await request<{ data: { done: number; wrong: number } }>(
       'PUT',
-      '/sales/leads/phones',
+      `${api.base}/phones`,
       { body: { country, ids } },
     );
     onDone();

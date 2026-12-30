@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Certificates;
 
 use App\Modules\Assessment\Domain\Events\GradeChanged;
+use App\Modules\Certificates\Application\CarryCertificates;
+use App\Modules\Certificates\Application\Contracts\CertificateParcels;
 use App\Modules\Certificates\Application\Contracts\IssuedCertificates;
 use App\Modules\Certificates\Application\CopySettings;
 use App\Modules\Certificates\Application\IssuedLookup;
@@ -31,6 +33,7 @@ final class CertificatesServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(IssuedCertificates::class, IssuedLookup::class);
+        $this->app->bind(CertificateParcels::class, CarryCertificates::class);
         $this->app->tag([Layouts::class], ImageUse::TAG);
     }
 

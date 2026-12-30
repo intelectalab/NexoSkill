@@ -6,17 +6,17 @@ import { Loaded } from '../ui/Loaded';
 import { Select } from '../ui/Select';
 import { useLoad } from '../ui/useLoad';
 import { useSay } from '../template';
-import { reports } from './api';
+import { reports, type Whose } from './api';
 import { texts } from './texts';
 
 const t = texts.rhythm;
 
-/** Cuánto terminan por semana y a qué hora entran. */
-export function Rhythm({ courseId }: { courseId: string }) {
+/** Cuánto terminan por semana, a qué hora entran y en cuántos días terminan el curso. */
+export function Rhythm({ courseId, whose }: { courseId: string; whose: Whose }) {
   const [days, setDays] = useState('90');
   const [data, error] = useLoad(
-    (signal) => reports.grades(courseId, '', Number(days), signal),
-    days,
+    (signal) => reports.grades(courseId, whose, Number(days), signal),
+    days + JSON.stringify(whose),
   );
   const say = useSay();
   return (
@@ -31,8 +31,9 @@ export function Rhythm({ courseId }: { courseId: string }) {
         />
       </header>
       <Loaded value={data} error={error}>
-        {({ finished, visits }) => (
+        {({ finished, visits, days: took }) => (
           <div className="grid items-start gap-6 lg:grid-cols-2">
+            <p className="text-lg lg:col-span-2">{took === null ? t.unfinished : t.took(took)}</p>
             <div className="border-line bg-surface grid min-w-0 gap-3 rounded-2xl border p-4">
               <h3 className="text-lg font-bold">{t.finished}</h3>
               <TrendChart name={t.finished} trend={finished} show={String} />

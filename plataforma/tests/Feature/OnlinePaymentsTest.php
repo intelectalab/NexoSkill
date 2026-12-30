@@ -162,6 +162,8 @@ it('si se corta la respuesta, no se cobra otra vez: se le pregunta a Culqi', fun
     $this->school->call('POST', "/purchases/$order/payment", ['method' => 'YAPE', 'reference' => '1'])->assertJsonValidationErrorFor('order');
     expect($this->school->call('POST', "/catalog/{$this->course}", ['parts' => 2])->assertCreated()->json('data.id'))->toBe($order);
     ($this->as)('admin');
+    // Quien cobra sabe en qué cuenta buscarlo
+    $this->school->call('GET', '/sales?status=PENDING')->assertJsonPath('data.0.checking', true)->assertJsonPath('data.0.gateway', 'CULQI');
     $this->school->call('POST', "/sales/$order/annul", ['reason' => 'x'])->assertJsonValidationErrorFor('order');
     $this->school->call('DELETE', '/sales/online')->assertJsonValidationErrorFor('public_key');
 

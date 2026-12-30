@@ -4,7 +4,7 @@ import { Button } from '../ui/Button';
 import { csv, download } from '../ui/csv';
 import { Loaded } from '../ui/Loaded';
 import { useLoad } from '../ui/useLoad';
-import { type CompletionGrid as Data, reports } from './api';
+import { type CompletionGrid as Data, reports, type Whose } from './api';
 import { texts } from './texts';
 
 const t = texts.grid;
@@ -36,8 +36,11 @@ const sheet = (data: Data) =>
   ]);
 
 /** Cada alumno contra cada actividad. Se desliza de lado; el nombre no se mueve. */
-export function Grid({ courseId }: { courseId: string }) {
-  const [data, error] = useLoad((signal) => reports.grid(courseId, signal), courseId);
+export function Grid({ courseId, whose }: { courseId: string; whose: Whose }) {
+  const [data, error] = useLoad(
+    (signal) => reports.grid(courseId, whose, signal),
+    courseId + JSON.stringify(whose),
+  );
   return (
     <section className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
       <header className="flex flex-wrap items-end justify-between gap-3">

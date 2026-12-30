@@ -44,7 +44,7 @@ final class ReadExam implements ShouldBeEncrypted, ShouldQueue
         $context->runForTenant($this->tenantId, fn () => $context->elevate(function () use ($provider, $credits): void {
             try {
                 $file = $this->mime === null ? null : new Attachment($this->mime, (string) self::disk()->get(self::path($this->tenantId, $this->jobId)));
-                $answer = $provider->ask(new Ask('READ', Prompts::exam($this->most), $file === null ? Prompts::examText($this->text) : 'Copia las preguntas de este examen.', ExamText::schema(), 24000, $file));
+                $answer = $provider->ask(new Ask('READ', Prompts::exam($this->most, Place::here()), $file === null ? Prompts::examText($this->text) : 'Copia las preguntas de este examen.', ExamText::schema(), 24000, $file));
             } catch (AiFailed $e) {
                 $e->spent && $credits->note($this->jobId, 'READ', $e->spent, Prompts::VERSION);
                 report($e);

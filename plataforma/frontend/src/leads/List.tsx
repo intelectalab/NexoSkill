@@ -4,8 +4,8 @@ import { ago, day, plainDay } from '../dates';
 import { hrefOf } from '../router';
 import { Tag } from '../participation/common';
 import { Button } from '../ui/Button';
-import { Check } from '../ui/Check';
-import { Dialog } from '../ui/Dialog';
+import { Columns } from '../ui/Columns';
+import { ownColumn, ownColumnId, useColumns } from '../ui/useColumns';
 import { Field } from '../ui/Field';
 import { Link } from '../ui/Link';
 import { Select } from '../ui/Select';
@@ -18,18 +18,8 @@ import { texts, type Whose } from './texts';
 
 const t = texts.list;
 type Key = keyof typeof t.column;
-const FIRST: Key[] = ['contact', 'size', 'amount', 'stage', 'next', 'source'];
+const FIRST: string[] = ['contact', 'size', 'amount', 'stage', 'next', 'source'];
 const KEEP = 'nexoskill.prospectos.columnas';
-
-function saved(): Key[] {
-  try {
-    const kept: unknown = JSON.parse(localStorage.getItem(KEEP) ?? '');
-    if (Array.isArray(kept)) return kept.filter((k): k is Key => String(k) in t.column);
-  } catch {
-    // Sin nada guardado, las de siempre
-  }
-  return FIRST;
-}
 
 /** Todos en una tabla, para comparar y para cambiar varios a la vez. */
 export function List({
@@ -45,23 +35,33 @@ export function List({
   whose: Whose;
   onChanged: (said: string) => void;
 }) {
-  const [columns, setColumns] = useState(saved);
-  const [choosing, setChoosing] = useState(false);
+  const [columns, setColumns] = useColumns(KEEP, FIRST);
   const [picked, setPicked] = useState<string[]>([]);
   const [doing, setDoing] = useState<Bulk['do'] | null>(null);
   // Un cambio de filtro o de página deja fuera a quien ya no se ve
   const chosen = leads.filter((l) => picked.includes(l.id)).map((l) => l.id);
   const all = chosen.length === leads.length;
-  const name = (key: Key) => (key === 'amount' ? texts.words[whose].monthly : t.column[key]);
-  const usable = (Object.keys(t.column) as Key[]).filter(
-    (k) => k !== 'size' || whose === 'platform',
-  );
-  const shown = usable.filter((k) => columns.includes(k));
-  const cell = (lead: Lead, key: Key): ReactNode => {
+  const fields = setup.fields ?? [];
+  const options: [string, string][] = [
+    ...(Object.keys(t.column) as Key[])
+      .filter((k) => k !== (whose === 'platform' ? 'company' : 'size'))
+      .map((k): [string, string] => [k, k === 'amount' ? texts.words[whose].monthly : t.column[k]]),
+    ...fields.map((f): [string, string] => [ownColumn(f.id), f.name]),
+  ];
+  const shown = options.filter(([k]) => columns.includes(k));
+  const cell = (lead: Lead, column: string): ReactNode => {
+    const own = ownColumnId(column);
+    if (own !== null) {
+      const value = lead.own?.[own];
+      return value && fields.find((f) => f.id === own)?.kind === 'DATE' ? plainDay(value) : value;
+    }
+    const key = column as Key;
     const stage = setup.stages.find((s) => s.id === lead.stage_id);
     switch (key) {
       case 'contact':
         return whose === 'platform' ? underOf(lead, whose) : (lead.phone ?? lead.email);
+      case 'company':
+        return lead.company;
       case 'size':
         return lead.size?.toLocaleString('es-PE');
       case 'amount':
@@ -151,9 +151,7 @@ export function List({
             </a>
           </>
         )}
-        <Button look="plain" className="px-4!" onClick={() => setChoosing(true)}>
-          {t.columns}
-        </Button>
+        <Columns options={options} chosen={columns} onChange={setColumns} />
       </div>
       <div className="border-line bg-surface overflow-x-auto rounded-2xl border max-md:hidden">
         <table className="w-full text-left" aria-label={t.label}>
@@ -163,9 +161,9 @@ export function List({
               <th className="p-3 font-semibold">
                 {whose === 'platform' ? texts.words.platform.interest : texts.name}
               </th>
-              {shown.map((key) => (
+              {shown.map(([key, name]) => (
                 <th key={key} className="p-3 font-semibold">
-                  {name(key)}
+                  {name}
                 </th>
               ))}
             </tr>
@@ -177,7 +175,7 @@ export function List({
                 <th scope="row" className="px-3">
                   {open(lead)}
                 </th>
-                {shown.map((key) => (
+                {shown.map(([key]) => (
                   <td key={key} className="p-3 break-words">
                     {cell(lead, key)}
                   </td>
@@ -195,12 +193,12 @@ export function List({
               {open(lead)}
             </div>
             <dl className="grid gap-1.5 pl-1">
-              {shown.map((key) => {
+              {shown.map(([key, name]) => {
                 const value = cell(lead, key);
                 return (
                   value && (
                     <div key={key} className="flex flex-wrap justify-between gap-x-3">
-                      <dt className="text-muted">{name(key)}</dt>
+                      <dt className="text-muted">{name}</dt>
                       <dd className="min-w-0 break-words">{value}</dd>
                     </div>
                   )
@@ -210,29 +208,6 @@ export function List({
           </li>
         ))}
       </ul>
-      {choosing && (
-        <Dialog title={t.columns} onClose={() => setChoosing(false)}>
-          <div className="grid gap-5">
-            <div className="grid sm:grid-cols-2">
-              {usable.map((key) => (
-                <Check
-                  key={key}
-                  checked={columns.includes(key)}
-                  onChange={(e) => {
-                    const next = e.target.checked
-                      ? [...columns, key]
-                      : columns.filter((k) => k !== key);
-                    setColumns(next);
-                    localStorage.setItem(KEEP, JSON.stringify(next));
-                  }}
-                >
-                  {name(key)}
-                </Check>
-              ))}
-            </div>
-          </div>
-        </Dialog>
-      )}
       {doing && (
         <Several
           what={doing}

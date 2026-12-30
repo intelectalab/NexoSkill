@@ -54,8 +54,7 @@ final readonly class Standings implements CourseStanding
 
     public function of(string $courseId, ?string $studentId = null): array
     {
-        $snapshot = $this->snapshots([$courseId])[$courseId] ?? null;
-        $required = array_column(array_filter($snapshot === null ? [] : self::visible($snapshot), fn (array $i): bool => $i['required']), 'id');
+        $required = $this->required($courseId);
         $people = DB::table('enrollments')->where('course_id', $courseId)->where('status', 'ACTIVE')->when($studentId !== null, fn ($q) => $q->where('student_id', $studentId))->get(['id', 'student_id', 'enrolled_at']);
         $done = DB::table('enrollment_progress')->where('course_id', $courseId)->when($studentId !== null, fn ($q) => $q->where('user_id', $studentId))->get(['enrollment_id', 'item_id'])->groupBy('enrollment_id');
 
@@ -95,6 +94,19 @@ final readonly class Standings implements CourseStanding
         return DB::table('enrollment_progress')->where('course_id', $courseId)->whereIn('user_id', $studentIds)->where('completed_at', '>=', $at)->selectRaw('completed_at as at, 1 as value')->get()->all();
     }
 
+    public function daysToFinish(string $courseId, array $studentIds): array
+    {
+        $required = $this->required($courseId);
+        if ($required === [] || $studentIds === []) {
+            return [];
+        }
+
+        /** @var array<string, int> */
+        return DB::table('enrollments as e')->join('enrollment_progress as p', 'p.enrollment_id', '=', 'e.id')->where('e.course_id', $courseId)->where('e.status', 'ACTIVE')->whereIn('e.student_id', $studentIds)->whereIn('p.item_id', $required)
+            ->groupBy('e.id', 'e.student_id', 'e.enrolled_at', 'e.restarted_at')->havingRaw('count(distinct p.item_id) = ?', [count($required)])
+            ->selectRaw('e.student_id, greatest(1, ceil(extract(epoch from max(p.completed_at) - coalesce(e.restarted_at, e.enrolled_at)) / 86400))::int as days')->pluck('days', 'student_id')->all();
+    }
+
     public function labels(array $courseIds): array
     {
         $teachers = DB::table('course_teachers')->whereIn('course_id', $courseIds)->get(['course_id', 'user_id'])->groupBy('course_id');
@@ -107,6 +119,14 @@ final readonly class Standings implements CourseStanding
     {
         /** @var array<string, int> */
         return DB::table('course_teachers')->groupBy('user_id')->selectRaw('user_id, count(*)::int as total')->pluck('total', 'user_id')->all();
+    }
+
+    /** @return list<string> lo que hay que terminar en la versión publicada */
+    private function required(string $courseId): array
+    {
+        $snapshot = $this->snapshots([$courseId])[$courseId] ?? null;
+
+        return array_column(array_filter($snapshot === null ? [] : self::visible($snapshot), fn (array $i): bool => $i['required']), 'id');
     }
 
     /** @return array<string, string> */

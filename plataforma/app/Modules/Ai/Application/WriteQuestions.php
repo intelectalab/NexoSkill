@@ -11,6 +11,7 @@ use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Throwable;
 
 /** Escribe las preguntas de un pedido, las comprueba y cobra solo las que sirven. */
@@ -51,8 +52,9 @@ final class WriteQuestions implements ShouldBeEncrypted, ShouldQueue
     private function write(TenantContext $context, AiProvider $provider, Credits $credits, WrittenQuestions $bank, CheckQuestions $check): void
     {
         $public = $context->elevate(fn (): string => (string) DB::table('tenant_settings')->value('level'));
+        $at = $context->elevate(Place::here(...));
         try {
-            $answer = $provider->ask(new Ask('WRITE', Prompts::questions($this->order->kinds), Prompts::questionOrder($this->order, $public), QuestionShapes::schema($this->order->kinds)));
+            $answer = $provider->ask(new Ask('WRITE', Prompts::questions($this->order->kinds, $at), Prompts::questionOrder($this->order, $public), QuestionShapes::schema($this->order->kinds)));
         } catch (AiFailed $e) {
             $e->spent && $credits->note($this->jobId, 'WRITE', $e->spent, Prompts::VERSION);
             report($e);
@@ -65,7 +67,9 @@ final class WriteQuestions implements ShouldBeEncrypted, ShouldQueue
         $written = QuestionShapes::read($answer->data, $this->order->kinds, $this->order->count);
         $seen = $bank->look($this->order->bankId, $written);
         if ($seen['ready'] === []) {
-            $credits->settle($this->jobId, [], null, self::FAILED);
+            // Si ninguna sirvió, que se sepa por qué: quizá basta con cambiar el pedido
+            $why = $seen['discarded'][0]['message'] ?? null;
+            $credits->settle($this->jobId, [], null, $why === null ? self::FAILED : 'Ninguna pasó la comprobación, así que no se gastaron créditos. '.Str::limit($why, 200));
 
             return;
         }

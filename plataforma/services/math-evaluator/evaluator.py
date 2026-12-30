@@ -18,8 +18,17 @@ FUNCS = {
     "sin": sp.sin, "sen": sp.sin, "cos": sp.cos, "tan": sp.tan, "asin": sp.asin, "acos": sp.acos,
     "atan": sp.atan, "ln": sp.log, "log": lambda x: sp.log(x, 10), "exp": sp.exp, "sqrt": sp.sqrt, "abs": sp.Abs,
 }
+MAX_FACTORIAL, MAX_COMB = 170, 1000
+# Estas solo cuentan si las sigue un paréntesis: «mod» suelto sigue siendo m·o·d. La misma lista que Formula.php
+CALLED = {
+    "sinh": sp.sinh, "senh": sp.sinh, "cosh": sp.cosh, "tanh": sp.tanh, "asinh": sp.asinh, "acosh": sp.acosh, "atanh": sp.atanh,
+    "floor": sp.floor, "ceil": sp.ceiling, "factorial": sp.factorial, "mod": sp.Mod, "comb": sp.binomial,
+}
+PAIRED = {"mod", "comb"}        # llevan dos datos, separados por una coma
 CONSTS = {"pi": sp.pi, "e": sp.E}
+IMAGINARY = {"i": sp.I, "j": sp.I}      # solo si la pregunta es «Con números complejos»
 TOKEN = re.compile(r"\s*(?:(\d+(?:[.,]\d+)?)|([A-Za-z]+(?:\d+)?)|([-+*/^()]))")
+IN_PAIR = re.compile(r"\s*(?:(\d+(?:\.\d+)?)|([A-Za-z]+(?:\d+)?)|([-+*/^(),]))")     # ahí la coma separa, no es decimal
 UNICODE = {"²": "^2", "³": "^3", "·": "*", "×": "*", "÷": "/", "−": "-", "π": "pi", "√": "sqrt"}
 
 
@@ -27,7 +36,12 @@ class ExpressionError(ValueError):
     """Entrada mal escrita o no permitida. La API responde 422 y no consume el intento."""
 
 
-def _tokens(text: str, variables: set[str]) -> list[str]:
+def _letter(name: str, imaginary: bool = False) -> sp.Symbol:
+    """Con números complejos, una letra puede valer cualquiera de ellos."""
+    return sp.Symbol(name) if imaginary else sp.Symbol(name, real=True)
+
+
+def _tokens(text: str, variables: set[str], constants: dict[str, sp.Expr]) -> list[str]:
     for a, b in UNICODE.items():
         text = text.replace(a, b)
     text = text.replace("**", "^").strip()
@@ -35,8 +49,9 @@ def _tokens(text: str, variables: set[str]) -> list[str]:
         raise ExpressionError("Expresión vacía o demasiado larga")
     out: list[str] = []
     pos = 0
+    pairs: list[bool] = []       # por cada paréntesis abierto, si es de una función con dos datos
     while pos < len(text):
-        m = TOKEN.match(text, pos)
+        m = (IN_PAIR if pairs and pairs[-1] else TOKEN).match(text, pos)
         if not m:
             raise ExpressionError(f"No se admite «{text[pos]}»")
         pos = m.end()
@@ -46,24 +61,29 @@ def _tokens(text: str, variables: set[str]) -> list[str]:
                 raise ExpressionError("Número demasiado largo")
             out.append(num.replace(",", "."))
         elif op:
+            if op == "(":
+                pairs.append(bool(out) and out[-1] in PAIRED)
+            elif op == ")" and pairs:
+                pairs.pop()
             out.append(op)
         else:
             # a0, R1: nombre con número solo si está en la lista. «x2» sigue siendo x por 2.
             name = next((v for v in sorted(variables, key=len, reverse=True) if v[-1].isdigit() and word.endswith(v)), "")
             rest = word[: len(word) - len(name)] if name else word
             letters = rest.rstrip("0123456789")
-            out.extend(_split_word(letters, variables) if letters else [])
+            called = letters == word and text[pos:].lstrip().startswith("(")
+            out.extend(_split_word(letters, variables | set(constants), called) if letters else [])
             out.extend([rest[len(letters):]] if rest[len(letters):] else [])
             out.extend([name] if name else [])
     return out
 
 
-def _split_word(word: str, variables: set[str]) -> list[str]:
+def _split_word(word: str, variables: set[str], called: bool = False) -> list[str]:
     """'xsin' → x, sin. Solo nombres de la lista; lo demás se rechaza."""
     known = sorted(set(FUNCS) | set(CONSTS) | variables, key=len, reverse=True)
     parts, i = [], 0
     while i < len(word):
-        hit = next((k for k in known if word.startswith(k, i)), None)
+        hit = next((k for k in CALLED if called and word[i:] == k), None) or next((k for k in known if word.startswith(k, i)), None)
         if hit is None:
             raise ExpressionError(f"No se admite «{word}»")
         parts.append(hit)
@@ -82,9 +102,17 @@ def _check_size(base: sp.Expr, exp: sp.Expr) -> None:
             raise ExpressionError("Exponente demasiado grande")
 
 
+def _whole(name: str, args: list[sp.Expr]) -> None:
+    """Factoriales y combinaciones son de números enteros, y con tope: uno grande no cabe en la memoria."""
+    limit = MAX_FACTORIAL if name == "factorial" else MAX_COMB
+    for n in (a for a in args if a.is_number):
+        if not n.is_integer or n < 0 or n > limit:
+            raise ExpressionError(f"«{name}» lleva enteros de 0 a {limit}")
+
+
 class _Parser:
-    def __init__(self, toks: list[str], symbols: dict[str, sp.Symbol]):
-        self.t, self.i, self.s, self.depth = toks, 0, symbols, 0
+    def __init__(self, toks: list[str], symbols: dict[str, sp.Symbol], constants: dict[str, sp.Expr]):
+        self.t, self.i, self.s, self.depth, self.constants = toks, 0, symbols, 0, constants
 
     def peek(self) -> str | None:
         return self.t[self.i] if self.i < len(self.t) else None
@@ -125,7 +153,7 @@ class _Parser:
                 if d.is_zero:
                     raise ExpressionError("División entre cero")
                 e = e / d
-            elif p is not None and p not in "+-^)":   # multiplicación implícita: 2x, 3(x+1)
+            elif p is not None and p not in "+-^),":   # multiplicación implícita: 2x, 3(x+1)
                 e = e * self.power()
             else:
                 return e
@@ -164,30 +192,44 @@ class _Parser:
             return sp.Rational(tok)
         if tok in self.s:
             return self.s[tok]
+        if tok in CALLED:
+            self.take("(")
+            args = [self.sum()]
+            if tok in PAIRED:
+                self.take(",")
+                args.append(self.sum())
+            self.take(")")
+            if tok in ("factorial", "comb"):
+                _whole(tok, args)
+            if tok == "mod" and args[1].is_zero:
+                raise ExpressionError("División entre cero")
+            return CALLED[tok](*args)
         if tok in FUNCS:
             self.take("(")
             e = self.sum()
             self.take(")")
             return FUNCS[tok](e)
-        if tok in CONSTS:
-            return CONSTS[tok]
+        if tok in self.constants:
+            return self.constants[tok]
         raise ExpressionError(f"«{tok}» no va ahí")
 
 
-def parse(text: str, variables: list[str]) -> sp.Expr:
+def parse(text: str, variables: list[str], imaginary: bool = False) -> sp.Expr:
     names = {v for v in variables if re.fullmatch(r"[A-Za-z]\d{0,2}", v)}
-    expr = _Parser(_tokens(text, names), {v: sp.Symbol(v, real=True) for v in names}).parse()
+    constants = CONSTS | (IMAGINARY if imaginary else {})
+    expr = _Parser(_tokens(text, names, constants), {v: _letter(v, imaginary) for v in names}, constants).parse()
     if expr.has(sp.zoo, sp.oo, sp.nan):
         raise ExpressionError("Expresión no definida")
     return expr
 
 
-def equivalent(given: str, expected: str, variables: list[str], domain: str = "real", plus_constant: bool = False) -> bool:
+def equivalent(given: str, expected: str, variables: list[str], domain: str = "real", plus_constant: bool = False,
+               imaginary: bool = False) -> bool:
     # La constante de integración se escribe 'C' y solo se admite si la pregunta lo permite.
     allowed = variables + (["C"] if plus_constant and "C" not in variables else [])
-    diff = parse(given, allowed) - parse(expected, variables)
+    diff = parse(given, allowed, imaginary) - parse(expected, variables, imaginary)
     if plus_constant:
-        c = sp.Symbol("C", real=True)
+        c = _letter("C", imaginary)
         slope = sp.simplify(sp.diff(diff, c))
         if not slope.is_number or slope.is_zero:      # rechaza C*x y la falta de C
             return False
@@ -196,12 +238,16 @@ def equivalent(given: str, expected: str, variables: list[str], domain: str = "r
     if diff.is_polynomial() and not plus_constant:
         return sp.expand(diff) == 0                   # decisión exacta
 
-    syms = sorted((sp.Symbol(v, real=True) for v in variables), key=str)
+    syms = sorted((_letter(v, imaginary) for v in variables), key=str)
     rng = random.Random(20270101)
     lo = sp.Rational(1, 10) if domain == "positive" else -5
+    # Fuera de los reales se distinguen también las ramas: sqrt(z^2) no es z
+    beyond = imaginary and domain != "positive"
     reference, checked = None, 0
     for _ in range(60):
         point = {s: sp.Rational(rng.randint(int(lo * 1000), 5000), 1000) for s in syms}
+        if beyond:
+            point = {s: v + sp.I * sp.Rational(rng.randint(-3000, 3000), 1000) for s, v in point.items()}
         try:
             value = sp.N(diff.subs(point), 30)
         except (ZeroDivisionError, ValueError, TypeError):
@@ -236,6 +282,17 @@ class _Printer(StrPrinter):
     def _print_Abs(self, expr):
         return f"abs({self._print(expr.args[0])})"
 
+    def _print_ImaginaryUnit(self, expr):
+        return "i"
+
+    def _print_ceiling(self, expr):
+        return f"ceil({self._print(expr.args[0])})"
+
+    def _print_Mod(self, expr):
+        return f"mod({self._print(expr.args[0])}, {self._print(expr.args[1])})"
+
+    def _print_binomial(self, expr):
+        return f"comb({self._print(expr.args[0])}, {self._print(expr.args[1])})"
 
     def _print_Float(self, expr):
         return f"{float(expr):.12f}".rstrip("0").rstrip(".")
@@ -250,15 +307,15 @@ def show(expr: sp.Expr, digits: int | None = None) -> str:
     return _Printer().doprint(near.xreplace({n: short(n) for n in near.atoms(sp.Number) if not n.is_Integer}))
 
 
-def _with_values(text: str, letters: list[str], values: dict[str, str]) -> sp.Expr:
-    return parse(text, [*letters, *values]).subs({sp.Symbol(k, real=True): sp.Rational(v) for k, v in values.items()})
+def _with_values(text: str, letters: list[str], values: dict[str, str], imaginary: bool = False) -> sp.Expr:
+    return parse(text, [*letters, *values], imaginary).subs({_letter(k, imaginary): sp.Rational(v) for k, v in values.items()})
 
 
-def prepare(expected: str, letters: list[str], values: list[dict[str, str]], domain: str = "real") -> list[str]:
+def prepare(expected: str, letters: list[str], values: list[dict[str, str]], domain: str = "real", imaginary: bool = False) -> list[str]:
     """La respuesta de cada variante, ya con sus números. Falla si alguna no se podría corregir después."""
-    out = [show(_with_values(expected, letters, v)) for v in values]
+    out = [show(_with_values(expected, letters, v, imaginary)) for v in values]
     for text in dict.fromkeys(out):
-        if not equivalent(text, text, letters, domain):
+        if not equivalent(text, text, letters, domain, imaginary=imaginary):
             raise ExpressionError("No se puede comprobar esa respuesta")
     return out
 
@@ -345,46 +402,47 @@ def check_wave(given: str, expected: str, horizon: float) -> bool:
 
 # ----- Respuestas con errores típicos e integrales -----
 
-def _matches(given: str, expected: str, letters: list[str], domain: str, plus_constant: bool) -> bool:
+def _matches(given: str, expected: str, letters: list[str], domain: str, plus_constant: bool, imaginary: bool = False) -> bool:
     """Una respuesta equivocada que no se puede evaluar no es ese error: no detiene la corrección."""
     try:
-        return equivalent(given, expected, letters, domain, plus_constant)
+        return equivalent(given, expected, letters, domain, plus_constant, imaginary)
     except ExpressionError:
         return False
 
 
 def prepare_among(expected: str, wrong: list[str], letters: list[str], values: list[dict[str, str]], domain: str = "real",
-                  integrand: str | None = None, letter: str = "x") -> list[dict]:
+                  integrand: str | None = None, letter: str = "x", imaginary: bool = False) -> list[dict]:
     """La respuesta y los errores típicos de cada variante. En una integral, comprueba que al derivarla salga lo que se integra."""
     out = []
     for v in values:
-        answer = _with_values(expected, letters, v)
+        answer = _with_values(expected, letters, v, imaginary)
         text = show(answer)
-        if not equivalent(text, text, letters, domain):
+        if not equivalent(text, text, letters, domain, imaginary=imaginary):
             raise ExpressionError("No se puede comprobar esa respuesta")
         row = {"answer": text, "wrong": []}
         if integrand is not None:
-            inside = show(_with_values(integrand, letters, v))
-            if not equivalent(show(sp.diff(answer, sp.Symbol(letter, real=True))), inside, letters, domain):
+            inside = show(_with_values(integrand, letters, v, imaginary))
+            if not equivalent(show(sp.diff(answer, _letter(letter, imaginary))), inside, letters, domain, imaginary=imaginary):
                 raise ExpressionError("Al derivar la respuesta no sale lo que se integra")
             row["integrand"] = inside
         for n, other in enumerate(wrong):
-            bad = show(_with_values(other, letters, v))
-            if _matches(bad if integrand is None else f"{bad} + C", text, letters, domain, integrand is not None):
+            bad = show(_with_values(other, letters, v, imaginary))
+            if _matches(bad if integrand is None else f"{bad} + C", text, letters, domain, integrand is not None, imaginary):
                 raise ExpressionError(f"El error {n + 1} vale lo mismo que la respuesta correcta")
             row["wrong"].append(bad)
         out.append(row)
     return out
 
 
-def check_among(given: str, expected: str, wrong: list[str], letters: list[str], domain: str = "real", plus_constant: bool = False) -> dict:
+def check_among(given: str, expected: str, wrong: list[str], letters: list[str], domain: str = "real", plus_constant: bool = False,
+                imaginary: bool = False) -> dict:
     """¿Está bien? Si no, cuál de los errores típicos es, o si solo olvidó la constante."""
-    if equivalent(given, expected, letters, domain, plus_constant):
+    if equivalent(given, expected, letters, domain, plus_constant, imaginary):
         return {"right": True, "error": None, "constant": False}
-    if plus_constant and _matches(f"{given} + C", expected, letters, domain, True):
+    if plus_constant and _matches(f"{given} + C", expected, letters, domain, True, imaginary):
         return {"right": False, "error": None, "constant": True}
     for n, other in enumerate(wrong):
-        if _matches(given, other, letters, domain, plus_constant) or plus_constant and _matches(f"{given} + C", other, letters, domain, True):
+        if _matches(given, other, letters, domain, plus_constant, imaginary) or plus_constant and _matches(f"{given} + C", other, letters, domain, True, imaginary):
             return {"right": False, "error": n, "constant": False}
     return {"right": False, "error": None, "constant": False}
 

@@ -1,16 +1,21 @@
 import { Plus, X } from 'lucide-react';
 
 import { fromLocal, toLocal } from '../../dates';
+import type { SharedSettings } from '../../participation/api';
 import { Button } from '../../ui/Button';
 import { Field } from '../../ui/Field';
 import { IconButton } from '../../ui/IconButton';
 import { Select } from '../../ui/Select';
-import type { Condition, Conditions, Draft } from '../api';
+import type { Condition, Conditions, Draft, DraftItem } from '../api';
 import { conditionTexts as t } from '../conditionTexts';
 
 const MOST = 10;
 /** De donde puede salir una nota. */
-const GRADED = ['QUIZ', 'TASK', 'SCORM', 'EXTERNAL', 'FORUM'];
+const GRADED = ['QUIZ', 'TASK', 'SCORM', 'EXTERNAL', 'FORUM', 'ACTIVITY'];
+const asks = (item: DraftItem) =>
+  item.type === 'VIDEO' &&
+  (item.shared as SharedSettings['VIDEO'] | null)?.pauses.some((p) => p.kind === 'QUESTION') ===
+    true;
 
 /** Lo que se tiene que cumplir para que algo se abra. Sin ninguna, es solo un botón. */
 export function ConditionFields({
@@ -33,7 +38,7 @@ export function ConditionFields({
   const items = course.sections
     .flatMap((s) => s.items)
     .filter((i) => !without.includes(i.id) && i.type !== 'LABEL' && i.type !== 'CERTIFICATE');
-  const graded = items.filter((i) => GRADED.includes(i.type));
+  const graded = items.filter((i) => GRADED.includes(i.type) || asks(i));
   const groups = course.groups ?? [];
   const list = value?.list ?? [];
   const kinds: Partial<Record<Condition['kind'], string>> = {

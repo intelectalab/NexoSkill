@@ -214,3 +214,40 @@ def test_ecuacion_mal_escrita(equation):
     from evaluator import check_function
     with pytest.raises(ExpressionError):
         check_function("x", "y", ["x"], equation, [], [])
+
+
+@pytest.mark.parametrize(("given", "expected"), [
+    ("(e^x - e^(-x))/2", "sinh(x)"), ("senh(x)", "sinh(x)"), ("cosh(x)^2 - sinh(x)^2", "1"), ("sinh(x)/cosh(x)", "tanh(x)"), ("ln(x + sqrt(x^2+1))", "asinh(x)"),
+    ("floor(7/2)", "3"), ("ceil(7/2)", "4"), ("mod(7,3)", "1"), ("mod(17, 5)", "2"), ("factorial(5)", "120"), ("comb(5,2)", "10"),
+    ("factorial(x+1)", "(x+1)*factorial(x)"), ("x(x-1)/2", "comb(x,2)"), ("ceil(x)", "0-floor(-x)"), ("2floor(x)", "floor(x)+floor(x)")])
+def test_funciones_de_universidad(given: str, expected: str) -> None:
+    assert equivalent(given, expected, ["x"])
+
+
+@pytest.mark.parametrize("text", ["sinh(x)*acosh(x+2)", "ceil(x/2)", "mod(x, 3)", "comb(x, 2)", "factorial(x)", "atanh(x/9)"])
+def test_las_nuevas_tambien_se_vuelven_a_leer(text: str) -> None:
+    assert equivalent(show(parse(text, ["x"])), text, ["x"], "positive")
+
+
+@pytest.mark.parametrize("text", ["factorial(171)", "factorial(2.5)", "factorial(-1)", "comb(5, -1)", "comb(1001, 2)", "mod(5, 0)", "mod(5)", "atanh(1)", "2,5,3", "floor()"])
+def test_fuera_de_dominio_no_revienta(text: str) -> None:
+    with pytest.raises(ExpressionError):
+        parse(text, [])
+
+
+def test_mod_y_comb_sueltas_siguen_siendo_letras() -> None:
+    assert equivalent("mod", "d*o*m", ["m", "o", "d"]) and equivalent("2,5x", "5x/2", ["x"])
+
+
+def test_numeros_complejos() -> None:
+    plane = {"imaginary": True}
+    assert equivalent("(1+i)^2", "2i", [], **plane) and equivalent("(1+i)(1+i) - 2i", "0", [], **plane)
+    assert equivalent("e^(i*x)", "cos(x) + i*sin(x)", ["x"], **plane) and equivalent("cos(i x)", "cosh(x)", ["x"], **plane)
+    assert equivalent("1/(R + j w L)", "(R - i*w*L)/(R^2 + w^2 L^2)", ["R", "w", "L"], **plane)
+    assert equivalent("sqrt(-4)", "2i", [], **plane) and equivalent("ln(-1)", "pi*i", [], **plane)
+    assert not equivalent("sqrt(z^2)", "z", ["z"], **plane) and equivalent("sqrt(z^2)", "z", ["z"], "positive", **plane)
+    assert prepare("a + b*i", [], [{"a": "2", "b": "-3"}], **plane) == ["2 - 3*i"]
+    with pytest.raises(ExpressionError):
+        parse("1+i", [])
+    # Sin complejos, «i» sigue siendo una letra
+    assert equivalent("2i", "i+i", ["i"])

@@ -8,9 +8,11 @@ use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Identity\Application\Contracts\Guardianship;
 use App\Modules\Sales\Application\MonthlyFees;
 use App\Modules\Sales\Application\OnlinePayments;
+use App\Modules\Sales\Application\PayMethods;
 use App\Modules\Tenancy\Application\Contracts\Features;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /** El cobro que se repite cada mes: lo configura la institución y lo paga la familia o el estudiante. */
 final readonly class MonthlyController
@@ -39,7 +41,7 @@ final readonly class MonthlyController
 
     public function collect(Request $request, string $charge): JsonResponse
     {
-        $in = $request->validate(['method' => ['required', 'in:YAPE,PLIN,TRANSFER,DEPOSIT,CASH,CARD'], 'reference' => ['nullable', 'string', 'max:40']], ['method.*' => 'Elige cómo te pagaron.', 'reference.*' => 'Admite hasta 40 letras.']);
+        $in = $request->validate(['method' => ['required', Rule::in(PayMethods::all())], 'reference' => ['nullable', 'string', 'max:40']], ['method.*' => 'Elige cómo te pagaron.', 'reference.*' => 'Admite hasta 40 letras.']);
         $this->fees->collect($charge, $in['method'], trim((string) ($in['reference'] ?? '')) ?: null);
 
         return new JsonResponse(['data' => true]);

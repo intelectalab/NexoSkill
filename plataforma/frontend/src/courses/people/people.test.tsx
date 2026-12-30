@@ -6,8 +6,10 @@ import type { Draft, DraftItem, ItemInput, Participant } from '../api';
 import { asStudent } from '../asStudent';
 import { CourseContent } from '../CourseContent';
 import { ItemForm } from '../ItemForm';
+import { Paths } from '../Paths';
 import { Participants } from '../Participants';
 import { texts } from '../texts';
+import { AddPeople } from './AddPeople';
 
 const json = (data: unknown, status = 200) => new Response(JSON.stringify({ data }), { status });
 let routes: Record<string, () => Response>;
@@ -240,4 +242,40 @@ it('«Ver como alumno» cierra lo mismo que cerrará el servidor', () => {
   expect(look([past, { kind: 'DONE', item: 'i1' }], 'ANY')).toBeNull();
   // Algo que ya no está en el curso no detiene a nadie
   expect(look([{ kind: 'DONE', item: 'borrado' }])).toBeNull();
+});
+
+it('después de agregar a alguien, el papel y las fechas no preguntan al cerrar; una lista sin enviar, sí', async () => {
+  const onClose = vi.fn();
+  render(
+    <AddPeople
+      courseId="c1"
+      staff
+      students
+      inside={[]}
+      onAdded={() => undefined}
+      onClose={onClose}
+    />,
+  );
+  const [role] = screen.getAllByRole('combobox');
+  await userEvent.selectOptions(role as HTMLElement, 'TUTOR');
+  await userEvent.selectOptions(role as HTMLElement, 'STUDENT');
+  await userEvent.click(screen.getByText('Más opciones'));
+  await userEvent.type(screen.getByLabelText(/^Entra desde/), '2027-03-01');
+  await userEvent.click(button('Cerrar'));
+  expect(onClose).toHaveBeenCalledTimes(1);
+  await userEvent.type(screen.getByLabelText(texts.people.paste), 'ana@uno.test');
+  await userEvent.click(button('Cerrar'));
+  expect(onClose).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+});
+
+it('una ruta avisa que los cursos nuevos de una categoría no entran solos, y vacía ofrece crear la primera', async () => {
+  routes = {
+    'GET /paths': () => json([]),
+    'GET /courses': () => json([{ id: 'c1', title: 'Costura', category: 'Moda', published: true }]),
+  };
+  render(<Paths />);
+  await screen.findByText(/Todavía no hay rutas/);
+  await userEvent.click(screen.getAllByRole('button', { name: 'Nueva ruta' })[1] as HTMLElement);
+  expect(await screen.findByText(/no entran solos/)).toBeInTheDocument();
 });

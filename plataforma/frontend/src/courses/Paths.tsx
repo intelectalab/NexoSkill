@@ -30,6 +30,7 @@ export function Paths() {
   const [saved, setSaved] = useState<Path[] | null>(null);
   const [editing, setEditing] = useState<Path | 'new' | null>(null);
   const [removing, setRemoving] = useState<Path | null>(null);
+  const add = <Button onClick={() => setEditing('new')}>{t.create}</Button>;
   return (
     <section className="grid gap-6">
       <Link
@@ -43,12 +44,12 @@ export function Paths() {
           <MenuTitle>{texts.title}</MenuTitle>
           <PageNote>{say(t.about)}</PageNote>
         </div>
-        <Button onClick={() => setEditing('new')}>{t.create}</Button>
+        {add}
       </header>
       <Loaded value={saved ?? first} error={error}>
         {(list) =>
           list.length === 0 ? (
-            <Empty>{say(t.empty)}</Empty>
+            <Empty action={add}>{say(t.empty)}</Empty>
           ) : (
             <ul className="sheet divide-line divide-y">
               {list.map((path) => (
@@ -254,6 +255,7 @@ function Edit({
               }
             />
           )}
+          {categories.length > 0 && <p className="text-muted">{say(t.noFuture)}</p>}
         </fieldset>
         <Check checked={draft.visible} onChange={(e) => change({ visible: e.target.checked })}>
           {say(t.visible)}

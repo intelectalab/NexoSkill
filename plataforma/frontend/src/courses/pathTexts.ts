@@ -25,6 +25,8 @@ export const texts = {
     pick: 'Elige un curso',
     wholeCategory: (name: string, n: number) =>
       `Toda la categoría ${name} (${n === 1 ? '1 curso' : `${String(n)} cursos`})`,
+    noFuture:
+      'Una categoría agrega los cursos que tiene hoy. Los que crees después no entran solos.',
     noCourses: 'Primero crea un curso.',
     up: (name: string) => `Subir ${name}`,
     down: (name: string) => `Bajar ${name}`,

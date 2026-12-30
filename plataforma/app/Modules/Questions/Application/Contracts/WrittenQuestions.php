@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Modules\Questions\Application\Contracts;
 
+use Closure;
+
 /**
  * Preguntas que escribió la IA. Pasan por las mismas comprobaciones que una importada, y entran al banco
- * publicadas y firmadas por quien las leyó.
+ * firmadas por quien las leyó: publicadas, salvo las de matemáticas, que quedan en borrador hasta que alguien las revise.
  *
- * @phpstan-type Written array{kind: string, stem: string, hint: string, explanation: string, content: array<string, mixed>}
+ * @phpstan-type Written array{kind: string, stem: string, hint: string, explanation: string, content: array<string, mixed>, example?: array{values: list<array{name: string, value: mixed}>, answer: string}}
  */
 interface WrittenQuestions
 {
@@ -47,9 +49,17 @@ interface WrittenQuestions
     public function worked(array $question): array;
 
     /**
+     * Una de matemáticas, con unos valores ya puestos, y con qué se corrige lo que otro conteste.
+     *
+     * @param  Written  $question
+     * @return array{asked: string, right: Closure(string): bool}
+     */
+    public function solve(array $question): array;
+
+    /**
      * @param  list<Written>  $list
      * @param  string  $topic  si no hay tema elegido, con este título se crea
-     * @return list<array{id: string, kind: string, stem: string}> las que entraron
+     * @return list<array{id: string, kind: string, stem: string, published: bool}> las que entraron
      */
     public function keep(string $bankId, array $list, ?string $topicId, string $topic, int $level): array;
 }

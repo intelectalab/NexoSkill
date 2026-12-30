@@ -224,3 +224,27 @@ it('un curso da dos: uno por terminar y otro por aprobar, con su plantilla propi
     // Con uno dado ya no se elimina; sin ninguno, sí
     $this->school->call('DELETE', "/courses/$copy/certificates/{$gives['gives'][0]['id']}")->assertOk()->assertJsonCount(1, 'data.gives');
 });
+
+it('cada certificado pide su propia nota mínima, y la copia la conserva', function (): void {
+    ($this->open)([$this->task], ['name' => 'Aprobación', 'pass_grade' => '11']);
+    $base = "/courses/{$this->course}/certificates";
+    $this->school->call('POST', $base, [...$this->settings, 'name' => 'Excelencia', 'pass_grade' => '25'])->assertJsonValidationErrorFor('pass_grade');
+    $all = $this->school->call('POST', $base, [...$this->settings, 'name' => 'Excelencia', 'pass_grade' => '16'])->assertOk()->assertJsonPath('data.scale.max', 20)->json('data.gives');
+    expect(array_column($all, 'pass_grade'))->toBe(['11', '16'])
+        ->and(School::db()->table('certificate_settings')->where('course_id', $this->course)->orderBy('position')->pluck('pass_percent')->all())->toBe(['55.00', '80.00']);
+
+    ($this->as)('ana');
+    ($this->hand)();
+    ($this->as)('docente');
+    ($this->grade)('14');
+    ($this->as)('ana');
+    ($this->mine)()->assertJsonCount(1, 'data.issued')->assertJsonPath('data.pending.0.name', 'Excelencia')->assertJsonPath('data.pending.0.missing', [['kind' => 'GRADE', 'grade' => '14 de 20', 'needed' => '16 de 20']]);
+
+    // Pedir más después no toca el que ya se dio; sin exigir nota, la mínima no queda guardada
+    ($this->as)('docente');
+    $this->school->call('PUT', "$base/{$all[0]['id']}", [...$this->settings, 'name' => 'Aprobación', 'pass_grade' => '18'])->assertOk()->assertJsonPath('data.issued.0.state', 'VALID');
+    $copy = $this->school->call('POST', "/courses/{$this->course}/copy", ['title' => 'Copia'])->assertCreated()->json('data.id');
+    $gives = $this->school->call('GET', "/courses/$copy/certificates")->json('data.gives');
+    expect(array_column($gives, 'pass_grade'))->toBe(['18', '16']);
+    $this->school->call('PUT', "/courses/$copy/certificates/{$gives[0]['id']}", [...$this->settings, 'needs_pass' => false, 'pass_grade' => '18'])->assertJsonPath('data.gives.0.pass_grade', null);
+});

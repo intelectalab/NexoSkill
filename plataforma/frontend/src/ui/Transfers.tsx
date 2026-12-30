@@ -8,12 +8,13 @@ const t = {
   sending: (percent: number) => `Subiendo: ${String(percent)} %`,
   saving: 'Ya subió. Un momento…',
   scanning: 'Ya subió. Lo estamos revisando para que no traiga virus.',
-  failed: 'Se cortó la conexión. No tienes que volver a elegirlo.',
+  failed: (reason = 'No se pudo guardar.') => `${reason} No tienes que volver a elegirlo.`,
   cancel: 'Cancelar',
   retry: 'Reintentar',
 };
 
-const says = (one: Transfer) => (one.phase === 'sending' ? t.sending(one.percent) : t[one.phase]);
+const says = ({ phase, percent, reason }: Transfer) =>
+  phase === 'sending' ? t.sending(percent) : phase === 'failed' ? t.failed(reason) : t[phase];
 
 /**
  * Lo que se está subiendo, esté donde esté el botón que lo envió. Va dentro de la ventana abierta, si hay una: lo que

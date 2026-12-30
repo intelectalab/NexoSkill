@@ -324,7 +324,7 @@ final readonly class QuestionStore
     {
         $general = $this->banks->idFor(null);
         if (DB::table('skills')->where('id', $topicId)->where('bank_id', $general)->where('status', 'ACTIVE')->doesntExist()) {
-            throw ValidationException::withMessages(['topic_id' => 'Elige un tema del banco general.']);
+            throw ValidationException::withMessages(['topic_id' => 'Elige una categoría del banco general.']);
         }
 
         DB::transaction(function () use ($questionId, $courseId, $topicId): void {

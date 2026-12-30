@@ -6,12 +6,14 @@ namespace App\Modules\Questions;
 
 use App\Modules\Questions\Application\AnsweredElsewhere;
 use App\Modules\Questions\Application\CarryBank;
+use App\Modules\Questions\Application\CarryImages;
 use App\Modules\Questions\Application\CloseQuizzes;
 use App\Modules\Questions\Application\Contracts\ActivityRunner;
 use App\Modules\Questions\Application\Contracts\BankCopies;
 use App\Modules\Questions\Application\Contracts\BankParcels;
 use App\Modules\Questions\Application\Contracts\ChallengeBank;
 use App\Modules\Questions\Application\Contracts\GroupFigures;
+use App\Modules\Questions\Application\Contracts\ImageParcels;
 use App\Modules\Questions\Application\Contracts\LevelBank;
 use App\Modules\Questions\Application\Contracts\MockBank;
 use App\Modules\Questions\Application\Contracts\PracticeBank;
@@ -67,6 +69,7 @@ final class QuestionsServiceProvider extends ServiceProvider
         $this->app->bind(ChallengeBank::class, RunChallenge::class);
         $this->app->bind(MockBank::class, RunMock::class);
         $this->app->bind(BankParcels::class, CarryBank::class);
+        $this->app->bind(ImageParcels::class, CarryImages::class);
         $this->app->bind(GroupFigures::class, ReadGroupFigures::class);
         $this->app->bind(QuizResults::class, ReadQuizResults::class);
         $this->app->bind(QuestionStats::class, ReadQuestionStats::class);

@@ -78,6 +78,14 @@ interface CourseStanding
     public function finishedSince(string $courseId, array $studentIds, string $at): array;
 
     /**
+     * Cuántos días pasaron desde la matrícula, o desde que lo empezó otra vez, hasta terminar lo último obligatorio. Quien no terminó no viene.
+     *
+     * @param  list<string>  $studentIds
+     * @return array<string, int> por alumno; terminar el mismo día es 1
+     */
+    public function daysToFinish(string $courseId, array $studentIds): array;
+
+    /**
      * De qué categoría es cada curso y quiénes lo dictan.
      *
      * @param  list<string>  $courseIds

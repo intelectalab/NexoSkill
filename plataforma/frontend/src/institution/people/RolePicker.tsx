@@ -7,6 +7,7 @@ import { useLoad } from '../../ui/useLoad';
 import { useSubmit } from '../../ui/useSubmit';
 import { api, type Person } from '../api';
 import { roles } from './rolesApi';
+import { summary } from './roleSummary';
 import { texts } from './rolesTexts';
 
 const t = texts.roles;
@@ -28,8 +29,8 @@ export function RolePicker({
   const staff = page?.data.filter(
     (r) => r.base_role === 'TEACHER' || r.base_role === 'COORDINATOR',
   );
-  const becomesAdmin =
-    person.role === 'TEACHER' && staff?.find((r) => r.id === chosen)?.base_role === 'COORDINATOR';
+  const role = staff?.find((r) => r.id === chosen);
+  const becomesAdmin = person.role === 'TEACHER' && role?.base_role === 'COORDINATOR';
   if (!staff) return error ? <Notice>{error}</Notice> : null;
   return (
     <form
@@ -43,6 +44,7 @@ export function RolePicker({
         options={Object.fromEntries(staff.map((r) => [r.id, r.name]))}
         value={chosen}
         onChange={(e) => setChosen(e.target.value)}
+        hint={role && summary(page?.permissions ?? [], role)}
         error={form.fields.role_id}
       />
       {becomesAdmin && <p className="text-muted">{t.toAdmin}</p>}

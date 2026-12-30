@@ -2,6 +2,7 @@ import { Search, SlidersHorizontal } from 'lucide-react';
 import { PageTitle } from '../ui/PageTitle';
 import { useDeferredValue, useState } from 'react';
 
+import { countryNames } from '../countries';
 import { hrefOf, navigate, useOpening, usePath } from '../router';
 import { Pager } from '../support/Tabs';
 import { Button } from '../ui/Button';
@@ -63,6 +64,8 @@ export function Leads({
   const [changes, setChanges] = useState(0);
   const [showing, setShowing] = useState<Showing | null>(null);
   useOpening(true, () => setShowing('add'));
+  /** El primero de todos: su ficha señala qué datos mueven el tablero. */
+  const [firstId, setFirstId] = useState<string | null>(null);
   const [losing, setLosing] = useState<{ lead: Lead; stage: string } | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -86,6 +89,11 @@ export function Leads({
     },
     `${key}/${String(look === 'list' ? page : 1)}`,
   );
+
+  const nobody =
+    same(wanted, {}) &&
+    ((shown?.look === 'board' && shown.data.every((c) => c.count === 0)) ||
+      (shown?.look === 'list' && shown.data.meta.total === 0));
 
   const reload = () => setChanges((n) => n + 1);
   const filter = (next: Filters) => {
@@ -165,11 +173,9 @@ export function Leads({
             <a href={hrefOf(api.exportUrl(wanted))} download className={action}>
               {t.export}
             </a>
-            {whose !== 'platform' && (
-              <Button look="plain" onClick={() => setShowing('campaign')}>
-                {campaignTexts.open}
-              </Button>
-            )}
+            <Button look="plain" onClick={() => setShowing('campaign')}>
+              {campaignTexts.open}
+            </Button>
             <Button onClick={() => setShowing('add')}>{t.add}</Button>
           </div>
         </header>
@@ -340,6 +346,7 @@ export function Leads({
             setup={setup}
             whose={whose}
             makeClient={makeClient}
+            first={openId === firstId}
             onChanged={reload}
             onClose={() => navigate(api.path)}
           />
@@ -351,24 +358,34 @@ export function Leads({
             setup={setup}
             onDone={(id, isNew) => {
               setShowing(null);
-              if (isNew) reload();
+              if (isNew) {
+                if (nobody) setFirstId(id);
+                reload();
+              }
               navigate(`${api.path}/${id}`);
             }}
             onClose={() => setShowing(null)}
           />
         )}
         {showing === 'campaign' && (
-          <Campaigns filters={wanted} onSent={reload} onClose={() => setShowing(null)} />
+          <Campaigns api={api} filters={wanted} onSent={reload} onClose={() => setShowing(null)} />
         )}
         {showing === 'phones' && (
           <Phones
+            api={api}
             country={setup?.country ?? 'PE'}
             onDone={reload}
             onClose={() => setShowing(null)}
           />
         )}
         {showing === 'import' && (
-          <Import api={api} onLoaded={reload} onClose={() => setShowing(null)} />
+          <Import
+            api={api}
+            whose={whose}
+            fields={(setup?.fields ?? []).map((f) => f.name)}
+            onLoaded={reload}
+            onClose={() => setShowing(null)}
+          />
         )}
         {showing === 'stages' && setup && (
           <Stages
@@ -507,19 +524,24 @@ function FilterRow({
         {whose === 'platform'
           ? pick('plan', f.plan, plain(setup?.plans ?? []))
           : pick('plan', f.interest, plain(setup?.interests ?? []), plain(setup?.others ?? []))}
-        {whose !== 'platform' &&
-          (setup?.campaigns?.length ?? 0) > 0 &&
+        {(setup?.campaigns?.length ?? 0) > 0 &&
           pick('campaign', f.campaign, plain(setup?.campaigns ?? []))}
-        {whose !== 'platform' && (
-          <input
-            aria-label={f.job}
-            placeholder={f.job}
-            value={filters.job ?? ''}
-            maxLength={80}
-            onChange={(e) => onChange({ ...filters, job: e.target.value })}
-            className="border-line bg-surface min-h-11 rounded-xl border px-3 sm:w-32"
-          />
-        )}
+        {(filters.country || (setup?.countries?.length ?? 0) > 1) &&
+          pick(
+            'country',
+            f.country,
+            (setup?.countries ?? [])
+              .map((code): [string, string] => [code, countryNames[code] ?? code])
+              .sort(([, a], [, b]) => a.localeCompare(b, 'es')),
+          )}
+        <input
+          aria-label={f.job}
+          placeholder={f.job}
+          value={filters.job ?? ''}
+          maxLength={80}
+          onChange={(e) => onChange({ ...filters, job: e.target.value })}
+          className="border-line bg-surface min-h-11 rounded-xl border px-3 sm:w-32"
+        />
         {(setup?.fields ?? []).map((field) => {
           const value = filters.own?.[field.id] ?? '';
           const set = (next: string) =>

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Ai\Application;
 
 use App\Modules\Questions\Application\Contracts\WrittenQuestions;
+use Closure;
 use Illuminate\Support\Str;
 
 /**
@@ -21,11 +22,18 @@ final readonly class SecondOpinion
     /** Cuánto puede alejarse el número de la otra respuesta: redondeos, no errores. */
     private const float CLOSE = 0.02;
 
+    /** Cómo se pide cada respuesta que corrige el motor. */
+    private const array HOW = [
+        'numeric' => 'Responde solo con el número.', 'interval' => 'Responde con un intervalo, como [2, 5) o (-inf, 3].', 'value_set' => 'Responde con los valores, separados por punto y coma.',
+        'matrix' => 'Responde con la matriz: cada fila separada por punto y coma, y sus números por comas, como 1, 2; 3, 4.',
+        'symbolic' => 'Responde solo con la expresión, en una línea, como x^2 + 2*x.', 'letter_formula' => 'Responde solo con la fórmula, en una línea y sin el signo igual, como m*g*h.', 'integral' => 'Responde solo con la expresión, en una línea, como x^2/2 + C.',
+    ];
+
     public function __construct(private WrittenQuestions $questions) {}
 
     /**
      * @param  array<int, Written>  $list  por su número
-     * @return array{Ask, array<int, string|array{float}>} el pedido, y aparte la clave de cada una
+     * @return array{Ask, array<int, string|array{float}|(Closure(string): bool)>} el pedido, y aparte la clave de cada una
      */
     public function ask(array $list): array
     {
@@ -41,7 +49,7 @@ final readonly class SecondOpinion
     }
 
     /**
-     * @param  array<int, string|array{float}>  $keys
+     * @param  array<int, string|array{float}|(Closure(string): bool)>  $keys
      * @param  array<array-key, mixed>  $data
      * @return array<int, string> por qué se duda de cada una; las que coinciden no están
      */
@@ -66,9 +74,13 @@ final readonly class SecondOpinion
         return $doubts;
     }
 
-    /** @param string|array{float} $key */
-    private static function agrees(string|array $key, string $answer): bool
+    /** @param string|array{float}|(Closure(string): bool) $key */
+    private static function agrees(string|array|Closure $key, string $answer): bool
     {
+        if ($key instanceof Closure) {
+            // Una fórmula se puede escribir de muchas formas: la corrige el motor
+            return $key($answer);
+        }
         if (is_array($key)) {
             // «12,500.5 kN»: el primer número
             return preg_match('/-?\d[\d,]*(?:\.\d+)?(?:e[+-]?\d+)?/i', $answer, $m) === 1
@@ -85,13 +97,18 @@ final readonly class SecondOpinion
 
     /**
      * @param  Written  $q
-     * @return array{string, string|array{float}}
+     * @return array{string, string|array{float}|(Closure(string): bool)}
      */
     private function sheet(array $q): array
     {
         /** @var array{statements: list<array{text: string, value: bool}>, text: string, distractors: list<string>, items: list<string>, pairs: list<array{left: string, right: string}>, options: list<array{text: string, correct: bool}>} $c según el tipo, solo lo suyo */
         $c = $q['content'];
         $letters = range('A', 'Z');
+        if (isset(self::HOW[$q['kind']])) {
+            $solve = $this->questions->solve($q);
+
+            return [$solve['asked']."\n".self::HOW[$q['kind']], $solve['right']];
+        }
         switch ($q['kind']) {
             case 'tf':
                 return [$c['statements'][0]['text']."\nResponde Verdadero o Falso.", $c['statements'][0]['value'] ? 'Verdadero' : 'Falso'];

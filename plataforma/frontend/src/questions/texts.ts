@@ -131,11 +131,14 @@ export const texts = {
       exports: 'Llévate tus preguntas',
       exportsDetail: 'Tus preguntas son tuyas: descárgalas para usarlas en otra plataforma.',
       xml: 'Descargar en Moodle XML',
+      xlsx: 'Descargar en Excel',
       aiken: 'Descargar en Aiken',
       exported: (n: number) =>
         n === 0
           ? 'No hay preguntas para descargar.'
-          : `Se descargaron ${plural(n, 'pregunta', 'preguntas')}.`,
+          : n === 1
+            ? 'Se descargó 1 pregunta.'
+            : `Se descargaron ${String(n)} preguntas.`,
       leftOut: (names: string) => `No caben en ese formato: ${names}.`,
     },
     sources: {
@@ -160,7 +163,7 @@ export const texts = {
         name: 'Excel',
         detail: 'Una pregunta por fila',
         steps: [],
-        text: 'Una pregunta por fila. Columnas: pregunta, opciones, correcta, tema, nivel y explicación. La plantilla ya las trae, con ejemplos.',
+        text: 'Una pregunta por fila. Columnas: pregunta, opciones, correcta, tema, nivel y explicación. Para que cada alumno reciba otros números, usa el tipo «Número con variables» con las columnas Variables, como a=10|20|25; b=100..400/50, Fórmula, como a*b/100, y Reglas, como a < b. También trae conjuntos de valores, intervalos, expresiones y problemas por etapas. La plantilla lleva un ejemplo de cada uno.',
       },
       paper: {
         name: 'PDF o foto',
@@ -353,11 +356,13 @@ export const texts = {
     title: 'Nombre',
     titleHint: 'Por ejemplo, «Matemática» o «Ecuaciones».',
     parent: 'Dentro de',
+    parentHint: 'Por ejemplo, «Ecuaciones» va dentro de «Matemática».',
     noParent: 'Ninguna: va sola',
     inside: (name: string) => `Nueva dentro de «${name}»`,
     concept: 'La idea principal (opcional)',
     conceptHint: 'Un resumen corto que el alumno podrá leer antes de practicar.',
     before: 'Conviene saber antes (opcional)',
+    beforeHint: 'En la ruta de cada alumno, estas van antes.',
     beforeList: (names: string) => `Antes: ${names}`,
     remove: 'Quitar categoría',
     removeDetail: 'Está vacía: se quita y no se pierde nada.',
@@ -395,6 +400,7 @@ export const texts = {
   },
   export: {
     open: 'Exportar',
+    notInPlan: 'Tu plan no incluye exportar el banco.',
     title: 'Exportar preguntas',
     what: (n: number) =>
       n === 1
@@ -403,6 +409,7 @@ export const texts = {
     format: 'Formato',
     formats: {
       xml: 'Moodle XML: lo más completo',
+      xlsx: 'Excel: para corregirlas y traerlas otra vez',
       aiken: 'Aiken: solo opción múltiple y verdadero o falso',
     },
     go: 'Descargar',
@@ -599,6 +606,7 @@ export const texts = {
     examOnlyHint:
       'No aparece en «Practicar». Las que ya están en un cuestionario tampoco, aunque no marques esto.',
     topic: 'Categoría',
+    topicHint: 'Con ella la encuentras y armas exámenes al azar.',
     chooseTopic: 'Elige una categoría',
     noTopic: 'Sin categoría',
     newTopic: 'Nueva categoría',
@@ -651,6 +659,7 @@ export const texts = {
     done: 'Terminaste',
     percent: (n: number) => `${String(Math.round(n))}\u00a0% bien`,
     pending: 'Tu docente calificará la respuesta abierta. Después verás tu resultado.',
+    needed: (n: number) => `Para completarla necesitas ${String(Math.ceil(n))}\u00a0%.`,
     attempt: (n: number) => `Intento ${String(n)}`,
     again: 'Volver a intentar',
     review: 'Revisar',
@@ -682,6 +691,10 @@ export const texts = {
         : `${String(n)} preguntas más están en borrador y no salen aquí.`,
     publish: 'Publicarlas',
     here: 'Crear pregunta aquí',
+    taken: (n: number, of: number) =>
+      n === 0
+        ? 'Ninguna sirve en esta actividad. Están en el banco.'
+        : `Quedaron elegidas ${String(n)} de ${String(of)}. Las demás están en el banco.`,
     remove: (stem: string) => `Quitar: ${stem}`,
     up: (stem: string) => `Subir: ${stem}`,
     down: (stem: string) => `Bajar: ${stem}`,
@@ -748,6 +761,7 @@ export const texts = {
       use: 'Usar esta imagen',
       taking: 'Copiando…',
     },
+    noAlt: 'Escribe qué se ve en la imagen.',
     alt: 'Qué se ve',
     altHint: 'Lo oye quien no puede ver la imagen. No escribas aquí la respuesta.',
     license: 'Licencia',
@@ -851,6 +865,43 @@ export const texts = {
     rules: 'Condiciones (opcional)',
     rulesHint: 'Separadas por punto y coma, como: a > b; b != 0',
   },
+  choices: {
+    criterion: 'Cómo se compara',
+    criteria: { equivalent: 'Equivalente', exact: 'Tal cual' },
+    equation: 'Ecuaciones equivalentes',
+    criterionHints: {
+      equivalent:
+        'Acepta cualquier forma que valga lo mismo: 1/2 y 0.5. Usa «Tal cual» solo si preguntas por la forma, como simplificar o factorizar.',
+      exact:
+        'Tiene que estar escrita como tu respuesta: con 1/2 no se acepta 2/4. El orden y los espacios no importan. Si solo importa cuánto vale, usa «Equivalente».',
+      equation:
+        'Escribe tu respuesta con su signo «=». Vale otra con las mismas soluciones: x + 1 = 0 y 2x + 2 = 0. Si la respuesta no lleva «=», usa «Equivalente».',
+    },
+    place: 'Dónde escribe el alumno',
+    placeHint:
+      'El editor en su sitio sirve casi siempre. Usa «Texto simple» si los botones le darían pistas de la forma de la respuesta.',
+    places: {
+      inline: 'Editor de fórmulas en su sitio',
+      window: 'Editor de fórmulas en una ventana',
+      plain: 'Texto simple',
+    },
+    complex: 'Con números complejos',
+    complexHint:
+      'Márcalo si aparece la unidad imaginaria: i o j valen la raíz de -1 y las letras pueden ser complejas. Sin marcar, i es una letra más.',
+    complexCells:
+      'Márcalo si alguna casilla lleva la unidad imaginaria, como 1 + 2i. Sin marcar, solo hay números reales.',
+    writeEquation: 'Escribe una ecuación, con su signo «=».',
+    writeExact: 'Aquí importa la forma en que la escribes.',
+    writeComplex: 'La unidad imaginaria es i.',
+    margin: 'Cómo se mide el margen',
+    margins: {
+      percent: 'En porcentaje del resultado',
+      absolute: 'En la misma unidad del resultado',
+    },
+    marginHint:
+      'El porcentaje sirve igual para 3.14 que para 1 250 000. La otra forma, solo si todos los resultados son de tamaño parecido.',
+    inUnits: 'Margen de error, en la unidad del resultado',
+  },
   amount: {
     formula: 'Respuesta correcta',
     formulaHint: 'Un número, o cómo se calcula con tus variables, como 2*a + b.',
@@ -868,9 +919,15 @@ export const texts = {
   formulas: {
     stemHint: 'Con «√x Fórmula» las escribes viéndolas.',
     expected: 'Respuesta correcta',
-    expectedHint: 'Se acepta cualquier forma equivalente: (x+1)^2 vale igual que x^2 + 2x + 1.',
+    expectedHint: 'Como (x+1)^2 o x^2/4. Una ecuación lleva su signo «=».',
     constant: 'Es una integral: la respuesta debe llevar + C',
+    constantHint:
+      'Escribe tu respuesta sin la C. Vale cualquier constante. Sin marcar, una C de más está mal.',
     positive: 'Las letras son números positivos',
+    positiveHint:
+      'Márcalo si son medidas, como un largo o una masa: así raíz de x² vale x. Sin marcar, también se prueba con negativos.',
+    proofs:
+      'Las demostraciones también van aquí: el alumno las escribe línea por línea y tú las calificas con tu rúbrica.',
     answer: 'Tu respuesta',
     use: (letters: string[]) =>
       letters.length === 0 ? 'Escribe un número o una operación.' : `Usa ${letters.join(', ')}.`,
@@ -1125,7 +1182,7 @@ export const texts = {
     message: 'Qué hizo mal',
     add: 'Agregar error',
     expected: 'Fórmula correcta',
-    expectedHint: 'Con las letras del problema, como P*L/4. Vale cualquier forma equivalente.',
+    expectedHint: 'Con las letras del problema, como P*L/4.',
     integrand: 'Lo que se integra',
     letter: 'Respecto de',
     primitive: 'Respuesta, sin la C',
@@ -1144,6 +1201,10 @@ export const texts = {
       subtract: 'A menos B',
       inverse: 'La inversa de A',
       transpose: 'La traspuesta de A',
+      determinant: 'El determinante de A',
+      rank: 'El rango de A',
+      solve: 'La solución del sistema',
+      rref: 'La forma escalonada reducida de A',
       own: 'Yo escribo el resultado',
     },
     signs: {
@@ -1152,8 +1213,22 @@ export const texts = {
       subtract: 'A − B',
       inverse: 'A⁻¹',
       transpose: 'Aᵀ',
+      determinant: 'det(A)',
+      rank: 'rango(A)',
+      solve: 'Solución',
+      rref: 'Escalonada',
       own: 'Resultado',
     },
+    hints: {
+      determinant: 'El alumno responde con un número. A tiene que ser cuadrada.',
+      rank: 'El alumno responde con un número.',
+      solve:
+        'A es la matriz aumentada: su última columna son los resultados de cada ecuación. El sistema debe tener una sola solución; si no, pide el rango o la escalonada.',
+      rref: 'Con unos en los pivotes y ceros arriba y abajo: solo hay una.',
+    } as Record<string, string>,
+    unknown: (n: number) => `Incógnita ${String(n)}`,
+    unknowns: 'Una casilla por incógnita, en el orden de las columnas.',
+    number: 'Tu respuesta',
     given: 'Matrices que ve el alumno',
     givenHint: 'En cada casilla va un número o una de tus variables.',
     add: 'Agregar matriz',
@@ -1164,10 +1239,19 @@ export const texts = {
     columns: 'Columnas',
     cell: (row: number, column: number) => `Fila ${String(row)}, columna ${String(column)}`,
     help: 'Valen decimales y fracciones, como -3.5 o 3/4.',
+    helpComplex: 'Escribe cada número como 3/4 o 1 + 2i.',
   },
   values: {
     items: 'Valores correctos',
-    itemsHint: 'Como 3, -1/2, sqrt(2) o -1 + 2i. El alumno los escribe en cualquier orden.',
+    itemsHint: 'Como 3, -1/2, sqrt(2) o -1 + 2i.',
+    ordered: 'El orden importa',
+    orderedHint:
+      'Déjalo sin marcar si pides las raíces de una ecuación. Márcalo si pides ordenar pasos o valores.',
+    repeats: 'Las repeticiones importan',
+    repeatsHint:
+      'Márcalo si un valor debe escribirse las veces que se repite, como los factores primos de 12: 2, 2 y 3. Sin marcar, repetir ni suma ni resta.',
+    inOrder: 'Escríbelos en orden.',
+    eachTime: 'Si un valor se repite, escríbelo cada vez.',
     item: (n: number) => `Valor ${String(n)}`,
     add: 'Agregar valor',
     answer: 'Tus valores',
@@ -1199,6 +1283,8 @@ export const texts = {
         : n === 1
           ? 'Redondea a 1 decimal.'
           : `Redondea a ${String(n)} decimales.`,
+    toleranceHint:
+      'Vacío: basta con que esté bien redondeado. Con un margen, se acepta también lo que quede dentro.',
   },
   beam: {
     diagram: 'Qué se dibuja',
@@ -1494,6 +1580,8 @@ export const texts = {
     valueHint: 'Como 12, 3.5, 3/4 o 6.02e23.',
     tolerance: 'Margen de error (opcional)',
     toleranceHint: 'Con 0.1 se acepta desde 0.1 menos hasta 0.1 más.',
+    percent: 'Margen de error, en %',
+    percentHint: 'Con 0.1 se acepta hasta un 0.1 % menos o más. Vacío: tiene que ser exacto.',
     answer: 'Tu respuesta',
     answerHint: 'Puedes escribir decimales o una fracción, como 3/4.',
   },

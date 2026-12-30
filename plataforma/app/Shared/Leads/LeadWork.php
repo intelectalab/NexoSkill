@@ -23,7 +23,7 @@ final readonly class LeadWork
     private const array TEXTS = [
         'name.*' => 'Escribe el nombre, en hasta 120 letras.', 'email.*' => 'Escribe un correo válido.', 'phone.*' => 'Escribe solo números, hasta 20.', 'interest.*' => 'Admite hasta 160 letras.',
         'size.*' => 'Escribe un número.', 'message.*' => 'Admite hasta 1000 letras.', 'consent.*' => 'Marca esta casilla para que podamos escribirte.', 'kind.*' => 'Elige una de la lista.', 'source.*' => 'Elige de dónde llegó.',
-        'stage_id.*' => 'Elige una etapa.', 'owner_id.*' => 'Elige a alguien que atienda.', 'amount.*' => 'Escribe el monto en números, como 590 o 590.50.', 'close_on.*' => 'Elige una fecha.', 'plan.*' => 'Admite hasta 60 letras.', 'ruc.*' => 'Escribe los 11 números del RUC, o los 8 del DNI.',
+        'stage_id.*' => 'Elige una etapa.', 'owner_id.*' => 'Elige a alguien que atienda.', 'amount.*' => 'Escribe el monto en números, como 590 o 590.50.', 'close_on.*' => 'Elige una fecha.', 'plan.*' => 'Admite hasta 60 letras.', 'ruc.*' => 'Escribe el documento completo. En el Perú, el RUC lleva 11 números y el DNI, 8.',
         'city.*' => 'Admite hasta 80 letras.', 'uses_now.*' => 'Admite hasta 80 letras.', 'tags.*' => 'Hasta 10 etiquetas, de hasta 30 letras.', 'lost_reason.*' => 'Escribe por qué se perdió, en hasta 200 letras.',
         'body.*' => 'Escribe el texto, en hasta 4000 letras.', 'minutes.*' => 'Escribe los minutos, entre 1 y 600.', 'subject.*' => 'Escribe el asunto, en hasta 150 letras.', 'tell.*' => 'Elige a quién avisar.',
         'title.*' => 'Escribe qué harás, en hasta 160 letras.', 'on.*' => 'Elige qué día.', 'time.*' => 'Elige una hora.', 'url.*' => 'Pega un enlace que empiece con https://', 'job.*' => 'Admite hasta 80 letras.',
@@ -49,29 +49,32 @@ final readonly class LeadWork
             throw ValidationException::withMessages(['email' => 'Falta un correo o un teléfono.']);
         }
 
+        return [...$clean, ...($fromWeb ? self::utm($request) : []), 'email' => $clean['email'] === null ? null : mb_strtolower($clean['email']), 'size' => $request->integer('size') ?: null,
+            'source' => $fromWeb ? 'WEB' : ($request->string('source')->value() ?: 'MANUAL'), 'consented_at' => $request->boolean('consent') ? now()->toIso8601String() : null];
+    }
+
+    /** @return array<string, string> de qué anuncio llegó, con el nombre de su columna */
+    public static function utm(Request $request): array
+    {
         $utm = [];
-        foreach ($fromWeb ? ['source', 'medium', 'campaign', 'content', 'term'] : [] as $part) {
+        foreach (['source', 'medium', 'campaign', 'content', 'term'] as $part) {
             $value = $request->input("utm.$part");
             // Lo escribe quien armó el anuncio: se recorta, no se rechaza a la persona por eso
             is_string($value) && trim($value) !== '' && $utm["utm_$part"] = mb_substr(Str::squish($value), 0, 150);
         }
 
-        return [...$clean, ...$utm, 'email' => $clean['email'] === null ? null : mb_strtolower($clean['email']), 'size' => $request->integer('size') ?: null,
-            'source' => $fromWeb ? 'WEB' : ($request->string('source')->value() ?: 'MANUAL'), 'consented_at' => $request->boolean('consent') ? now()->toIso8601String() : null];
+        return $utm;
     }
 
     /**
-     * Nombres y apellidos, para quien los separa. Si llega el nombre completo se parte en el primer espacio, y no se inventa nada.
+     * Nombres y apellidos por separado. Si llega el nombre completo se parte en el primer espacio, y no se inventa nada.
      *
-     * @return array{name: string, first_name?: string, last_name?: string|null}
+     * @return array{name: string, first_name: string, last_name: string|null}
      */
     private function named(string $name, ?string $last = null): array
     {
         $name = Str::squish($name);
         $last = Str::squish((string) $last);
-        if ($this->book->side->own() === null) {
-            return ['name' => trim("$name $last")];
-        }
         [$first, $rest] = $last !== '' ? [$name, $last] : [...explode(' ', $name, 2), ''];
 
         return ['name' => mb_substr(trim("$first $rest"), 0, 120), 'first_name' => $first, 'last_name' => $rest === '' ? null : $rest];
@@ -79,33 +82,34 @@ final readonly class LeadWork
 
     /**
      * Lo que le interesa: un curso o un paquete de los que hay, o un texto si todavía no se ofrece. Un texto que se llama
-     * igual que un curso es ese curso.
+     * igual que un curso es ese curso. En NexoSkill, lo mismo con sus planes: ahí `interest` es la institución.
      *
-     * @return array{interest?: string|null, course_id?: string|null, bundle_id?: string|null}
+     * @return array<string, string|null>
      */
     private function wants(?string $product, ?string $text): array
     {
-        if ($this->book->side->own() === null) {
-            return ['interest' => $text];
-        }
         $plain = fn (string $title): string => Str::of($title)->ascii()->lower()->squish()->value();
         $found = array_values(array_filter($this->book->side->products(), fn (array $p): bool => $product !== null ? $p['id'] === $product : $text !== null && $plain($p['title']) === $plain($text)));
         if ($product !== null && $found === []) {
-            throw ValidationException::withMessages(['product' => 'Elige un curso o un paquete de la lista.']);
+            throw ValidationException::withMessages(['product' => 'Elige uno de la lista.']);
         }
         $one = count($found) === 1 ? $found[0] : null;
+        if ($this->book->side->tenantId() === null) {
+            return ['plan' => $one === null ? $text : mb_substr($one['title'], 0, 60), 'plan_id' => $one['id'] ?? null];
+        }
 
         return ['interest' => $one === null ? $text : mb_substr($one['title'], 0, 160), 'course_id' => $one !== null && ! $one['bundle'] ? $one['id'] : null, 'bundle_id' => $one !== null && $one['bundle'] ? $one['id'] : null];
     }
 
     /**
      * @param  array<string, string|int|null>  $lead
-     * @param  array{last_name?: string|null, product?: string|null, own?: array<string, string|null>, contacts?: list<array<string, string|null>>, company?: string|null, country?: string|null}  $more  lo que solo usa una institución
+     * @param  array{last_name?: string|null, product?: string|null, own?: array<string, string|null>, contacts?: list<array<string, string|null>>, company?: string|null, country?: string|null}  $more  `company` y `own`, solo en una institución
      */
     public function add(array $lead, array $more = []): string
     {
         $country = $this->book->side->country();
-        $lead = [...$lead, ...($country === null ? [] : ['phone_full' => $this->full($lead['phone'] ?? null, $more['country'] ?? $country), ...(($more['company'] ?? null) === null ? [] : ['company' => $more['company']])]), ...$this->named((string) $lead['name'], $more['last_name'] ?? null), ...$this->wants($more['product'] ?? null, $lead['interest'] === null ? null : (string) $lead['interest'])];
+        $wanted = $lead[$this->book->side->tenantId() === null ? 'plan' : 'interest'] ?? null;
+        $lead = [...$lead, 'phone_full' => $this->full($lead['phone'] ?? null, $more['country'] ?? $country), ...(($more['company'] ?? null) === null ? [] : ['company' => $more['company']]), ...$this->named((string) $lead['name'], $more['last_name'] ?? null), ...$this->wants($more['product'] ?? null, $wanted === null ? null : (string) $wanted)];
         $id = (string) Str::uuid();
         $stage = $this->book->stages->first();
         $this->book->side->db()->transaction(function () use ($lead, $more, $id, $stage): void {
@@ -150,14 +154,16 @@ final readonly class LeadWork
     public function change(Request $request, string $id): void
     {
         $platform = $this->book->side->tenantId() === null;
+        $peru = $this->book->side->country() === 'PE';
+        $peru || $request->merge($request->has('ruc') ? ['ruc' => LeadSheet::document($request->string('ruc')->value()) ?: null] : []);
         $rules = [
             'name' => ['required', 'string', 'max:120'], 'email' => ['nullable', 'string', 'email', 'max:254'], 'phone' => ['nullable', 'string', 'max:20', 'regex:/^[0-9 +()-]+$/D'], 'interest' => ['nullable', 'string', 'max:160'],
             'size' => ['nullable', 'integer', 'between:1,1000000'], 'source' => ['required', Rule::in(array_keys(LeadBook::SOURCES))], 'plan' => ['nullable', 'string', 'max:60'], 'amount' => ['nullable', 'decimal:0,2', 'between:0,9999999'],
-            'close_on' => ['nullable', 'date_format:Y-m-d'], 'ruc' => ['nullable', 'regex:/^([0-9]{8}|[0-9]{11})$/D'], 'city' => ['nullable', 'string', 'max:80'], 'uses_now' => ['nullable', 'string', 'max:80'], 'no_contact' => ['required', 'boolean'],
+            'close_on' => ['nullable', 'date_format:Y-m-d'], 'ruc' => ['nullable', $peru ? 'regex:/^([0-9]{8}|[0-9]{11})$/D' : 'regex:'.LeadSheet::DOCUMENT], 'city' => ['nullable', 'string', 'max:80'], 'uses_now' => ['nullable', 'string', 'max:80'], 'no_contact' => ['required', 'boolean'],
             'owner_id' => ['nullable', 'uuid', Rule::in(array_keys($this->book->side->staff()))], ...($platform ? ['kind' => ['nullable', Rule::in(array_keys(LeadBook::KINDS))]] : []),
         ];
         $request->validate([...array_map(fn (array $r): array => ['sometimes', ...$r], $rules), ...self::tagRules(), 'last_name' => ['nullable', 'string', 'max:120'], 'company' => ['nullable', 'string', 'max:160'], 'phone_country' => ['nullable', Rule::in(Country::codes())], 'product' => ['nullable', 'uuid'], 'stage_id' => ['sometimes', 'required', 'uuid'], 'lost_reason' => ['nullable', 'string', 'max:200']], self::TEXTS);
-        $this->book->side->db()->transaction(function () use ($request, $id, $rules): void {
+        $this->book->side->db()->transaction(function () use ($request, $id, $rules, $platform): void {
             $lead = $this->locked($id);
             $changes = [];
             foreach (array_keys($rules) as $field) {
@@ -169,8 +175,9 @@ final readonly class LeadWork
             if (isset($changes['name']) || $request->has('last_name')) {
                 $changes = [...$changes, ...$this->named((string) ($changes['name'] ?? $lead->first_name ?? $lead->name), $request->string('last_name')->value())];
             }
-            if ($request->has('interest') || $request->has('product')) {
-                $changes = [...$changes, ...$this->wants($request->string('product')->value() ?: null, isset($changes['interest']) ? (string) $changes['interest'] : null)];
+            $wish = $platform ? 'plan' : 'interest';
+            if ($request->has($wish) || $request->has('product')) {
+                $changes = [...$changes, ...$this->wants($request->string('product')->value() ?: null, isset($changes[$wish]) ? (string) $changes[$wish] : null)];
             }
             $this->own($request, false, fn (array $own) => $this->book->side->own()?->save('LEAD', [$id => $own]));
             if (isset($changes['email']) && is_string($changes['email'])) {
@@ -180,10 +187,10 @@ final readonly class LeadWork
                 throw ValidationException::withMessages(['email' => 'Falta un correo o un teléfono.']);
             }
             $country = $this->book->side->country();
-            if ($country !== null && $request->has('company')) {
+            if (! $platform && $request->has('company')) {
                 $changes['company'] = $request->string('company')->squish()->value() ?: null;
             }
-            if ($country !== null && array_key_exists('phone', $changes) && ($changes['phone'] !== $lead->phone || $request->filled('phone_country'))) {
+            if (array_key_exists('phone', $changes) && ($changes['phone'] !== $lead->phone || $request->filled('phone_country'))) {
                 $changes['phone_full'] = $this->full(is_string($changes['phone']) ? $changes['phone'] : null, $request->string('phone_country')->value() ?: $country);
             }
             if ($request->has('tags')) {
@@ -294,8 +301,11 @@ final readonly class LeadWork
 
     public function contact(Request $request, string $id, ?string $contact): void
     {
-        $request->validate(['part' => ['nullable', Rule::in(['DECIDES', 'HANDLES'])], 'name' => ['required', 'string', 'max:120'], 'job' => ['nullable', 'string', 'max:80'], 'email' => ['nullable', 'string', 'email', 'max:254'], 'phone' => ['nullable', 'string', 'max:20', 'regex:/^[0-9 +()-]+$/D']], self::TEXTS);
-        $this->put('contacts', $id, $contact, [...($this->book->side->country() === null ? [] : ['part' => $request->string('part')->value() ?: null]), 'name' => $request->string('name')->squish()->value(), 'job' => $request->string('job')->squish()->value() ?: null, 'email' => $request->string('email')->lower()->value() ?: null, 'phone' => $request->string('phone')->trim()->value() ?: null]);
+        $request->validate(['part' => ['nullable', Rule::in(['DECIDES', 'HANDLES'])], 'phone_country' => ['nullable', Rule::in(Country::codes())], 'name' => ['required', 'string', 'max:120'], 'job' => ['nullable', 'string', 'max:80'], 'email' => ['nullable', 'string', 'email', 'max:254'], 'phone' => ['nullable', 'string', 'max:20', 'regex:/^[0-9 +()-]+$/D']], self::TEXTS);
+        $country = $this->book->side->country();
+        $phone = $request->string('phone')->trim()->value() ?: null;
+        $before = $contact === null ? null : $this->of('contacts')->where('lead_id', $id)->where('id', $contact)->first(['phone', 'phone_full']);
+        $this->put('contacts', $id, $contact, ['part' => $request->string('part')->value() ?: null, 'phone_full' => Country::kept($phone, $request->string('phone_country')->value(), $country, $before?->phone, $before?->phone_full), 'name' => $request->string('name')->squish()->value(), 'job' => $request->string('job')->squish()->value() ?: null, 'email' => $request->string('email')->lower()->value() ?: null, 'phone' => $phone]);
     }
 
     public function proposal(Request $request, string $id, ?string $proposal): void
@@ -346,11 +356,14 @@ final readonly class LeadWork
         /** @var array<int, string> $own en qué columna viene cada dato propio */
         $own = [];
         $result = ['created' => 0, 'assumed' => 0, 'repeated' => [], 'errors' => []];
+        $platform = $this->book->side->tenantId() === null;
+        $country = $this->book->side->country();
+        $fields = $this->book->side->own()?->all('LEAD') ?? [];
         foreach (SheetReader::rows($path, $extension) as $number => $cells) {
             $cells = array_map(trim(...), $cells);
             if ($columns === null) {
-                $columns = LeadSheet::columns($cells);
-                foreach ($this->book->side->own()?->all('LEAD') ?? [] as $f) {
+                $columns = LeadSheet::columns($cells, $platform, array_column($fields, 'name'));
+                foreach ($fields as $f) {
                     foreach ($cells as $i => $cell) {
                         SheetReader::plain($cell) === SheetReader::plain($f['name']) && ! in_array($i, $columns, true) && $own[$i] = $f['id'];
                     }
@@ -361,7 +374,7 @@ final readonly class LeadWork
             if ($number > 2001) {
                 throw new UnreadableFile('Sube hasta 2000 filas por archivo.');
             }
-            [$lead, $problem] = LeadSheet::lead($columns, $cells, $this->book->side->tenantId() === null);
+            [$lead, $problem] = LeadSheet::lead($columns, $cells, $platform, $country === 'PE');
             $sent = [];
             foreach ($own as $i => $field) {
                 $sent[$field] = $cells[$i] ?? '';
@@ -373,12 +386,12 @@ final readonly class LeadWork
             } elseif ($this->book->twins($lead['email'], $lead['phone'], $lead['ruc']) !== []) {
                 $result['repeated'][] = ['row' => $number, 'name' => $lead['name']];
             } else {
-                $last = $lead['last_name'];
-                unset($lead['last_name']);
-                $this->add([...$lead, 'owner_id' => $this->book->side->me()['id'], 'source' => 'IMPORT'], ['last_name' => $last, 'own' => $values]);
+                ['last_name' => $last, 'company' => $company] = $lead;
+                unset($lead['last_name'], $lead['company']);
+                $this->add([...$lead, 'owner_id' => $this->book->side->me()['id'], 'source' => 'IMPORT'], ['last_name' => $last, 'company' => $platform ? null : $company, 'own' => $values]);
                 $result['created']++;
                 // Los que llegaron sin país: se tomó el de la institución, y se dice cuántos
-                $lead['phone'] !== null && ! str_starts_with($lead['phone'], '+') && $this->book->side->country() !== null && $result['assumed']++;
+                $lead['phone'] !== null && ! str_starts_with($lead['phone'], '+') && $result['assumed']++;
             }
         }
         $columns === null && throw new UnreadableFile('El archivo está vacío.');
@@ -503,25 +516,23 @@ final readonly class LeadWork
     }
 
     /**
-     * Lo que solo anota una institución al registrar a alguien.
+     * Lo demás que se anota al registrar a alguien.
      *
      * @return array{last_name?: string|null, product?: string|null, own?: array<string, string|null>, contacts?: list<array<string, string|null>>, company?: string|null, country?: string|null}
      */
     public function details(Request $request): array
     {
-        if ($this->book->side->own() === null) {
-            return [];
-        }
-        $request->validate(['company' => ['nullable', 'string', 'max:160'], 'phone_country' => ['nullable', Rule::in(Country::codes())], 'contacts.*.part' => ['nullable', Rule::in(['DECIDES', 'HANDLES'])], 'last_name' => ['nullable', 'string', 'max:120'], 'product' => ['nullable', 'uuid'], 'contacts' => ['nullable', 'array', 'max:10'], 'contacts.*.name' => ['required', 'string', 'max:120'], 'contacts.*.job' => ['nullable', 'string', 'max:80'],
+        $request->validate(['company' => ['nullable', 'string', 'max:160'], 'phone_country' => ['nullable', Rule::in(Country::codes())], 'contacts.*.part' => ['nullable', Rule::in(['DECIDES', 'HANDLES'])], 'contacts.*.phone_country' => ['nullable', Rule::in(Country::codes())], 'last_name' => ['nullable', 'string', 'max:120'], 'product' => ['nullable', 'uuid'], 'contacts' => ['nullable', 'array', 'max:10'], 'contacts.*.name' => ['required', 'string', 'max:120'], 'contacts.*.job' => ['nullable', 'string', 'max:80'],
             'contacts.*.email' => ['nullable', 'string', 'email', 'max:254'], 'contacts.*.phone' => ['nullable', 'string', 'max:20', 'regex:/^[0-9 +()-]+$/D']], ['contacts.*.name.*' => 'Escribe su nombre, en hasta 120 letras.', 'contacts.*.email.*' => 'Escribe un correo válido.', 'contacts.*.phone.*' => 'Escribe solo números, hasta 20.', 'last_name.*' => 'Admite hasta 120 letras.', ...self::TEXTS]);
         $own = [];
         $this->own($request, true, function (array $clean) use (&$own): void {
             $own = $clean;
         });
         $text = fn (string $field): ?string => $request->string($field)->squish()->value() ?: null;
+        $usual = $this->book->side->country();
 
-        return ['company' => $text('company'), 'country' => $text('phone_country'), 'last_name' => $text('last_name'), 'product' => $text('product'), 'own' => $own, 'contacts' => array_map(fn (int $i): array => ['part' => $text("contacts.$i.part"), 'name' => $text("contacts.$i.name"), 'job' => $text("contacts.$i.job"),
-            'email' => $text("contacts.$i.email"), 'phone' => $text("contacts.$i.phone")], array_keys(array_values($request->array('contacts'))))];
+        return ['company' => $this->book->side->tenantId() === null ? null : $text('company'), 'country' => $text('phone_country'), 'last_name' => $text('last_name'), 'product' => $text('product'), 'own' => $own, 'contacts' => array_map(fn (int $i): array => ['part' => $text("contacts.$i.part"), 'name' => $text("contacts.$i.name"), 'job' => $text("contacts.$i.job"),
+            'email' => $text("contacts.$i.email"), 'phone' => $phone = $text("contacts.$i.phone"), 'phone_full' => Country::kept($phone, $text("contacts.$i.phone_country"), $usual)], array_keys(array_values($request->array('contacts'))))];
     }
 
     /** @return array{tenant_id?: string} */

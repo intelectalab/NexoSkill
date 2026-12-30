@@ -3,7 +3,11 @@
 declare(strict_types=1);
 
 use App\Modules\Platform\Application\TeamLetter;
+use App\Shared\Leads\CampaignLetter;
 use App\Shared\Leads\LeadLetter;
+use App\Shared\Leads\LeadSheet;
+use App\Shared\Tenancy\TenantContext;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -232,4 +236,112 @@ it('un dato propio del interesado se filtra, se exporta y se importa', function 
     $this->school->call('POST', '/sales/leads/import', ['file' => $file])->assertOk()->assertJsonPath('data.created', 1);
     $found = ($this->crm)('GET', "?own[$country]=colom")->assertOk()->json('data');
     expect($found)->toHaveCount(1)->and($found[0])->toMatchArray(['first_name' => 'Juan', 'last_name' => 'Pérez Ruiz']);
+});
+
+it('«Empresa» en un Excel es donde trabaja la persona, no lo que le interesa', function (): void {
+    $import = fn (string $csv) => $this->school->call('POST', '/sales/leads/import', ['file' => UploadedFile::fake()->createWithContent('lista.csv', $csv)])->assertOk()->assertJsonPath('data.created', 1);
+    $import("Nombre;Apellidos;Teléfono;Empresa;Curso\nAna;Paz;+51 999111222;Minera Sur;Excel");
+    $ana = ($this->crm)('GET', '')->assertJsonPath('data.0.interest', 'Excel')->assertJsonPath('data.0.company', 'Minera Sur')->json('data.0.id');
+    ($this->crm)('GET', "/$ana")->assertJsonPath('data.company', 'Minera Sur');
+    $sheet = ($this->crm)('GET', '/export')->assertOk();
+    $reader = new Reader;
+    $reader->open($sheet->baseResponse->getFile()->getPathname());
+    $rows = [];
+    foreach ($reader->getSheetIterator() as $page) {
+        foreach ($page->getRowIterator() as $row) {
+            $rows[] = array_slice($row->toArray(), 2, 2);
+        }
+    }
+    $reader->close();
+    expect($rows)->toBe([['Qué le interesa', 'Empresa'], ['Excel', 'Minera Sur']]);
+
+    // Si la institución ya tenía su propio dato «Empresa», ese manda
+    $this->school->call('PUT', '/own-fields/leads', ['fields' => [['name' => 'Empresa', 'kind' => 'TEXT']]])->assertOk();
+    $own = $this->school->call('GET', '/own-fields/leads')->json('data.0.id');
+    $import("Nombre;Teléfono;Empresa\nBeto;999111333;Textil Norte");
+    ($this->crm)('GET', '?q=Beto')->assertJsonPath("data.0.own.$own", 'Textil Norte')->assertJsonPath('data.0.company', null)->assertJsonPath('data.0.interest', null);
+});
+
+it('los interesados de NexoSkill traen su institución en «Empresa»', function (): void {
+    expect(LeadSheet::columns(['Nombre', 'Correo', 'Empresa'], true))->toBe(['name' => 0, 'email' => 1, 'interest' => 2])
+        ->and(LeadSheet::columns(['Nombre', 'Correo', 'Empresa'], false))->toBe(['name' => 0, 'email' => 1, 'company' => 2]);
+});
+
+it('fuera del Perú el documento de un interesado se acepta como venga', function (): void {
+    $import = fn (string $document) => $this->school->call('POST', '/sales/leads/import', ['file' => UploadedFile::fake()->createWithContent('lista.csv', "Nombre;Correo;RUC\nAna;ana@ejemplo.test;$document")])->assertOk();
+    $import('30-7123')->assertJsonPath('data.errors.0.message', 'El RUC lleva 11 números y el DNI, 8.');
+    School::db()->table('tenant_settings')->where('tenant_id', $this->school->tenant)->update(['country' => 'AR']);
+    $import('12')->assertJsonPath('data.errors.0.message', 'El documento lleva de 4 a 20 letras o números.');
+    $import('30-71234567-8')->assertJsonPath('data.created', 1);
+    $id = ($this->crm)('GET', '')->json('data.0.id');
+    ($this->crm)('GET', "/$id")->assertJsonPath('data.ruc', '30-71234567-8');
+    ($this->crm)('PUT', "/$id", ['ruc' => 'ab 1234 x'])->assertOk()->assertJsonPath('data.ruc', 'AB1234X');
+});
+
+it('el teléfono de un contacto guarda su país, y al que ya estaba no se le inventa', function (): void {
+    $id = ($this->lead)('Ana Paz', ['contacts' => [['name' => 'Iván', 'phone' => '11 2345-6789', 'phone_country' => 'AR']]]);
+    ($this->crm)('GET', "/$id")->assertJsonPath('data.contacts.0.phone_full', '541123456789');
+    $rosa = ($this->crm)('POST', "/$id/contacts", ['name' => 'Rosa', 'phone' => '987654321'])->assertJsonPath('data.contacts.1.phone_full', '51987654321')->json('data.contacts.1.id');
+    app(TenantContext::class)->runForTenant($this->school->tenant, fn () => app(TenantContext::class)->elevate(fn () => DB::table('sales_leads_contacts')->where('id', $rosa)->update(['phone_full' => null])));
+    ($this->crm)('PUT', "/$id/contacts/$rosa", ['name' => 'Rosa Díaz', 'phone' => '987654321', 'phone_country' => ''])->assertJsonPath('data.contacts.1.phone_full', null);
+    ($this->crm)('PUT', "/$id/contacts/$rosa", ['name' => 'Rosa Díaz', 'phone' => '987654321', 'phone_country' => 'ES'])->assertJsonPath('data.contacts.1.phone_full', '34987654321');
+});
+
+it('NexoSkill mide cuántas instituciones trajo cada campaña, y su CRM separa apellidos, plan y país', function (): void {
+    asTeam($this, platformAdmin());
+    $utm = ['source' => 'google', 'campaign' => $campaign = 'Colegios '.Str::random(6)];
+    $ask = fn (array $more) => $this->postJson('http://nexoskill.test/api/v1/landing/leads', ['name' => 'Julia Soto Paz', 'email' => Str::lower(Str::random(9)).'@ejemplo.test', 'interest' => 'Academia Cumbre', 'consent' => true, 'utm' => $utm, ...$more])->assertNoContent();
+    $ask(['phone' => '3001234567', 'phone_country' => 'CO', 'email' => $mail = Str::lower(Str::random(9)).'@ejemplo.test']);
+    $ask([]);
+    $filter = '?campaign='.urlencode(mb_strtolower($campaign));
+    $this->getJson(CRM.$filter)->assertJsonPath('meta.total', 2);
+    $one = $this->getJson(CRM."$filter&country=CO")->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.first_name', 'Julia')->assertJsonPath('data.0.last_name', 'Soto Paz')->assertJsonPath('data.0.phone_full', '573001234567')->json('data.0.id');
+    $this->getJson(CRM."/$one")->assertJsonPath('data.campaign.source', 'google');
+    $setup = $this->getJson(CRM.'/setup')->assertOk()->json('data');
+    expect($setup['campaigns'])->toContain($campaign)->and($setup['countries'])->toContain('CO');
+
+    // El plan va por referencia, y si cambia de nombre se ve el nuevo
+    $plan = $setup['products'][0];
+    $this->putJson(CRM."/$one", ['product' => $plan['id'], 'plan' => ''])->assertOk()->assertJsonPath('data.plan', $plan['title'])->assertJsonPath('data.product', $plan['id'])->assertJsonPath('data.interest', 'Academia Cumbre');
+    $this->postJson(CRM."/$one/contacts", ['name' => 'Iván', 'job' => 'Director', 'part' => 'DECIDES', 'phone' => '987654321'])->assertOk()->assertJsonPath('data.contacts.0.part', 'DECIDES')->assertJsonPath('data.contacts.0.phone_full', '51987654321');
+    $this->getJson(CRM."$filter&job=director")->assertJsonPath('meta.total', 1);
+
+    $slug = 'cumbre-'.Str::lower(Str::random(6));
+    $this->postJson(CRM."/$one/client", ['name' => 'Academia Cumbre', 'slug' => $slug, 'listed' => false, 'own_brand' => false, 'brand_color' => '#114488', 'level' => 'ACADEMY', 'contact_email' => '', 'contact_phone' => '', 'trial' => true, 'invite' => false])->assertOk();
+    $this->getJson(CRM."/forecast$filter")->assertJsonPath('data.campaigns', [['name' => $campaign, 'count' => 2, 'won' => 0, 'clients' => 1]]);
+});
+
+it('una campaña de NexoSkill llega solo a quien aceptó, con su baja', function (): void {
+    asTeam($this, platformAdmin());
+    $tag = Str::lower(Str::random(9));
+    $lead = fn (string $name, array $more = []): string => $this->postJson(CRM, ['name' => $name, 'last_name' => 'Paz', 'email' => Str::lower($name)."@$tag.test", 'interest' => "Colegio $tag", 'consent' => true, 'anyway' => true, ...$more])->assertCreated()->json('data.id');
+    $ana = $lead('Ana', ['phone' => '3001234567', 'phone_country' => 'CO']);
+    $lead('Beto', ['consent' => false]);
+    $this->getJson(CRM."/campaigns/audience?q=$tag&channel=EMAIL")->assertOk()->assertJsonPath('data.can', 1)->assertJsonPath('data.without.unasked', 1);
+    $this->postJson(CRM."/campaigns?q=$tag", ['channel' => 'EMAIL', 'name' => 'Hola, {nombre}', 'body' => 'Hay **novedades**.'])->assertCreated()->assertJsonPath('data.count', 1);
+    $leave = null;
+    Mail::assertQueued(CampaignLetter::class, function (CampaignLetter $m) use (&$leave, $tag): bool {
+        $leave = $m->leave;
+        $m->assertSeeInHtml('NexoSkill');
+
+        return $m->hasTo("ana@$tag.test") && $m->title === 'Hola, Ana';
+    });
+
+    $send = $this->postJson(CRM."/campaigns?q=$tag", ['channel' => 'WHATSAPP', 'name' => "Colegios $tag"])->assertCreated()->json('data.id');
+    $this->getJson(CRM."/campaigns/$send/sheet")->assertOk();
+    $this->post(CRM."/campaigns/$send/results", ['file' => UploadedFile::fake()->createWithContent('r.csv', "Teléfono,Resultado\n573001234567,Respondió")])->assertOk()->assertJsonPath('data.matched', 1);
+    $this->getJson(CRM."/$ana")->assertJsonPath('data.notes.0.body', "Campaña «Colegios {$tag}»: respondió.");
+
+    // Sin cuenta, en el sitio de NexoSkill
+    $path = 'http://nexoskill.test'.parse_url((string) $leave, PHP_URL_PATH).'?'.parse_url((string) $leave, PHP_URL_QUERY);
+    $this->get($path)->assertOk()->assertSee('Sí, darme de baja')->assertDontSee('Si estudias aquí');
+    $this->post(substr($path, 0, -3).'abc')->assertForbidden();
+    $this->post($path)->assertOk()->assertSee('ya no te escribiremos');
+    $this->getJson(CRM."/$ana")->assertJsonPath('data.no_contact', true);
+    $this->getJson(CRM."/campaigns/audience?q=$tag&channel=EMAIL")->assertJsonPath('data.can', 0)->assertJsonPath('data.without.refused', 1);
+
+    asTeam($this, platformAdmin(role: 'Soporte'));
+    $this->getJson(CRM.'/campaigns')->assertForbidden();
+    // Los de NexoSkill no se leen desde una institución
+    expect(fn () => DB::table('platform_leads_sent')->count())->toThrow(QueryException::class);
 });

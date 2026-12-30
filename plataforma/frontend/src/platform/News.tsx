@@ -27,6 +27,7 @@ export function News() {
   const [editing, setEditing] = useState<NewsItem | 'new' | null>(null);
   const [removing, setRemoving] = useState<NewsItem | null>(null);
   useOpening(true, () => setEditing('new'));
+  const add = <Button onClick={() => setEditing('new')}>{t.add}</Button>;
   return (
     <main className="page-frame grid gap-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
@@ -34,12 +35,12 @@ export function News() {
           <PageTitle>{t.title}</PageTitle>
           <PageNote>{t.about}</PageNote>
         </div>
-        <Button onClick={() => setEditing('new')}>{t.add}</Button>
+        {add}
       </header>
       <Loaded value={list} error={error}>
         {(items) =>
           items.length === 0 ? (
-            <Empty>{t.empty}</Empty>
+            <Empty action={add}>{t.empty}</Empty>
           ) : (
             <ul className="grid gap-4">
               {items.map((n) => (

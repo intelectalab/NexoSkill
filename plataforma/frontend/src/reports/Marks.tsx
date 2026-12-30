@@ -4,10 +4,10 @@ import { useSay } from '../template';
 import { Button } from '../ui/Button';
 import { csv, download } from '../ui/csv';
 import { Empty } from '../ui/Empty';
+import { Field } from '../ui/Field';
 import { Loaded } from '../ui/Loaded';
-import { Select } from '../ui/Select';
 import { useLoad } from '../ui/useLoad';
-import { type GradesReport, type GradesSummary, reports } from './api';
+import { type GradesReport, type GradesSummary, reports, type Whose } from './api';
 import { bandsOf, bare } from './bands';
 import { texts } from './texts';
 
@@ -24,13 +24,17 @@ const sheet = (data: GradesReport) =>
       String(g.passing),
       String(g.graded),
       String(g.certified),
+      String(g.days ?? ''),
     ]),
   ]);
 
 /** Cómo salieron las notas del grupo, y una sección al lado de otra. */
-export function Marks({ courseId }: { courseId: string }) {
-  const [group, setGroup] = useState('');
-  const [data, error] = useLoad((signal) => reports.grades(courseId, group, 90, signal), group);
+export function Marks({ courseId, whose }: { courseId: string; whose: Whose }) {
+  const [dates, setDates] = useState({ from: '', to: '' });
+  const [data, error] = useLoad(
+    (signal) => reports.grades(courseId, { ...whose, ...dates }, 90, signal),
+    JSON.stringify([whose, dates]),
+  );
   const say = useSay();
   return (
     <Loaded value={data} error={error}>
@@ -38,19 +42,22 @@ export function Marks({ courseId }: { courseId: string }) {
         const { grades } = report;
         return (
           <div className="grid grid-cols-[minmax(0,1fr)] gap-8">
-            {report.groups.length > 0 && (
-              <div className="tools">
-                <Select
-                  label={texts.group}
-                  options={{
-                    '': texts.everyone,
-                    ...Object.fromEntries(report.groups.map((g) => [g.id, g.name])),
-                  }}
-                  value={group}
-                  onChange={(e) => setGroup(e.target.value)}
-                />
-              </div>
-            )}
+            <div className="tools">
+              <Field
+                label={texts.compare.from}
+                type="date"
+                value={dates.from}
+                max={dates.to || undefined}
+                onChange={(e) => setDates({ ...dates, from: e.target.value })}
+              />
+              <Field
+                label={texts.to}
+                type="date"
+                value={dates.to}
+                min={dates.from || undefined}
+                onChange={(e) => setDates({ ...dates, to: e.target.value })}
+              />
+            </div>
             {grades === null ? (
               <Empty>{t.nothing}</Empty>
             ) : grades.graded === 0 ? (
@@ -105,6 +112,7 @@ export function Marks({ courseId }: { courseId: string }) {
                           t.mean,
                           t.passing,
                           t.certified,
+                          t.days,
                         ].map((name) => (
                           <th key={name} scope="col" className={`${cell} font-semibold`}>
                             {name}
@@ -123,6 +131,7 @@ export function Marks({ courseId }: { courseId: string }) {
                           <td className={cell}>{g.mean ?? '—'}</td>
                           <td className={cell}>{texts.report.done(g.passing, g.graded)}</td>
                           <td className={cell}>{g.certified}</td>
+                          <td className={cell}>{g.days ?? '—'}</td>
                         </tr>
                       ))}
                     </tbody>

@@ -18,7 +18,7 @@ import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { type Due, type DueFilter, money, sales } from './api';
 import { texts } from './moduleTexts';
-import { byHand, texts as common } from './texts';
+import { byHandHere, texts as common } from './texts';
 
 const t = texts.dues;
 const cell = 'md:border-line md:border-b md:py-3 md:pr-4 align-middle';
@@ -283,7 +283,7 @@ function Ask({
             <p className="break-words">{t.payDetail(due.who, money(due.total))}</p>
             <Select
               label={common.method}
-              options={{ '': common.chooseMethod, ...byHand }}
+              options={{ '': common.chooseMethod, ...byHandHere() }}
               value={method}
               error={form.fields.method}
               onChange={(e) => setMethod(e.target.value)}

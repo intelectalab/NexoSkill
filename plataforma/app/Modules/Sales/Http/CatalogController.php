@@ -13,6 +13,7 @@ use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Sales\Application\Offers;
 use App\Modules\Sales\Application\OnlinePayments;
 use App\Modules\Sales\Application\Orders;
+use App\Modules\Sales\Application\PayMethods;
 use App\Modules\Sales\Application\Plans;
 use App\Modules\Sales\Application\Subscriptions;
 use App\Modules\Tenancy\Application\Contracts\Features;
@@ -28,9 +29,6 @@ use stdClass;
 /** Lo que hace quien compra. Un niño nunca ve precios. */
 final readonly class CatalogController
 {
-    /** Con estos se puede avisar un pago; en efectivo o con tarjeta lo registra la institución. */
-    private const array REMOTE = ['YAPE', 'PLIN', 'TRANSFER', 'DEPOSIT'];
-
     public function __construct(private Offers $offers, private Orders $orders, private Features $features, private CourseDirectory $courses, private CurrentPerson $person, private OnlinePayments $online, private CourseSeats $seats, ChildClassrooms $classrooms, private Plans $plans, private Subscriptions $subscriptions, private TenantContext $context, private Waiting $waiting)
     {
         abort_if($classrooms->isKeptFromPrices($person->id()), 404);
@@ -141,7 +139,7 @@ final readonly class CatalogController
 
     public function report(Request $request, string $order): JsonResponse
     {
-        $request->validate(['parts' => ['nullable', 'integer', 'between:1,12'], 'method' => ['required', Rule::in(self::REMOTE)], 'reference' => ['required', 'string', 'max:40', 'regex:/^[\p{L}\p{N} .\/-]+$/uD'], 'receipt' => ['nullable', 'uuid']],
+        $request->validate(['parts' => ['nullable', 'integer', 'between:1,12'], 'method' => ['required', Rule::in(PayMethods::remote())], 'reference' => ['required', 'string', 'max:40', 'regex:/^[\p{L}\p{N} .\/-]+$/uD'], 'receipt' => ['nullable', 'uuid']],
             ['parts.*' => 'Elige cuántas cuotas pagaste.', 'method.*' => 'Elige cómo pagaste.', 'reference.*' => 'Escribe el número de operación que aparece en tu constancia.']);
         $this->orders->report($order, $request->string('method')->value(), $request->string('reference')->squish()->value(), $request->integer('parts', 1) ?: 1, $request->string('receipt')->value() ?: null);
 

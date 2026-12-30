@@ -32,7 +32,9 @@ final readonly class Video
             $source = [...$source, 'ref' => $this->files->pictureLink($room->content['file_id'], $room->personId), 'own' => true];
         }
 
-        return ['text' => $room->content['text'], 'source' => $source, 'no_skip' => $room->content['no_skip'], 'captions' => $room->content['captions'] ?? null, 'min' => $room->content['min'] ?? null, 'open' => ! $room->closed,
+        $needed = $this->rooms->needed($room);
+
+        return ['text' => $room->content['text'], 'pass' => $needed === null ? null : ['needed' => $needed, 'got' => $this->runner->best($room->personId, [$room->itemId])[$room->itemId] ?? null], 'source' => $source, 'no_skip' => $room->content['no_skip'], 'captions' => $room->content['captions'] ?? null, 'min' => $room->content['min'] ?? null, 'open' => ! $room->closed,
             'last' => $seen->last_second ?? 0, 'max' => $seen->max_second ?? 0, 'ended' => ($seen->ended_at ?? null) !== null,
             'pauses' => array_map(fn (array $p): array => ['id' => $p['id'], 'at' => $p['at'], 'kind' => $p['kind'], 'text' => $p['text'], 'required' => $p['required'], 'rewind' => $p['rewind'],
                 'question' => $questions[$p['question_id'] ?? ''] ?? null], $this->pauses($room))];
@@ -82,12 +84,27 @@ final readonly class Video
         $seen = DB::table('video_progress')->where('activity_id', $room->itemId)->where('user_id', $room->personId)->first(['max_second', 'ended_at']);
         [$min, $duration] = [$room->content['min'] ?? null, $room->content['duration'] ?? null];
         $enough = $seen !== null && ($seen->ended_at !== null || ($min !== null && $duration !== null && $seen->max_second * 100 >= $duration * $min));
-        $done = $enough && $this->firstPending($room) === null;
-        if ($done) {
-            $this->rooms->done($room);
+
+        return $enough && $this->firstPending($room) === null && $this->rooms->done($room);
+    }
+
+    /**
+     * Otra vez las preguntas, a quien no llegó a la nota que se pide.
+     *
+     * @return array<string, mixed>
+     */
+    public function again(Room $room): array
+    {
+        $room->requireOpen();
+        $got = $this->runner->best($room->personId, [$room->itemId])[$room->itemId] ?? null;
+        $needed = $this->rooms->needed($room);
+        if ($needed !== null && $got !== null && $got < $needed) {
+            $this->runner->again($room->personId, $room->courseId, $room->itemId, array_values(array_filter(array_column($room->content['pauses'], 'question_id'))));
+            // Empieza desde el principio: las preguntas vuelven a salir en su momento
+            $this->context->elevate(fn () => DB::table('video_progress')->where('activity_id', $room->itemId)->where('user_id', $room->personId)->update(['last_second' => 0, 'updated_at' => now()]));
         }
 
-        return $done;
+        return $this->show($room);
     }
 
     /** @return array{Pause, string} la pausa y su pregunta en el intento del alumno */

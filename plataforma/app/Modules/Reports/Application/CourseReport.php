@@ -8,16 +8,24 @@ use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Courses\Application\Contracts\CourseStanding;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 
-/** Hasta dónde llega el grupo: cuántos terminan cada elemento y dónde se queda más gente. */
+/**
+ * Hasta dónde llega el grupo: cuántos terminan cada elemento y dónde se queda más gente.
+ *
+ * @phpstan-import-type Scope from Whose
+ */
 final readonly class CourseReport
 {
-    public function __construct(private CourseDirectory $courses, private CourseStanding $standing, private StudentDirectory $people) {}
+    public function __construct(private CourseDirectory $courses, private CourseStanding $standing, private StudentDirectory $people, private Whose $whose) {}
 
-    /** @return array<string, mixed> */
-    public function show(string $courseId): array
+    /**
+     * @param  Scope  $scope
+     * @return array<string, mixed> «enrolled»: todos los del curso; «students»: los que se miran
+     */
+    public function show(string $courseId, array $scope): array
     {
         $this->courses->authorize($courseId);
-        $students = $this->standing->of($courseId);
+        $enrolled = $this->standing->of($courseId);
+        $students = $this->whose->only($scope, $enrolled);
         $items = [];
         $drop = null;
         $before = count($students);
@@ -36,18 +44,19 @@ final readonly class CourseReport
             }
         }
 
-        return ['published' => $this->courses->published($courseId) !== null, 'students' => count($students), 'items' => $items, 'drop' => $drop];
+        return ['published' => $this->courses->published($courseId) !== null, 'enrolled' => count($enrolled), 'students' => count($students), 'groups' => $this->standing->groups($courseId), 'items' => $items, 'drop' => $drop];
     }
 
     /**
      * Cada alumno contra cada actividad: si la terminó, si le falta o si no le toca.
      *
+     * @param  Scope  $scope
      * @return array{items: list<array<string, mixed>>, people: list<array{id: string, name: string, done: list<string>, skips: list<string>, finished: int, required: int}>}
      */
-    public function grid(string $courseId): array
+    public function grid(string $courseId, array $scope): array
     {
         $this->courses->authorize($courseId);
-        $students = $this->standing->of($courseId);
+        $students = $this->whose->only($scope, $this->standing->of($courseId));
         $items = $this->standing->items([$courseId]);
         $ids = array_column($students, 'student_id');
         $skips = [];
@@ -67,12 +76,15 @@ final readonly class CourseReport
         return ['items' => array_map(fn (array $i): array => ['id' => $i['id'], 'title' => $i['title'], 'section' => $i['section'], 'required' => $i['required']], $items), 'people' => $people];
     }
 
-    /** @return array{done: list<string>, missing: list<string>} los nombres detrás de la cifra */
-    public function item(string $courseId, string $itemId): array
+    /**
+     * @param  Scope  $scope
+     * @return array{done: list<string>, missing: list<string>} los nombres detrás de la cifra
+     */
+    public function item(string $courseId, string $itemId, array $scope): array
     {
         $this->courses->authorize($courseId);
         $item = array_column($this->standing->items([$courseId]), null, 'id')[$itemId] ?? abort(404);
-        [$done, $missing] = $this->split($this->standing->of($courseId), $item);
+        [$done, $missing] = $this->split($this->whose->only($scope, $this->standing->of($courseId)), $item);
 
         return ['done' => $this->names($done), 'missing' => $this->names($missing)];
     }

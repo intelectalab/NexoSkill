@@ -62,12 +62,13 @@ final class Circuit implements Calculated, Explains
             'parts.*.formula' => ['nullable', 'string', 'max:200'],
             'parts.*.unit' => ['nullable', 'string', 'max:30'],
             'parts.*.show_unit' => ['boolean'],
-            'parts.*.tolerance' => ['nullable', 'numeric', 'between:0,50'],
+            'parts.*.tolerance' => ['nullable', 'numeric', 'between:0,1000000000'],
+            'parts.*.tolerance_type' => ['nullable', 'in:absolute,percent'],
             'parts.*.points' => ['required', 'integer', 'between:1,20'],
         ], [...self::VARIABLE_MESSAGES,
             'elements.*.name.*' => 'Una letra y hasta 4 letras o números más, como R1.', 'elements.*.value.*' => 'Escribe el valor.', 'elements.*' => 'Dibuja de 2 a 40 elementos.',
             'terminals.*' => 'Coloca los dos bornes.',
-            'parts.*.text.*' => 'Escribe qué se pide.', 'parts.*.tolerance.*' => 'Un porcentaje de 0 a 50.', 'parts.*.points.*' => 'De 1 a 20 puntos.', 'parts.*' => 'Escribe de 1 a 8 incisos.',
+            'parts.*.text.*' => 'Escribe qué se pide.', 'parts.*.tolerance.*' => 'Escribe el margen con un número, sin signo menos.', 'parts.*.tolerance_type.*' => 'Elige cómo se mide el margen.', 'parts.*.points.*' => 'De 1 a 20 puntos.', 'parts.*' => 'Escribe de 1 a 8 incisos.',
         ]);
 
         $varied = self::variants($clean, $ids, self::MAX_VARIANTS);
@@ -99,7 +100,7 @@ final class Circuit implements Calculated, Explains
     {
         return [...self::variantsForm($secret), 'elements' => $secret['elements'], 'terminals' => $prompt['terminals'],
             'parts' => array_map(fn (array $p, array $s): array => ['ask' => $s['ask'], 'text' => $p['text'], 'element' => $s['element'], 'formula' => $s['formula'], 'unit' => $s['unit'],
-                'show_unit' => $p['unit'] !== 'write', 'tolerance' => $s['tolerance'] == 0.0 ? '' : $s['tolerance'], 'points' => $p['points']], $prompt['parts'], $secret['parts'])];
+                'show_unit' => $p['unit'] !== 'write', ...self::marginForm($s), 'points' => $p['points']], $prompt['parts'], $secret['parts'])];
     }
 
     public function present(array $prompt, array $secret, Randomizer $random): array
@@ -321,7 +322,7 @@ final class Circuit implements Calculated, Explains
         return [
             ['id' => $ids->next(), 'text' => self::text($part['text']), 'points' => (int) $part['points'], 'wave' => $wave,
                 'unit' => $unit === '' ? 'none' : ($wave || ($part['show_unit'] ?? true) ? 'shown' : 'write'), 'units' => $wave || ($part['show_unit'] ?? true) ? array_filter([$unit]) : []],
-            ['ask' => $ask, 'element' => $element, 'formula' => $formula, 'unit' => $unit, 'tolerance' => (float) ($part['tolerance'] ?? 0)],
+            ['ask' => $ask, 'element' => $element, 'formula' => $formula, 'unit' => $unit, ...self::margin($part, "parts.$i.")],
         ];
     }
 

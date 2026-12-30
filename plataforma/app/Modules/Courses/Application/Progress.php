@@ -9,6 +9,7 @@ use App\Modules\Assessment\Domain\Events\GradeChanged;
 use App\Modules\Courses\Application\Contracts\CourseProgress;
 use App\Modules\Courses\Domain\Completion;
 use App\Modules\Courses\Domain\Events\WorkFinished;
+use App\Modules\Questions\Application\Contracts\ActivityRunner;
 use App\Modules\Questions\Domain\Events\AnswersGraded;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
@@ -23,11 +24,11 @@ final readonly class Progress implements CourseProgress
         $this->passMark($event->courseId, $event->itemId) === null || $this->complete($event->studentId, $event->courseId, $event->itemId);
     }
 
-    public function complete(string $studentId, string $courseId, string $itemId): void
+    public function complete(string $studentId, string $courseId, string $itemId): bool
     {
         $needed = $this->passMark($courseId, $itemId);
         if ($needed !== null && ! $this->passed($studentId, $courseId, $itemId, $needed['min'])) {
-            return;
+            return false;
         }
         // Lo escribe el servidor: el alumno no puede marcarse avance escribiendo en la base
         $this->context->elevate(function () use ($studentId, $courseId, $itemId): void {
@@ -39,6 +40,15 @@ final readonly class Progress implements CourseProgress
                 event(new WorkFinished($courseId, $studentId));
             }
         });
+
+        return true;
+    }
+
+    public function needed(string $courseId, string $itemId): ?float
+    {
+        $mark = $this->passMark($courseId, $itemId);
+
+        return $mark === null ? null : $mark['min'] ?? $this->context->elevate(fn (): float => app(CourseResults::class)->passPercent($courseId));
     }
 
     /** @return array{min: float|null}|null null: no se completa al aprobarlo; sin mínimo, vale la nota de aprobar del curso */
@@ -57,8 +67,13 @@ final readonly class Progress implements CourseProgress
         // Se pide aquí y no al construirse: el libro de notas también usa el avance
         $results = app(CourseResults::class);
         $mark = $this->context->elevate(fn (): ?array => $results->marks($courseId, $studentId)[$itemId] ?? null);
+        if ($mark === null) {
+            // Una actividad o un video no están en el libro: vale el mejor de sus intentos
+            $best = app(ActivityRunner::class)->best($studentId, [$itemId])[$itemId] ?? null;
+            $mark = ['percent' => $best, 'state' => 'DONE'];
+        }
 
-        return $mark !== null && $mark['percent'] !== null && $mark['state'] !== 'REVIEW' && (float) $mark['percent'] >= ($min ?? $this->context->elevate(fn (): float => $results->passPercent($courseId))) - 1e-9;
+        return $mark['percent'] !== null && $mark['state'] !== 'REVIEW' && (float) $mark['percent'] >= ($min ?? $this->context->elevate(fn (): float => $results->passPercent($courseId))) - 1e-9;
     }
 
     public function attemptsFrom(string $studentId, string $courseId): ?string

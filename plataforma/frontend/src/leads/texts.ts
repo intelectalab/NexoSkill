@@ -33,6 +33,9 @@ export const texts = {
     bundle: (title: string) => `Paquete: ${title}`,
     other: 'Otro: algo que todavía no ofrecemos',
     what: '¿Qué está buscando?',
+    create: 'Crear curso',
+    courseName: 'Nombre del curso',
+    courseHint: 'Queda en borrador: después le pones contenido.',
     whatHint: 'Se junta con lo que piden otros, para que sepas qué curso conviene abrir.',
   },
   ownFields: 'Datos que se piden',
@@ -141,6 +144,7 @@ export const texts = {
     plan: 'Plan',
     interest: 'Interés',
     campaign: 'Campaña',
+    country: 'País',
     job: 'Cargo',
     offered: 'Cursos y paquetes',
     others: 'Lo que piden y no ofreces',
@@ -183,9 +187,9 @@ export const texts = {
     pick: (name: string) => `Elegir a ${name}`,
     help: 'Con los elegidos: asignar, etiquetar, cambiar etapa o escribir',
     picked: (n: number) => (n === 1 ? '1 elegido' : `${String(n)} elegidos`),
-    columns: 'Columnas',
     column: {
       contact: 'Contacto',
+      company: 'Empresa',
       size: 'Alumnos',
       amount: 'Monto',
       stage: 'Etapa',
@@ -237,6 +241,16 @@ export const texts = {
     sources: 'De dónde llegan los que se ganan',
     won1: (won: number, closed: number) => `${String(won)} de ${String(closed)}`,
     noSources: 'Todavía no se cierra ninguno.',
+    campaigns: 'Qué trajo cada campaña, en el último año',
+    brought: (count: number, won: number, clients: number | null) =>
+      [
+        count === 1 ? '1 interesado' : `${String(count)} interesados`,
+        clients !== null &&
+          (clients === 1 ? '1 institución con aula' : `${String(clients)} instituciones con aula`),
+        `${String(won)} ${won === 1 ? 'ganado' : 'ganados'}`,
+      ]
+        .filter(Boolean)
+        .join(' · '),
   },
   card: {
     call: 'Llamar',
@@ -272,6 +286,11 @@ export const texts = {
     wonClient: 'Crear su aula',
     gone: 'Este interesado ya no existe.',
   },
+  first: {
+    about: 'Con estos datos, el tablero te dice cuánto esperas vender y a quién toca llamar:',
+    do: { amount: 'Poner el monto', close: 'Cierre esperado', next: 'Próximo paso' },
+    close: 'Cerrar este aviso',
+  },
   note: {
     kind: 'Qué fue',
     label: 'Qué pasó',
@@ -293,8 +312,10 @@ export const texts = {
     kind: 'Tipo',
     noKind: 'Sin elegir',
     source: 'De dónde llegó',
-    plan: 'Plan',
+    plan: 'Plan que le interesa',
+    noPlan: 'Todavía no se sabe',
     ruc: 'RUC o DNI',
+    document: 'Documento',
     city: 'Ciudad',
     worksAt: 'Empresa donde trabaja (opcional)',
     worksAtHint:
@@ -386,7 +407,13 @@ export const texts = {
     title: 'Importar interesados',
     about:
       'Sube un Excel o un CSV. La primera fila lleva los títulos: Nombre y Correo o Teléfono son obligatorios.',
-    also: 'También puede traer Institución o Interés, RUC, Alumnos, Ciudad, Plan, Monto y Mensaje.',
+    also: {
+      platform:
+        'También puede traer Apellidos, Institución o Interés, RUC, Alumnos, Ciudad, Plan, Monto y Mensaje.',
+      institution:
+        'También puede traer Apellidos, Qué le interesa, Empresa, Documento, Ciudad, Monto y Mensaje.',
+    },
+    own: (names: string[]) => `Y tus propios datos: ${names.join(', ')}.`,
     file: 'Archivo',
     submit: 'Importar',
     busy: 'Importando…',

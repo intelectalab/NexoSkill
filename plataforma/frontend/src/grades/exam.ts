@@ -20,7 +20,11 @@ export const pointsIn = (quiz: Pick<QuizSettings, 'questions' | 'picks'>) =>
   ) / 100;
 
 /** Todo lo elegido, dicho en frases. */
-export function summary(quiz: QuizSettings, { opens_at: from, closes_at: to }: Window): string {
+export function summary(
+  quiz: QuizSettings,
+  { opens_at: from, closes_at: to }: Window,
+  opens: string[] = [],
+): string {
   const minutes = Number(quiz.minutes);
   return [
     from && to
@@ -29,7 +33,8 @@ export function summary(quiz: QuizSettings, { opens_at: from, closes_at: to }: W
         ? say.opens(when(from))
         : to
           ? say.until(when(to))
-          : say.always,
+          : opens.length === 0 && say.always,
+    ...opens.map((one) => `${one}.`),
     minutes > 0 ? say.lasts(minutes) : say.noLimit,
     minutes > 0 && quiz.expired === 'GRACE' && say.grace(Number(quiz.grace)),
     minutes > 0 && quiz.expired === 'DISCARD' && say.discard,

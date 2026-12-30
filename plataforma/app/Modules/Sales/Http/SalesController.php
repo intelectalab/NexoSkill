@@ -8,6 +8,7 @@ use App\Modules\Sales\Application\Coupons;
 use App\Modules\Sales\Application\ModuleOffers;
 use App\Modules\Sales\Application\Offers;
 use App\Modules\Sales\Application\Orders;
+use App\Modules\Sales\Application\PayMethods;
 use App\Modules\Sales\Application\RaisePrices;
 use App\Modules\Sales\Application\Receivables;
 use App\Modules\Sales\Application\Takings;
@@ -21,8 +22,6 @@ use Illuminate\Validation\ValidationException;
 /** Lo que hace la institución que vende. */
 final readonly class SalesController
 {
-    private const array METHODS = ['YAPE', 'PLIN', 'TRANSFER', 'DEPOSIT', 'CASH', 'CARD'];
-
     private const array TEXTS = ['method.*' => 'Elige cómo pagó.', 'reference.*' => 'Admite hasta 40 letras y números.', 'reason.*' => 'Escribe el motivo, en hasta 300 letras.', 'amount.*' => 'Escribe el monto en números, por ejemplo 120.50.',
         'price.*' => 'Escribe el precio en números, por ejemplo 120.50.', 'instructions.*' => 'Escribe a dónde se paga, en hasta 1000 letras.', 'student_id.*' => 'Elige a quien compra.', 'product_id.*' => 'Elige qué compra.', 'parts.*' => 'De 1 a 12 cuotas.', 'initial.*' => 'Escribe el pago inicial en números, por ejemplo 100.', 'amounts.*' => 'Escribe cuánto es cada cuota, en números. Admite de 1 a 11.', 'first_part_on.*' => 'Elige qué día se paga la primera cuota.', 'due_day.*' => 'Elige un día del 1 al 31.', 'full_discount.*' => 'De 0 a 90.', 'opens.*' => 'Elige qué pago abre cada módulo.', 'paid.*' => 'Elige cuántos pagos cobraste.', 'due_on.*' => 'Elige un día desde hoy.', 'free.*' => 'De 0 a 3 secciones.', 'title.*' => 'Escribe un nombre, en hasta 120 letras.', 'summary.*' => 'Admite hasta 500 letras.', 'courses.*' => 'Elige al menos dos cursos.',
         'code.*' => 'De 3 a 20 letras y números, sin espacios.', 'percent.*' => 'De 1 a 90.', 'max_uses.*' => 'Escribe cuántas veces se puede usar.', 'starts_on.*' => 'Elige desde qué día.', 'ends_on.*' => 'Elige hasta qué día, después del primero.', 'overdue.*' => 'Elige qué pasa.'];
@@ -47,7 +46,7 @@ final readonly class SalesController
 
     public function store(Request $request): JsonResponse
     {
-        $request->validate(['student_id' => ['required', 'uuid'], 'product_id' => ['required', 'uuid'], 'bundle' => ['required', 'boolean'], 'modules' => ['nullable', 'boolean'], 'paid' => self::PARTS, 'parts' => self::PARTS, 'amount' => ['exclude_if:modules,true,1', ...self::amounts()], 'method' => ['required', Rule::in(self::METHODS)], 'reference' => ['nullable', 'string', 'max:40']], self::TEXTS);
+        $request->validate(['student_id' => ['required', 'uuid'], 'product_id' => ['required', 'uuid'], 'bundle' => ['required', 'boolean'], 'modules' => ['nullable', 'boolean'], 'paid' => self::PARTS, 'parts' => self::PARTS, 'amount' => ['exclude_if:modules,true,1', ...self::amounts()], 'method' => ['required', Rule::in(PayMethods::all())], 'reference' => ['nullable', 'string', 'max:40']], self::TEXTS);
         $id = $this->orders->register($request->string('student_id')->value(), $request->string('product_id')->value(), $request->boolean('bundle'), $request->string('amount')->value(), $request->integer('parts', 1) ?: 1, $request->string('method')->value(), self::reference($request), $request->boolean('modules'), $request->integer('paid', 1) ?: 1);
 
         return new JsonResponse(['data' => $this->orders->find($id)], 201);
@@ -55,7 +54,7 @@ final readonly class SalesController
 
     public function confirm(Request $request, string $order): JsonResponse
     {
-        $request->validate(['parts' => self::PARTS, 'method' => ['nullable', Rule::in(self::METHODS)], 'reference' => ['nullable', 'string', 'max:40']], self::TEXTS);
+        $request->validate(['parts' => self::PARTS, 'method' => ['nullable', Rule::in(PayMethods::all())], 'reference' => ['nullable', 'string', 'max:40']], self::TEXTS);
         $this->orders->confirm($order, $request->string('method')->value() ?: null, self::reference($request), $request->integer('parts', 1) ?: 1);
 
         return $this->show($order);
@@ -127,7 +126,7 @@ final readonly class SalesController
 
     public function collect(Request $request, string $due, Receivables $receivables): Response
     {
-        $request->validate(['method' => ['nullable', Rule::in(self::METHODS)], 'reference' => ['nullable', 'string', 'max:40']], self::TEXTS);
+        $request->validate(['method' => ['nullable', Rule::in(PayMethods::all())], 'reference' => ['nullable', 'string', 'max:40']], self::TEXTS);
         $receivables->pay($due, $request->string('method')->value() ?: throw ValidationException::withMessages(['method' => 'Elige cómo pagó.']), self::reference($request));
 
         return new Response(status: 204);

@@ -30,9 +30,9 @@ final readonly class RunPractice implements PracticeBank
                 ->whereIn('q.skill_id', $ids)->distinct()->get(['q.skill_id', 'cb.course_id'])->groupBy('skill_id');
 
             return DB::table('skills as t')->join('question_banks as b', 'b.id', '=', 't.bank_id')->whereIn('t.id', $ids)
-                ->orderBy('t.unit_title')->orderBy('t.order_index')->orderBy('t.title')->get(['t.id', 't.unit_title', 't.title', 'b.course_id'])
+                ->orderBy('t.unit_title')->orderBy('t.order_index')->orderBy('t.title')->get(['t.id', 't.unit_title', 't.title', 'b.course_id', DB::raw(Banks::PATH)])
                 ->mapWithKeys(fn (stdClass $t): array => [$t->id => [
-                    'id' => $t->id, 'unit' => $t->unit_title, 'title' => $t->title, 'course_id' => $t->course_id,
+                    'id' => $t->id, 'unit' => $t->unit_title, 'title' => $t->title, 'path' => $t->path, 'course_id' => $t->course_id,
                     'brought_by' => array_values($brought->get($t->id)?->pluck('course_id')->all() ?? []),
                     'before' => array_values($before->get($t->id)?->pluck('prerequisite_skill_id')->all() ?? []),
                     'levels' => array_values($levels->get($t->id)?->pluck('complexity_level')->sort()->all() ?? []),

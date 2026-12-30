@@ -9,6 +9,7 @@ use App\Modules\Platform\Domain\InstitutionAddress;
 use App\Modules\Platform\Domain\ThrowawayMail;
 use App\Modules\Platform\Infrastructure\LandingStore;
 use App\Modules\Platform\Infrastructure\Signups;
+use App\Shared\Leads\LeadWork;
 use App\Shared\Tenancy\Level;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -62,6 +63,8 @@ final readonly class SignupController
         foreach (['first_name', 'last_name', 'level', ...($teacher ? ['teaches'] : ['name', 'slug'])] as $field) {
             $data[$field] = $request->string($field)->squish()->value();
         }
+        // La campaña espera con el pedido: el aula se crea al confirmar el correo
+        $data += $teacher ? [] : LeadWork::utm($request);
         PrepareSignup::dispatch($teacher ? 'TEACHER' : 'INSTITUTION', $email, $data, $terms);
 
         return new JsonResponse(null, 202);

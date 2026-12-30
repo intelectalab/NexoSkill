@@ -581,7 +581,9 @@ export const courses = {
     }).then(({ data: next, shown }) => ({ draft: next, shown })),
   practiceTopics: (course: string, signal: AbortSignal) =>
     request<
-      Data<{ id: string; unit: string; title: string; levels: PracticeLevel[] }[]> & {
+      Data<
+        { id: string; unit: string; title: string; path?: string; levels: PracticeLevel[] }[]
+      > & {
         without_level?: number;
       }
     >('GET', `/courses/${course}/practice-topics`, { signal }).then((found) => ({

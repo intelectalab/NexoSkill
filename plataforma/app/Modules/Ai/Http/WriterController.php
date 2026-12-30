@@ -11,6 +11,7 @@ use App\Modules\Ai\Application\QuestionOrder;
 use App\Modules\Ai\Application\QuestionShapes;
 use App\Modules\Ai\Application\WriteMaterial;
 use App\Modules\Ai\Application\WriteQuestions;
+use App\Modules\Billing\Application\Contracts\Plan;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Questions\Application\Contracts\WrittenQuestions;
@@ -30,7 +31,7 @@ final readonly class WriterController
 
     public const int MATERIAL = 12000;
 
-    public function __construct(private Credits $credits, private CurrentPerson $me, private WrittenQuestions $bank) {}
+    public function __construct(private Credits $credits, private CurrentPerson $me, private WrittenQuestions $bank, private Plan $plan) {}
 
     public function questions(Request $request, TenantContext $context): JsonResponse
     {
@@ -40,17 +41,21 @@ final readonly class WriterController
             'count' => ['required', Rule::in(self::COUNTS)], 'kinds' => ['required', 'array', 'list', 'min:1'], 'kinds.*' => ['distinct', Rule::in(QuestionShapes::KINDS)],
             'material' => ['nullable', 'string', 'max:'.self::MATERIAL],
         ], [
-            'topic.*' => 'Escribe el tema, de hasta 140 letras.', 'topic_id.*' => 'Elige un tema del banco.', 'level.*' => 'Elige un nivel del 1 al 5.', 'count.*' => 'Elige cuántas preguntas.',
+            'topic.*' => 'Escribe la categoría, de hasta 140 letras.', 'topic_id.*' => 'Elige una categoría del banco.', 'level.*' => 'Elige un nivel del 1 al 5.', 'count.*' => 'Elige cuántas preguntas.',
             'kinds.*' => 'Elige al menos un tipo.', 'material.*' => 'El material admite hasta '.number_format(self::MATERIAL).' letras.',
         ]);
         $topicId = $request->filled('topic_id') ? $request->string('topic_id')->value() : null;
         $place = $this->bank->place($request->string('bank_id')->value(), $topicId);
         $topic = $topicId === null ? $request->string('topic')->squish()->value() : $place['topic'];
         if ($topic === '') {
-            throw ValidationException::withMessages(['topic' => 'Escribe el tema, de hasta 140 letras.']);
+            throw ValidationException::withMessages(['topic' => 'Escribe la categoría, de hasta 140 letras.']);
         }
         /** @var list<string> $kinds */
         $kinds = array_values($request->array('kinds'));
+        // Antes de pedirlas: si no, se cobrarían y no se podrían guardar
+        if (array_intersect($kinds, ['quantity', ...array_diff(QuestionShapes::MATH, ['numeric'])]) !== [] && ! $this->plan->allows('MATH')) {
+            throw ValidationException::withMessages(['kinds' => 'Tu plan no incluye las preguntas de matemáticas. Elige otros tipos.']);
+        }
         $order = new QuestionOrder($request->string('bank_id')->value(), $topicId, $topic, $request->integer('level'), $request->integer('count'), $kinds, $request->string('material')->value());
 
         $job = $this->credits->reserve($request->string('key')->value(), 'QUESTIONS', ['QUESTION' => $order->count], Str::limit("Preguntas: $topic", 137), $place['course_id']);

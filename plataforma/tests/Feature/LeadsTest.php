@@ -166,3 +166,19 @@ it('NexoSkill sabe desde qué página le escriben y qué tipo de institución es
     $id = $this->getJson(TEAM.'/leads?kind=school&when=NEW7')->assertJsonPath('data.0.kind', 'school')->json('data.0.id');
     $this->getJson(TEAM."/leads/$id")->assertJsonPath('data.origin', 'TRIAL');
 });
+
+it('la categoría de un artículo se elige de las que hay, y una sin artículos se va sola', function (): void {
+    DB::connection('pgsql_platform')->table('platform_posts')->delete();
+    $names = fn (): array => DB::connection('pgsql_platform')->table('platform_post_categories')->orderBy('name')->pluck('name')->all();
+    ($this->team)();
+    $post = fn (string $slug, string $category): array => ['title' => 'Título', 'slug' => $slug, 'summary' => 'Resumen.', 'category' => $category, 'body' => 'Texto', 'published_at' => '2026-01-01'];
+    $id = $this->postJson(TEAM.'/posts', $post('uno', 'Guías'))->assertCreated()->assertJsonPath('data.0.category', 'Guías')->json('id');
+    // Escrita de otra manera es la misma
+    $this->postJson(TEAM.'/posts', $post('dos', 'GUÍAS'))->assertCreated()->assertJsonPath('data.1.category', 'Guías');
+    expect($names())->toBe(['Guías']);
+    $this->putJson(TEAM."/posts/$id", $post('uno', 'Novedades'))->assertOk();
+    expect($names())->toBe(['Guías', 'Novedades']);
+    $this->getJson(SITE.'/posts/uno')->assertOk()->assertJsonPath('data.category', 'Novedades');
+    $this->deleteJson(TEAM."/posts/$id")->assertOk();
+    expect($names())->toBe(['Guías']);
+});

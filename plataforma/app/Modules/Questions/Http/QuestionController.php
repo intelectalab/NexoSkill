@@ -120,7 +120,7 @@ final readonly class QuestionController
     {
         $place = $this->questions->authorizeChange($question);
         abort_if($place->course_id === null, 409);
-        $request->validate(['topic_id' => ['required', 'uuid']], ['topic_id.*' => 'Elige un tema del banco general.']);
+        $request->validate(['topic_id' => ['required', 'uuid']], ['topic_id.*' => 'Elige una categoría del banco general.']);
         $this->questions->makeGeneral($question, $place->course_id, $request->string('topic_id')->value());
 
         return new JsonResponse(null, 204);

@@ -44,28 +44,20 @@ interface Props {
   onChange: (next: Managed) => void;
 }
 
-function Top({
-  about,
-  action,
-  onCreate,
-}: {
-  about: string;
-  action: string;
-  onCreate?: (() => void) | undefined;
-}) {
+function Top({ about, add }: { about: string; add: ReactNode }) {
   return (
     <>
       <PageNote>{about}</PageNote>
-      {onCreate && (
-        <PageActions>
-          <Button onClick={onCreate}>
-            <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {action}
-          </Button>
-        </PageActions>
-      )}
+      {add && <PageActions>{add}</PageActions>}
     </>
   );
 }
+
+const Add = ({ onClick, children }: { onClick: () => void; children: ReactNode }) => (
+  <Button onClick={onClick}>
+    <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {children}
+  </Button>
+);
 
 function Row({
   look,
@@ -107,16 +99,15 @@ function Challenges({ data, onChange }: Props) {
     }
   };
   const canCreate = data.topics.length > 0;
+  const add = canCreate && edits && (
+    <Add onClick={() => setOpen('create')}>{t.createChallenge}</Add>
+  );
   return (
     <>
-      <Top
-        about={canCreate ? t.aboutChallenges : t.noTopics}
-        action={t.createChallenge}
-        onCreate={canCreate && edits ? () => setOpen('create') : undefined}
-      />
+      <Top about={canCreate ? t.aboutChallenges : t.noTopics} add={add} />
       {problem && <Notice>{problem}</Notice>}
       {data.challenges.length === 0 ? (
-        <Empty>{t.noChallenges}</Empty>
+        <Empty action={add}>{t.noChallenges}</Empty>
       ) : (
         <ul className="grid gap-4 lg:grid-cols-2">
           {data.challenges.map((c) => (
@@ -188,15 +179,12 @@ function Badges({ data, onChange }: Props) {
   const [open, setOpen] = useState<'create' | Badge | null>(null);
   const [removing, setRemoving] = useState<Badge | null>(null);
   const canCreate = data.admin || Object.keys(data.courses).length > 0;
+  const add = canCreate && edits && <Add onClick={() => setOpen('create')}>{t.createBadge}</Add>;
   return (
     <>
-      <Top
-        about={t.aboutBadges}
-        action={t.createBadge}
-        onCreate={canCreate && edits ? () => setOpen('create') : undefined}
-      />
+      <Top about={t.aboutBadges} add={add} />
       {data.badges.length === 0 ? (
-        <Empty>{t.noBadges}</Empty>
+        <Empty action={add}>{t.noBadges}</Empty>
       ) : (
         <ul className="grid gap-4 lg:grid-cols-2">
           {data.badges.map((b) => (

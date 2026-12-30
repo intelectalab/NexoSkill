@@ -94,7 +94,7 @@ it('no se publica si un área no tiene preguntas suficientes, y dice cuál', fun
     ($this->make)(3, $this->capitals);
     ($this->make)(1, $this->rivers);
     ($this->save)(['areas' => [($this->area)(), ($this->area)(['name' => 'Ríos', 'topics' => [$this->rivers], 'count' => 2])]])
-        ->assertUnprocessable()->assertJsonPath('errors.publish.0', 'En «Ríos» hay 1 pregunta de ese nivel y pides 2. Pide menos, cambia el nivel o agrega temas.');
+        ->assertUnprocessable()->assertJsonPath('errors.publish.0', 'En «Ríos» hay 1 pregunta de ese nivel y pides 2. Pide menos, cambia el nivel o agrega categorías.');
     // Dos áreas con los mismos temas se reparten las mismas preguntas
     ($this->save)(['areas' => [($this->area)(['count' => 2]), ($this->area)(['name' => 'Repaso', 'count' => 2])]])->assertUnprocessable()->assertJsonPath('errors.publish.0', fn (string $m): bool => str_contains($m, 'se necesitan 4'));
     // Nada quedó a medias, y en borrador sí se guarda

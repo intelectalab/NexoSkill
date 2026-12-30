@@ -19,16 +19,16 @@ final readonly class PracticeQuestions
      * Cuántas hay, por tema y nivel.
      *
      * @param  list<string>|null  $courseIds
-     * @return array<string, array{id: string, unit: string, title: string, course_id: string|null, counts: array<int, int>}>
+     * @return array<string, array{id: string, unit: string, title: string, path: string, course_id: string|null, counts: array<int, int>}>
      */
     public function topics(?array $courseIds, bool $exam = false): array
     {
         $counts = $this->query($courseIds, $exam)->groupBy('t.id', 'q.complexity_level')->selectRaw('t.id, q.complexity_level as level, count(*) as n')->get()->groupBy('id');
 
         return DB::table('skills as t')->join('question_banks as b', 'b.id', '=', 't.bank_id')->whereIn('t.id', $counts->keys()->all())
-            ->orderBy('t.unit_title')->orderBy('t.order_index')->orderBy('t.title')->get(['t.id', 't.unit_title', 't.title', 'b.course_id'])
+            ->orderBy('t.unit_title')->orderBy('t.order_index')->orderBy('t.title')->get(['t.id', 't.unit_title', 't.title', 'b.course_id', DB::raw(Banks::PATH)])
             ->mapWithKeys(fn (stdClass $t): array => [$t->id => [
-                'id' => $t->id, 'unit' => $t->unit_title, 'title' => $t->title, 'course_id' => $t->course_id,
+                'id' => $t->id, 'unit' => $t->unit_title, 'title' => $t->title, 'path' => $t->path, 'course_id' => $t->course_id,
                 'counts' => $counts->get($t->id)?->mapWithKeys(fn (stdClass $c): array => [(int) $c->level => (int) $c->n])->all() ?? [],
             ]])->all();
     }

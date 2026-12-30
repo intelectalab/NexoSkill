@@ -91,13 +91,14 @@ function Graded({
   };
   const cell = 'border-line border-b px-3 py-3 align-middle';
 
+  const create = onCreate && <Button onClick={() => onCreate('QUIZ')}>{t.newQuiz}</Button>;
   return (
     <div className="grid gap-5">
       <div className="flex flex-wrap items-center gap-2.5">
         <h2 className="mr-auto text-2xl font-bold">{t.title}</h2>
         {onCreate && (
           <>
-            <Button onClick={() => onCreate('QUIZ')}>{t.newQuiz}</Button>
+            {create}
             <Button look="plain" onClick={() => onCreate('TASK')}>
               {t.newTask}
             </Button>
@@ -115,7 +116,9 @@ function Graded({
         )}
       </div>
       {rows.length === 0 ? (
-        <Empty title={t.empty}>{t.emptyDetail}</Empty>
+        <Empty title={t.empty} action={create}>
+          {t.emptyDetail}
+        </Empty>
       ) : (
         <>
           <div role="region" aria-label={t.title} tabIndex={0} className="sheeted overflow-x-auto">

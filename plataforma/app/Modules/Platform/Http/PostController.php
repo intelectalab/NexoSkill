@@ -54,7 +54,7 @@ final readonly class PostController
             'published_at' => ['nullable', 'date'],
         ], [
             'title.*' => 'Escribe el título, en hasta 90 letras.', 'slug.unique' => 'Otro artículo ya usa esta dirección.', 'slug.*' => 'Usa minúsculas sin tildes, números y guiones.',
-            'summary.*' => 'Escribe el resumen, en hasta 200 letras.', 'category.*' => 'Escribe la categoría, en hasta 40 letras.', 'body.*' => 'Escribe el artículo, en hasta 20 000 letras.', 'published_at.*' => 'Elige una fecha.',
+            'summary.*' => 'Escribe el resumen, en hasta 200 letras.', 'category.*' => 'Elige una categoría, o escribe una nueva en hasta 40 letras.', 'body.*' => 'Escribe el artículo, en hasta 20 000 letras.', 'published_at.*' => 'Elige una fecha.',
         ]);
         $values = ['published_at' => $request->filled('published_at') ? Carbon::parse($request->string('published_at')->value())->toIso8601String() : null];
         foreach (['title', 'slug', 'summary', 'category', 'body'] as $field) {

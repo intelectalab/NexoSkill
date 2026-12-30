@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 
 import { fromLocal, toLocal } from '../dates';
 import { card } from '../participation/common';
+import { categoryPath } from '../questions/categories';
 import { numberOrEmpty } from '../questions/kinds/define';
 import { QuestionPicker } from '../questions/QuestionPicker';
 import { WithFormulas } from '../ui/RichText';
@@ -29,7 +30,7 @@ import { texts } from './texts';
 
 const t = texts.form;
 const MOST_AREAS = 12;
-/** Desde cuántos temas conviene buscar. */
+/** Desde cuántas categorías conviene buscar. */
 const MANY = 8;
 /** Lo que queda en «Más opciones»: si algo de ahí está mal, se abre. */
 const inside = ['instructions', 'penalty', 'pass', 'opens_at', 'closes_at', 'answers', 'show_rank'];
@@ -317,7 +318,7 @@ function AreaFields({
   const error = (field: string) => errors[`areas.${String(at)}.${field}`];
   const wanted = plain(search.trim());
   const shown = topics.filter(
-    (x) => area.topics.includes(x.id) || plain(`${x.title} ${x.unit}`).includes(wanted),
+    (x) => area.topics.includes(x.id) || plain(categoryPath(x)).includes(wanted),
   );
   const has = available(topics, area);
   const short = !picking && area.topics.length > 0 && has < Number(area.count);
@@ -403,10 +404,8 @@ function AreaFields({
                     })
                   }
                 >
-                  {x.title}{' '}
-                  <span className="text-muted">
-                    {[x.unit, x.course].filter(Boolean).join(' · ')}
-                  </span>
+                  {categoryPath(x)}
+                  {x.course && <span className="text-muted"> · {x.course}</span>}
                 </Check>
               );
             })}

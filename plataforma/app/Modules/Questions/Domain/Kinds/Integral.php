@@ -17,13 +17,14 @@ final class Integral implements Calculated, Explains
         TypicalErrors::mistakes insteadof Common;
     }
     use Formulas;
+    use Placed;
     use Varies;
 
     public function build(array $content, Ids $ids): Built
     {
-        $clean = self::check($content, [...self::VARIABLE_RULES, ...self::ERROR_RULES, 'letter' => ['required', 'string', 'regex:/^(?!e$|C$)[A-Za-z]$/'],
+        $clean = self::check($content, [...self::VARIABLE_RULES, ...self::ERROR_RULES, ...self::FIELD_RULES, 'letter' => ['required', 'string', 'regex:/^(?!e$|C$)[A-Za-z]$/'],
             'integrand' => ['required', 'string', 'max:200'], 'expected' => ['required', 'string', 'max:200']],
-            [...self::VARIABLE_MESSAGES, ...self::ERROR_MESSAGES, 'letter.*' => 'Una letra, como x o t.', 'integrand.*' => 'Escribe lo que se integra.', 'expected.*' => 'Escribe la respuesta, sin la C.']);
+            [...self::VARIABLE_MESSAGES, ...self::ERROR_MESSAGES, ...self::FIELD_MESSAGES, 'letter.*' => 'Una letra, como x o t.', 'integrand.*' => 'Escribe lo que se integra.', 'expected.*' => 'Escribe la respuesta, sin la C.']);
         $varied = self::variants($clean, $ids);
         $variables = array_column($varied['variables'], 'name');
         if (in_array($clean['letter'], $variables, true)) {
@@ -38,18 +39,18 @@ final class Integral implements Calculated, Explains
             self::fail('expected', 'Admite hasta 5 letras distintas.');
         }
 
-        return new Built(['letters' => $letters, 'letter' => $clean['letter']], ['inside' => trim($clean['integrand']), 'letter' => $clean['letter'], 'expected' => trim($clean['expected']),
+        return new Built(['letters' => $letters, 'letter' => $clean['letter'], ...self::changed($clean, self::USUAL_FIELD)], ['inside' => trim($clean['integrand']), 'letter' => $clean['letter'], 'expected' => trim($clean['expected']),
             'letters' => $letters, 'errors' => $errors, 'positive' => (bool) ($clean['positive'] ?? false), ...$varied], $messages);
     }
 
     public function form(array $prompt, array $secret, array $feedback): array
     {
-        return [...self::variantsForm($secret), 'integrand' => $secret['inside'], 'letter' => $secret['letter'], ...self::errorsForm($secret, $feedback)];
+        return [...self::variantsForm($secret), 'integrand' => $secret['inside'], 'letter' => $secret['letter'], ...self::errorsForm($secret, $feedback), ...array_intersect_key($prompt, self::USUAL_FIELD)];
     }
 
     public function present(array $prompt, array $secret, Randomizer $random): array
     {
-        return ['integrand' => $secret['integrand'], 'letter' => $prompt['letter'], 'letters' => $prompt['letters']];
+        return ['integrand' => $secret['integrand'], 'letter' => $prompt['letter'], 'letters' => $prompt['letters'], ...array_intersect_key($prompt, self::USUAL_FIELD)];
     }
 
     public function explain(array $prompt, array $secret, array $response): array

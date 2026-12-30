@@ -212,3 +212,15 @@ it('lo que se hace con las ventas queda en la auditoría, en palabras', function
     $said = $this->school->call('GET', '/audit?group=sales')->assertOk()->getContent();
     expect(json_decode($said, true)['data'])->toHaveCount(2)->and($said)->toContain('120.50')->toContain('Luis Prueba');
 });
+
+it('Yape y Plin solo se ofrecen en el Perú, y un pago que ya los tenía los conserva', function (): void {
+    $course = ($this->course)('Álgebra');
+    ($this->as)('luis');
+    $order = ($this->buy)($course);
+    ($this->report)($order)->assertOk();
+    School::db()->table('tenant_settings')->where('tenant_id', $this->school->tenant)->update(['country' => 'CO']);
+    ($this->report)($order)->assertJsonValidationErrorFor('method');
+    ($this->as)('admin');
+    $this->school->call('POST', "/sales/$order/confirm", ['method' => 'PLIN'])->assertJsonValidationErrorFor('method');
+    $this->school->call('POST', "/sales/$order/confirm")->assertOk()->assertJsonPath('data.method', 'YAPE');
+});

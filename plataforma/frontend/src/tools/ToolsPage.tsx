@@ -24,6 +24,7 @@ export function ToolsPage() {
   const [all, error, setAll] = useLoad(tools.all, String(turn));
   const [open, setOpen] = useState<Open | null>(null);
   const close = () => setOpen(null);
+  const add = <Button onClick={() => setOpen({ kind: 'new' })}>{t.add}</Button>;
   return (
     <section className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
@@ -31,13 +32,13 @@ export function ToolsPage() {
           <PageTitle>{t.title}</PageTitle>
           <PageNote>{t.about}</PageNote>
         </div>
-        <Button onClick={() => setOpen({ kind: 'new' })}>{t.add}</Button>
+        {add}
       </header>
       <Loaded value={all} error={error}>
         {({ ours, tools: list }) => (
           <>
             {list.length === 0 ? (
-              <Empty>{t.none}</Empty>
+              <Empty action={add}>{t.none}</Empty>
             ) : (
               <ul className="sheet divide-line divide-y">
                 {list.map((tool) => (

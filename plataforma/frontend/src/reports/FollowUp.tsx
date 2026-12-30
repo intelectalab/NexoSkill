@@ -18,8 +18,17 @@ import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
-import { type Filter, type FollowedPerson, type FollowUp as Data, reports } from './api';
+import {
+  EVERYONE,
+  type Filter,
+  type FollowedPerson,
+  type FollowUp as Data,
+  isEveryone,
+  reports,
+  type Whose,
+} from './api';
 import { texts } from './texts';
+import { WhoseTools } from './Whose';
 
 const t = texts.followUp;
 
@@ -96,11 +105,11 @@ function Remind({
 }
 
 /** Una fila por persona y curso, de todas las páginas de la lista que se mira. */
-async function sheet(course: string, filter: Filter, own: Record<string, string>): Promise<string> {
+async function sheet(course: string, filter: Filter, whose: Whose): Promise<string> {
   const { signal } = new AbortController();
   const people: FollowedPerson[] = [];
   for (let page = 1, pages = 1; page <= pages; page++) {
-    const next = await reports.followUp(course, filter, page, signal, '', own);
+    const next = await reports.followUp(course, filter, page, signal, '', whose);
     people.push(...next.people);
     pages = next.pages;
   }
@@ -166,33 +175,46 @@ function Person({ person: p, single }: { person: FollowedPerson; single: boolean
 }
 
 /** «Avance de los alumnos» del administrador, «Mis alumnos» del docente y el informe de un curso. */
-export function FollowUp({ title, courseId }: { title?: string; courseId?: string }) {
+export function FollowUp({
+  title,
+  courseId,
+  only,
+}: {
+  title?: string;
+  courseId?: string;
+  /** De quiénes, si se eligió fuera de aquí: en el informe de un curso. */
+  only?: Whose;
+}) {
   const [course, setCourse] = useState(courseId ?? '');
   const [picked, setFilter] = useState<Filter | null>(null);
-  const [page, setPage] = useState(1);
-  const [own, setOwn] = useState<Record<string, string>>({});
+  const [at, setAt] = useState({ page: 1, of: '' });
+  const [mine, setWhose] = useState(EVERYONE);
+  const whose = only ?? mine;
   // Los de una institución, para mirar solo una sede o una oficina
   const [asks] = useLoad(
     (signal) => (courseId === undefined ? api.ownFields('people', signal) : Promise.resolve(null)),
     'datos',
   );
-  const chosen = JSON.stringify(own);
+  const chosen = JSON.stringify(whose);
+  // Con otros alumnos se empieza desde la primera página
+  const page = at.of === chosen ? at.page : 1;
+  const setPage = (next: number) => setAt({ page: next, of: chosen });
   const key = `${course}|${picked ?? ''}|${String(page)}|${chosen}`;
   const [data, error, setData] = useLoad(async (signal) => {
     const of = picked ?? 'CALL';
-    const first = await reports.followUp(course, of, page, signal, '', own);
+    const first = await reports.followUp(course, of, page, signal, '', whose);
     // Al abrir, si no hay a quién llamar se ven todos, y no una lista vacía
     return picked === null && first.counts.CALL === 0 && first.counts.ALL > 0
       ? {
           key,
           of: 'ALL' as Filter,
-          ...(await reports.followUp(course, 'ALL', page, signal, '', own)),
+          ...(await reports.followUp(course, 'ALL', page, signal, '', whose)),
         }
       : { key, of, ...first };
   }, key);
   const filter = picked ?? data?.of ?? 'CALL';
   const [showCourses, setShowCourses] = useState(true);
-  const save = useSubmit(async () => download(t.file, await sheet(course, filter, own)));
+  const save = useSubmit(async () => download(t.file, await sheet(course, filter, whose)));
   const say = useSay();
   const sends = useMay('announcements.send');
   const [asking, setAsking] = useState(false);
@@ -227,23 +249,12 @@ export function FollowUp({ title, courseId }: { title?: string; courseId?: strin
                       onChange={(e) => pick(e.target.value)}
                     />
                   )}
-                  {(asks?.data ?? [])
-                    .filter((f) => f.kind === 'CHOICE')
-                    .map((f) => (
-                      <Select
-                        key={f.id}
-                        label={f.name}
-                        options={{
-                          '': t.any,
-                          ...Object.fromEntries(f.choices.map((c) => [c, c])),
-                        }}
-                        value={own[f.id] ?? ''}
-                        onChange={(e) => {
-                          setOwn({ ...own, [f.id]: e.target.value });
-                          setPage(1);
-                        }}
-                      />
-                    ))}
+                  <WhoseTools
+                    groups={[]}
+                    fields={asks?.data ?? []}
+                    value={mine}
+                    onChange={setWhose}
+                  />
                 </div>
               )}
               <Counters
@@ -268,7 +279,7 @@ export function FollowUp({ title, courseId }: { title?: string; courseId?: strin
                       {texts.students(shown.total)}
                     </p>
                     <div className="flex flex-wrap gap-2.5">
-                      {sends && filter !== 'ALL' && !Object.values(own).some(Boolean) && (
+                      {sends && filter !== 'ALL' && isEveryone(whose) && (
                         <Button look="plain" onClick={() => setAsking(true)}>
                           {t.remindAll}
                         </Button>
@@ -294,7 +305,7 @@ export function FollowUp({ title, courseId }: { title?: string; courseId?: strin
                         setData({
                           key,
                           of: filter,
-                          ...(await reports.followUp(course, filter, page, signal, '', own)),
+                          ...(await reports.followUp(course, filter, page, signal, '', whose)),
                         });
                         setTold({ key: `${course}|${filter}`, sent });
                       }}

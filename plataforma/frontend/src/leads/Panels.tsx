@@ -28,7 +28,7 @@ import { More } from '../ui/More';
 import { blankLead } from './AskForm';
 import { Wants } from './Wants';
 import { Form } from './Form';
-import { titleOf } from './look';
+import { planOptions, titleOf } from './look';
 import { texts as t, type Whose } from './texts';
 
 /** Las que se eligen a mano: las demás las pone el sistema. */
@@ -63,12 +63,11 @@ export function Add({
     const details = {
       last_name,
       product,
-      own: values,
       contacts,
-      company,
       phone_country: phoneOf,
+      ...(own && { own: values, company }),
     };
-    const made = await api.add({ ...draft, source, ...(own && details) }, twins !== null);
+    const made = await api.add({ ...draft, source, ...details }, twins !== null);
     if ('id' in made) onDone(made.id, true);
     else setTwins(made.twins);
   });
@@ -82,54 +81,54 @@ export function Add({
   });
   return (
     <Form title={t.add} action={twins ? t.repeated.anyway : t.save} form={form} onClose={onClose}>
+      <div className="grid items-start gap-5 sm:grid-cols-2">
+        <Field label={t.firstName} maxLength={120} autoFocus {...field('name')} />
+        <Field
+          label={t.optional(t.lastName)}
+          maxLength={120}
+          value={more.last_name}
+          error={form.fields.last_name}
+          onChange={(e) => setMore({ ...more, last_name: e.target.value })}
+        />
+      </div>
       {own ? (
-        <>
-          <div className="grid items-start gap-5 sm:grid-cols-2">
-            <Field label={t.firstName} maxLength={120} autoFocus {...field('name')} />
-            <Field
-              label={t.optional(t.lastName)}
-              maxLength={120}
-              value={more.last_name}
-              error={form.fields.last_name}
-              onChange={(e) => setMore({ ...more, last_name: e.target.value })}
-            />
-          </div>
-          <Wants
-            setup={setup}
-            value={{ ...more, interest: draft.interest }}
-            error={form.fields.product ?? form.fields.interest}
-            onChange={({ product, interest, other }) => {
-              setMore({ ...more, product, other });
-              setDraft((now) => ({ ...now, interest }));
-            }}
-          />
-        </>
+        <Wants
+          setup={setup}
+          value={{ ...more, interest: draft.interest }}
+          error={form.fields.product ?? form.fields.interest}
+          onChange={({ product, interest, other }) => {
+            setMore({ ...more, product, other });
+            setDraft((now) => ({ ...now, interest }));
+          }}
+        />
       ) : (
         <>
-          <Field label={t.name} maxLength={120} autoFocus {...field('name')} />
           <Field
             label={t.optional(t.words[whose].interest)}
             maxLength={160}
             {...field('interest')}
           />
+          <Select
+            label={t.data.plan}
+            options={planOptions(setup)}
+            value={more.product}
+            error={form.fields.product}
+            onChange={(e) => setMore({ ...more, product: e.target.value })}
+          />
         </>
       )}
       <Field label={t.email} type="email" maxLength={254} {...field('email')} />
-      {own ? (
-        <PhoneField
-          label={t.phone}
-          value={draft.phone}
-          country={phoneOf}
-          error={form.fields.phone}
-          onChange={(next) => {
-            setDraft((now) => ({ ...now, phone: next.phone }));
-            setPhoneOf(next.country);
-            setTwins(null);
-          }}
-        />
-      ) : (
-        <Field label={t.phone} type="tel" maxLength={20} {...field('phone')} />
-      )}
+      <PhoneField
+        label={t.phone}
+        value={draft.phone}
+        country={phoneOf}
+        error={form.fields.phone}
+        onChange={(next) => {
+          setDraft((now) => ({ ...now, phone: next.phone }));
+          setPhoneOf(next.country);
+          setTwins(null);
+        }}
+      />
       {whose === 'platform' && (
         <Field label={t.optional(t.size)} inputMode="numeric" maxLength={7} {...field('size')} />
       )}
@@ -147,8 +146,8 @@ export function Add({
         onChange={(own) => setMore({ ...more, own })}
       />
       <TextArea label={t.about} rows={2} maxLength={1000} {...field('message')} />
-      {own && (
-        <More wrong={Object.keys(form.fields).some((name) => name.startsWith('contacts'))}>
+      <More wrong={Object.keys(form.fields).some((name) => name.startsWith('contacts'))}>
+        {own && (
           <Field
             label={t.data.worksAt}
             hint={t.data.worksAtHint}
@@ -157,15 +156,15 @@ export function Add({
             error={form.fields.company}
             onChange={(e) => setMore({ ...more, company: e.target.value })}
           />
-          <ContactRows
-            title={t.contacts.others}
-            detail={t.contacts.othersDetail}
-            rows={more.contacts}
-            errors={form.fields}
-            onChange={(contacts) => setMore({ ...more, contacts })}
-          />
-        </More>
-      )}
+        )}
+        <ContactRows
+          title={t.contacts.others}
+          detail={t.contacts.othersDetail}
+          rows={more.contacts}
+          errors={form.fields}
+          onChange={(contacts) => setMore({ ...more, contacts })}
+        />
+      </More>
       <Check
         checked={draft.consent}
         onChange={(e) => setDraft((now) => ({ ...now, consent: e.target.checked }))}
@@ -198,10 +197,15 @@ export function Add({
 
 export function Import({
   api,
+  whose,
+  fields,
   onLoaded,
   onClose,
 }: {
   api: LeadsApi;
+  whose: Whose;
+  /** Los datos propios de la institución, que también se pueden traer. */
+  fields: string[];
   onLoaded: () => void;
   onClose: () => void;
 }) {
@@ -217,7 +221,9 @@ export function Import({
     return (
       <Form title={i.title} action={form.busy ? i.busy : i.submit} form={form} onClose={onClose}>
         <p>{i.about}</p>
-        <p className="text-muted">{i.also}</p>
+        <p className="text-muted">
+          {i.also[whose]} {fields.length > 0 && i.own(fields)}
+        </p>
         <Field
           label={i.file}
           type="file"

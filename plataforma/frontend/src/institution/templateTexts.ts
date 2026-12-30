@@ -79,7 +79,7 @@ export const texts = {
     list: {
       pay: [
         'Cobro en línea',
-        'Tus alumnos pagan con tarjeta o Yape, y el dinero entra a tu cuenta de Culqi.',
+        'Tus alumnos pagan en línea y el dinero entra a tu cuenta de Culqi o Mercado Pago.',
       ],
       moodle: ['Moodle', 'El alumno entra desde su curso de siempre y la nota vuelve sola.'],
       tools: ['Herramientas externas', 'Laboratorios y simuladores que se abren desde un curso.'],

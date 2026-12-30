@@ -126,8 +126,8 @@ final readonly class CourseDraft
                 'type' => $r->type,
                 'title' => $r->title,
                 'text' => $content['text'] ?? null,
-                // Los de antes conservan cómo se abrían
-                'show' => $content['show'] ?? (($content['new_tab'] ?? true) ? 'TAB' : 'SAME'),
+                // Los enlaces de antes conservan cómo se abrían; lo demás siempre estuvo en la página
+                'show' => $content['show'] ?? ($r->type !== ItemType::Link->value ? 'PAGE' : (($content['new_tab'] ?? true) ? 'TAB' : 'SAME')),
                 'certificate_id' => $content['certificate_id'] ?? null,
                 'download' => $content['download'] ?? true,
                 'preview' => $content['preview'] ?? null,
@@ -304,11 +304,13 @@ final readonly class CourseDraft
         $row = [
             ...$place,
             'content_json' => match ($type) {
-                ItemType::Text, ItemType::Page => json_encode(['text' => $clean['text']], JSON_THROW_ON_ERROR),
+                ItemType::Text => json_encode(['text' => $clean['text']], JSON_THROW_ON_ERROR),
+                ItemType::Page => json_encode(['text' => $clean['text'], 'show' => $clean['show']], JSON_THROW_ON_ERROR),
                 ItemType::Slides => json_encode(['slides' => $clean['slides']], JSON_THROW_ON_ERROR),
                 ItemType::Practice => json_encode(['practice' => $clean['practice'], 'text' => $clean['text']], JSON_THROW_ON_ERROR),
                 ItemType::Link => json_encode(['text' => $clean['text'], 'show' => $clean['show'], 'preview' => $clean['preview']], JSON_THROW_ON_ERROR),
-                ItemType::File, ItemType::Folder => json_encode(['text' => $clean['text'], 'download' => $clean['download']], JSON_THROW_ON_ERROR),
+                ItemType::File => json_encode(['text' => $clean['text'], 'download' => $clean['download'], 'show' => $clean['show']], JSON_THROW_ON_ERROR),
+                ItemType::Folder => json_encode(['text' => $clean['text'], 'download' => $clean['download']], JSON_THROW_ON_ERROR),
                 ItemType::Audio => json_encode(['text' => $clean['text']], JSON_THROW_ON_ERROR),
                 ItemType::Certificate => json_encode(['certificate_id' => $clean['certificate_id']], JSON_THROW_ON_ERROR),
                 default => null,
@@ -460,7 +462,8 @@ final readonly class CourseDraft
             'section_id' => ['required', 'uuid', Rule::exists('course_sections', 'id')->where('course_id', $courseId)],
             'title' => ['required', 'string', 'max:160'],
             'text' => [in_array($type, [ItemType::Text, ItemType::Page], true) ? 'required' : 'nullable', 'string', 'max:20000'],
-            'show' => ['nullable', Rule::in(self::SHOWN)],
+            // Salir del curso es solo para un enlace
+            'show' => ['nullable', Rule::in($type === ItemType::Link ? self::SHOWN : array_diff(self::SHOWN, ['SAME']))],
             'certificate_id' => ['nullable', 'uuid'],
             'download' => ['boolean'],
             'preview' => ['nullable', 'array:title,image,frames'],
@@ -509,7 +512,7 @@ final readonly class CourseDraft
             'slides.max' => 'Lleva hasta 30 láminas.',
             'slides.*.text.*' => 'El texto que la acompaña admite hasta 600 letras.',
             'pages.*.title.*' => 'Cada página necesita un título.',
-            'topic_id.*' => 'Elige un tema.',
+            'topic_id.*' => 'Elige una categoría.',
             'level.*' => 'Elige un nivel.',
             'rule.min_percent.*' => 'Un porcentaje, de 1 a 100, o déjalo vacío.',
             'rule.closes_at.after' => 'El cierre tiene que ser después de la apertura.',
@@ -561,6 +564,9 @@ final readonly class CourseDraft
         /** @var array<string, mixed> $rule */
         $rule = $clean['rule'] ?? [];
         $passes = $type?->canBePassed() === true && ($rule['completion'] ?? null) === Completion::Pass->value;
+        if ($passes && $type === ItemType::Video && ! in_array('QUESTION', array_column((array) ($data['shared']['pauses'] ?? []), 'kind'), true)) {
+            throw ValidationException::withMessages(['rule.completion' => 'Agrega al menos una pregunta al video: de ahí sale la nota.']);
+        }
 
         return [
             'section_id' => $clean['section_id'],

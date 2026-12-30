@@ -1,6 +1,7 @@
 import type { Tariff } from '../ai/api';
 import { request } from '../http';
 import type { Level } from '../theme/palette';
+import { utm } from '../utm';
 
 export interface Door {
   name: string;
@@ -185,7 +186,9 @@ export interface PendingAccount {
   min_password: number;
 }
 export const signup = {
-  ask: (body: SignupInput) => request<undefined>('POST', '/landing/signup', { body }),
+  /** Con el anuncio por el que llegó: así se sabe qué instituciones trajo cada campaña. */
+  ask: (body: SignupInput) =>
+    request<undefined>('POST', '/landing/signup', { body: { ...body, utm: utm() } }),
   check: (link: string) =>
     request<{ data: PendingAccount }>('POST', '/landing/signup/check', { body: { link } }).then(
       ({ data }) => data,

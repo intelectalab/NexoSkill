@@ -27,6 +27,10 @@ export interface Settings {
   repeated: Repeated | 'ask';
 }
 
+/** Cómo se mandan los cambios a las categorías nuevas. */
+export const placesOf = ({ places }: Settings) =>
+  Object.keys(places).length > 0 ? JSON.stringify(places) : '';
+
 export const MAX_FILES = 50;
 export const MAX_BYTES = 20 * 1024 * 1024;
 export const ACCEPT = '.docx,.xml,.txt,.xlsx,.csv';

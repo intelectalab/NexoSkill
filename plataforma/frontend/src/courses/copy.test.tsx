@@ -79,13 +79,13 @@ const edit = async () => {
   await userEvent.click(await screen.findByRole('switch', { name: 'Modo edición' }));
 };
 
-it('duplica un elemento y una sección; el certificado no', async () => {
+it('duplica un elemento y una sección, también el certificado', async () => {
   const copied = course();
   copied.sections[0]?.items.splice(1, 0, item('a2', 'TEXT', 'Lectura (copia)'));
   routes['POST /items/a/copy'] = () => json({ data: copied }, 201);
   routes['POST /sections/s1/copy'] = () => json({ data: copied }, 201);
   await edit();
-  expect(screen.queryByRole('button', { name: 'Duplicar: Certificado' })).toBeNull();
+  expect(button('Duplicar: Certificado')).toBeInTheDocument();
   await userEvent.click(button('Duplicar: Lectura'));
   expect(await screen.findByRole('button', { name: 'Editar: Lectura (copia)' })).toBeVisible();
   await userEvent.click(button('Duplicar: Unidad 1'));

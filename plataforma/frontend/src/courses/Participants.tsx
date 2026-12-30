@@ -130,15 +130,16 @@ export function Participants({
                   { label: t.remove, run: () => setOpen({ kind: 'remove', row }) },
                 ];
           };
+          const add = (enrolls || all.can_choose_staff) && (
+            <Button onClick={() => setOpen({ kind: 'add' })}>
+              <UserPlus aria-hidden="true" className="-ml-1 inline size-5" /> {t.add}
+            </Button>
+          );
           return (
             <section className="grid content-start gap-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-2xl font-bold">{t.title}</h2>
-                {(enrolls || all.can_choose_staff) && (
-                  <Button onClick={() => setOpen({ kind: 'add' })}>
-                    <UserPlus aria-hidden="true" className="-ml-1 inline size-5" /> {t.add}
-                  </Button>
-                )}
+                {add}
               </div>
               <div className="tools">
                 <Field
@@ -177,7 +178,9 @@ export function Participants({
               {problem && <Notice>{problem}</Notice>}
               <p className="text-muted">{t.count(shown.length)}</p>
               {shown.length === 0 ? (
-                <Empty>{rows.length === 0 ? t.empty : t.noMatch}</Empty>
+                <Empty action={rows.length === 0 && add}>
+                  {rows.length === 0 ? t.empty : t.noMatch}
+                </Empty>
               ) : (
                 <ul className="sheet divide-line divide-y">
                   {shown.map((row) => (

@@ -1,8 +1,10 @@
 import { Grid3x3 } from 'lucide-react';
 
 import { Formula } from '../../ui/Formula';
+import { More } from '../../ui/More';
 import { Select } from '../../ui/Select';
 import { texts } from '../texts';
+import { ComplexCheck } from './choices';
 import { define, removeAt, replaceAt, under } from './define';
 import { Rows } from './rows';
 import { fixed, VariablesForm, type Varied } from './variables';
@@ -11,6 +13,9 @@ const t = texts.matrix;
 
 type Cells = string[][];
 type Operation = keyof typeof t.operations;
+
+/** Se responden con un número, no con casillas. */
+const isNumber = (operation: Operation) => operation === 'determinant' || operation === 'rank';
 
 const blank = (rows: number, columns: number): Cells =>
   Array.from({ length: rows }, () => Array.from({ length: columns }, () => ''));
@@ -25,8 +30,11 @@ function Inputs({
   onChange,
   disabled = false,
   errors = {},
+  name = t.cell,
 }: {
   cells: Cells;
+  /** Cómo se llama cada casilla para quien no la ve. */
+  name?: (row: number, column: number) => string;
   onChange: (next: Cells) => void;
   disabled?: boolean;
   errors?: Record<string, string>;
@@ -39,7 +47,7 @@ function Inputs({
           row.map((text, c) => (
             <input
               key={`${String(r)} ${String(c)}`}
-              aria-label={t.cell(r + 1, c + 1)}
+              aria-label={name(r + 1, c + 1)}
               aria-invalid={errors[`${String(r)}.${String(c)}`] ? true : undefined}
               value={text}
               maxLength={40}
@@ -56,7 +64,8 @@ function Inputs({
   );
 }
 
-function Shown({ cells }: { cells: Cells }) {
+/** Con `augmented`, una línea separa la última columna: los resultados de cada ecuación. */
+function Shown({ cells, augmented = false }: { cells: Cells; augmented?: boolean }) {
   return (
     <span
       className={`${frame} text-lg`}
@@ -64,7 +73,10 @@ function Shown({ cells }: { cells: Cells }) {
     >
       {cells.flatMap((row, r) =>
         row.map((text, c) => (
-          <span key={`${String(r)} ${String(c)}`} className="min-w-8 px-1 py-1 text-center">
+          <span
+            key={`${String(r)} ${String(c)}`}
+            className={`min-w-8 px-1 py-1 text-center ${augmented && row.length > 1 && c === row.length - 1 ? 'border-line border-l-2' : ''}`}
+          >
             <Formula text={text} />
           </span>
         )),
@@ -83,10 +95,10 @@ function Editor({
   errors: Record<string, string>;
 }) {
   const [rows, columns] = [cells.length, cells[0]?.length ?? 1];
-  const sizes = { 1: '1', 2: '2', 3: '3', 4: '4' };
+  const sizes = { 1: '1', 2: '2', 3: '3', 4: '4', 5: '5', 6: '6' };
   const problem = errors[''] ?? Object.values(errors)[0];
   return (
-    <div className="grid gap-3">
+    <div className="grid grid-cols-1 gap-3">
       <div className="flex flex-wrap gap-3">
         <Select
           label={t.rows}
@@ -114,13 +126,13 @@ const errorsOf = (errors: Record<string, string>, at: string) =>
   );
 
 export const matrix = define<
-  Varied & { operation: Operation; given: { cells: Cells }[]; result: Cells },
-  { rows: number; columns: number; given: Cells[]; operation: Operation },
+  Varied & { operation: Operation; given: { cells: Cells }[]; result: Cells; complex?: boolean },
+  { rows: number; columns: number; given: Cells[]; operation: Operation; complex?: boolean },
   { cells: Cells },
   { cells: Cells }
 >({
   name: 'Matriz',
-  detail: 'Completar las casillas del resultado',
+  detail: 'Operaciones, determinante, rango y sistemas de ecuaciones',
   icon: Grid3x3,
   empty: {
     ...fixed,
@@ -159,6 +171,7 @@ export const matrix = define<
       <div className="sm:max-w-xs">
         <Select
           label={t.operation}
+          hint={t.hints[value.operation]}
           options={t.operations}
           value={value.operation}
           onChange={(e) => onChange({ ...value, operation: e.target.value as Operation })}
@@ -177,7 +190,7 @@ export const matrix = define<
         onRemove={(i) => onChange({ ...value, given: removeAt(value.given, i) })}
       >
         {(i) => (
-          <div role="group" aria-label={t.matrix(i)} className="grid gap-2">
+          <div role="group" aria-label={t.matrix(i)} className="grid grid-cols-1 gap-2">
             <p className="font-semibold">{t.matrix(i)}</p>
             <Editor
               cells={value.given[i]?.cells ?? blank(2, 2)}
@@ -204,35 +217,66 @@ export const matrix = define<
         onChange={(next) => onChange({ ...value, ...next })}
         errors={errors}
       />
+      <More used={value.complex ?? false}>
+        <ComplexCheck
+          value={value.complex}
+          hint={texts.choices.complexCells}
+          onChange={(complex) => onChange({ ...value, complex })}
+        />
+      </More>
     </>
   ),
   Answer: ({ prompt, value, onChange, disabled }) => (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-1 gap-5">
       {prompt.given.length > 0 && (
         <ul className="flex flex-wrap items-center gap-x-8 gap-y-4 overflow-x-auto">
           {prompt.given.map((cells, i) => (
             <li key={i} className="flex items-center gap-2">
-              <span className="text-lg font-semibold">{t.name(i)} =</span>
-              <Shown cells={cells} />
+              <span className="shrink-0 text-lg font-semibold">{t.name(i)} =</span>
+              <Shown cells={cells} augmented={prompt.operation === 'solve' && i === 0} />
             </li>
           ))}
         </ul>
       )}
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-lg font-semibold">{t.signs[prompt.operation]} =</span>
-        <Inputs
-          cells={value?.cells ?? blank(prompt.rows, prompt.columns)}
-          disabled={disabled}
-          onChange={(cells) => onChange({ cells })}
-        />
+        {isNumber(prompt.operation) ? (
+          <input
+            aria-label={t.number}
+            value={value?.cells[0]?.[0] ?? ''}
+            maxLength={40}
+            autoComplete="off"
+            autoCapitalize="none"
+            disabled={disabled}
+            onChange={(e) => onChange({ cells: [[e.target.value]] })}
+            className="bg-surface border-muted h-12 w-40 rounded-xl border px-4 text-xl font-semibold"
+          />
+        ) : (
+          <Inputs
+            cells={value?.cells ?? blank(prompt.rows, prompt.columns)}
+            disabled={disabled}
+            onChange={(cells) => onChange({ cells })}
+            {...(prompt.operation === 'solve' && { name: (row: number) => t.unknown(row) })}
+          />
+        )}
       </div>
-      {!disabled && <p className="text-muted">{t.help}</p>}
+      {!disabled && (
+        <p className="text-muted">
+          {prompt.operation === 'solve' && `${t.unknowns} `}
+          {prompt.complex ? t.helpComplex : t.help}
+        </p>
+      )}
     </div>
   ),
   ready: (_, value) => value.cells.every((row) => row.every((text) => text.trim() !== '')),
-  Solution: ({ solution }) => (
-    <div className="overflow-x-auto">
-      <Shown cells={solution.cells} />
-    </div>
-  ),
+  Solution: ({ prompt, solution }) =>
+    isNumber(prompt.operation) ? (
+      <p className="text-xl font-semibold">
+        <Formula text={solution.cells[0]?.[0] ?? ''} />
+      </p>
+    ) : (
+      <div className="overflow-x-auto">
+        <Shown cells={solution.cells} />
+      </div>
+    ),
 });

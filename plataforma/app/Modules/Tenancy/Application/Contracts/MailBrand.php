@@ -9,7 +9,8 @@ use Illuminate\Support\Facades\DB;
 /** Con qué cara sale un correo: el nombre, el color y el logo de la institución. Con direcciones completas, porque se abre fuera. */
 final readonly class MailBrand
 {
-    public function __construct(public string $name, public string $color, public ?string $logo = null, public string $home = '') {}
+    /** @param string $images dónde se ven las imágenes de un texto: las de NexoSkill están en otro sitio */
+    public function __construct(public string $name, public string $color, public ?string $logo = null, public string $home = '', public string $images = '/api/v1/mail-images/%s.png') {}
 
     /** La institución de esta petición o de este encargo. */
     public static function now(): self
@@ -33,6 +34,6 @@ final readonly class MailBrand
     /** Dónde está una imagen que lleva el correo. */
     public function image(string $fileId): string
     {
-        return "$this->home/api/v1/mail-images/$fileId.png";
+        return $this->home.sprintf($this->images, $fileId);
     }
 }

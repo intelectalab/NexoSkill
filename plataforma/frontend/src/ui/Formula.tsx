@@ -9,6 +9,10 @@ const startsWithDigit = (tree: Tree): boolean =>
   tree.type === 'number' ||
   ((tree.type === 'join' || tree.type === 'power') && startsWithDigit(tree.of));
 
+const isPlain = (tree: Tree) =>
+  tree.type === 'number' || tree.type === 'name' || tree.type === 'group';
+const fenced = (inside: ReactNode) => tag('mrow', tag('mo', '('), inside, tag('mo', ')'));
+
 function draw(tree: Tree): ReactNode {
   switch (tree.type) {
     case 'number':
@@ -27,6 +31,23 @@ function draw(tree: Tree): ReactNode {
       return tag('msqrt', draw(tree.of));
     case 'abs':
       return tag('mrow', tag('mo', '|'), draw(tree.of), tag('mo', '|'));
+    case 'floor':
+      return tag('mrow', tag('mo', '⌊'), draw(tree.of), tag('mo', '⌋'));
+    case 'ceil':
+      return tag('mrow', tag('mo', '⌈'), draw(tree.of), tag('mo', '⌉'));
+    case 'factorial':
+      return tag('mrow', isPlain(tree.of) ? draw(tree.of) : fenced(draw(tree.of)), tag('mo', '!'));
+    case 'comb':
+      return fenced(
+        createElement(
+          'mfrac',
+          { linethickness: '0' },
+          tag('mrow', draw(tree.of)),
+          tag('mrow', draw(tree.by)),
+        ),
+      );
+    case 'mod':
+      return fenced(tag('mrow', draw(tree.of), tag('mtext', '\u00A0mod\u00A0'), draw(tree.by)));
     case 'minus':
       return tag('mrow', tag('mo', '−'), draw(tree.of));
     case 'plusMinus':

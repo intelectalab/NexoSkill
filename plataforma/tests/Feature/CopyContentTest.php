@@ -56,7 +56,7 @@ it('duplica un elemento debajo del original, con sus ajustes y su condición, y 
     expect(School::db()->table('task_submissions')->where('activity_id', $copied)->count())->toBe(0);
 });
 
-it('duplica una sección entera, menos el certificado, y lo que esperaba dentro espera a su copia', function (): void {
+it('duplica una sección entera y lo que esperaba dentro espera a su copia', function (): void {
     $course = ($this->course)('Costura');
     $page = ($this->add)($course, ['type' => 'TEXT', 'title' => 'Telas', 'text' => 'Algodón']);
     ($this->add)($course, ['type' => 'TEXT', 'title' => 'Hilos', 'text' => 'Seda', 'rule' => ['after' => $page['id'], 'visible' => false]]);
@@ -64,10 +64,12 @@ it('duplica una sección entera, menos el certificado, y lo que esperaba dentro 
     $this->school->call('POST', "/courses/{$course['id']}/sections", ['title' => 'Módulo 2'])->assertCreated();
 
     $draft = $this->school->call('POST', "/sections/{$course['sections'][0]['id']}/copy")->assertCreated()->json('data');
-    expect(($this->titles)($draft))->toBe([['Módulo 1', ['Telas', 'Hilos', 'Certificado']], ['Módulo 1 (copia)', ['Telas', 'Hilos']], ['Módulo 2', []]]);
+    expect(($this->titles)($draft))->toBe([['Módulo 1', ['Telas', 'Hilos', 'Certificado']], ['Módulo 1 (copia)', ['Telas', 'Hilos', 'Certificado']], ['Módulo 2', []]]);
     [$telas, $hilos] = $draft['sections'][1]['items'];
     expect($hilos['rule'])->toMatchArray(['after' => $telas['id'], 'visible' => false])->and($telas['id'])->not->toBe($page['id']);
-    $this->school->call('POST', "/items/{$draft['sections'][0]['items'][2]['id']}/copy")->assertJsonValidationErrorFor('copy');
+    // Un curso da varios certificados: el elemento se duplica como los demás y se elige cuál muestra cada uno
+    $draft = $this->school->call('POST', "/items/{$draft['sections'][0]['items'][2]['id']}/copy")->assertCreated()->json('data');
+    expect(array_column($draft['sections'][0]['items'], 'title'))->toBe(['Telas', 'Hilos', 'Certificado', 'Certificado (copia)']);
 });
 
 it('una sección se suelta en su lugar con un solo pedido', function (): void {

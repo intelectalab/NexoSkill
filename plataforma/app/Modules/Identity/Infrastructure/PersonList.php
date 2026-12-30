@@ -14,7 +14,7 @@ use stdClass;
 final class PersonList
 {
     /** Por qué columna se puede ordenar. */
-    public const array SORTS = ['name' => ['u.last_name', 'u.first_name'], 'seen' => ['u.last_seen_at'], 'since' => ['u.created_at'], 'status' => ['u.status']];
+    public const array SORTS = ['name' => ['u.last_name', 'u.first_name'], 'seen' => ['u.last_seen_at'], 'since' => ['u.created_at'], 'status' => ['u.status'], 'document' => ['u.document_number'], 'phone' => ['u.phone']];
 
     /**
      * @param  Role|null  $role  null: de todos los tipos
@@ -49,8 +49,10 @@ final class PersonList
         }
 
         $down = $filter['down'] ?? false;
+        // Por documento o por teléfono, quien no lo tiene va siempre al final
+        $blank = in_array($filter['sort'] ?? null, ['document', 'phone'], true) ? 'last' : 'first';
         foreach (self::SORTS[$filter['sort'] ?? 'name'] ?? self::SORTS['name'] as $column) {
-            $query->orderByRaw($column.($down ? ' desc nulls last' : ' asc nulls first'));
+            $query->orderByRaw($column.($down ? ' desc nulls last' : " asc nulls $blank"));
         }
 
         return $query->orderBy('u.last_name')->orderBy('u.first_name')->orderBy('u.id')->paginate($filter['per'] ?? 25);
@@ -68,7 +70,7 @@ final class PersonList
             ->join('user_roles as x', 'x.user_id', '=', 'u.id')
             ->join('roles as r', 'r.id', '=', 'x.role_id')
             ->leftJoin('consents as c', fn ($join) => $join->on('c.subject_user_id', '=', 'u.id')->where('c.purpose', 'MINOR_PROCESSING')->whereNull('c.revoked_at'))
-            ->select(['u.id', 'u.first_name', 'u.last_name', 'u.email', 'u.status', 'u.last_login_at', 'u.created_at', 'u.last_seen_at', 'u.phone', 'u.document_type', 'u.document_number', 'p.birth_date', 'p.student_code', 'r.base_role', 'r.id as role_id', 'r.name as role_name', 'c.guardian_name', 'c.guardian_relationship', 'c.guardian_document'])
+            ->select(['u.id', 'u.first_name', 'u.last_name', 'u.email', 'u.status', 'u.last_login_at', 'u.created_at', 'u.last_seen_at', 'u.phone', 'u.phone_full', 'u.document_type', 'u.document_number', 'p.birth_date', 'p.student_code', 'r.base_role', 'r.id as role_id', 'r.name as role_name', 'c.guardian_name', 'c.guardian_relationship', 'c.guardian_document'])
             ->selectRaw('app.needs_authorization(u.id) as needs_authorization');
     }
 }

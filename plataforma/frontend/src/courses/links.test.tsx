@@ -101,6 +101,44 @@ it('un Word se lee en la página y avisa que sus imágenes están en el archivo'
   expect(screen.getByText(/Sus 2 imágenes no se ven aquí/)).toBeInTheDocument();
 });
 
+it('un PDF o una imagen se muestra en la página, en una ventana o aparte, como lo eligió el docente', async () => {
+  vi.stubGlobal('navigator', { ...navigator, pdfViewerEnabled: true });
+  const pdf = {
+    id: 'f1',
+    name: 'Guía.pdf',
+    size: 10,
+    mime: 'application/pdf',
+    url: '#',
+    view: '/v',
+  };
+  const photo = { ...pdf, name: 'Plano.png', mime: 'image/png' };
+  // Sin decir nada, como siempre: a la vista
+  const { unmount } = render(item('DOCUMENT', { file: pdf }, null));
+  expect(screen.getByTitle('Guía.pdf')).toBeInTheDocument();
+  unmount();
+  const window = render(item('DOCUMENT', { file: photo, show: 'WINDOW' }, null));
+  expect(screen.queryByRole('img')).toBeNull();
+  await userEvent.click(button('Ver aquí'));
+  expect(screen.getByRole('img', { name: 'X' })).toHaveAttribute('src', '/v');
+  window.unmount();
+  render(item('DOCUMENT', { file: pdf, show: 'TAB' }, null));
+  expect(screen.getByRole('link', { name: 'Abrir aparte' })).toHaveAttribute('target', '_blank');
+  expect(screen.queryByTitle('Guía.pdf')).toBeNull();
+});
+
+it('un texto en su propia pestaña se ve entero, y en el jardín siempre está a la vista', () => {
+  const first = render(item('TEXT', { text: 'Lee esto', show: 'TAB' }, 'SCHOOL'));
+  expect(screen.queryByText('Lee esto')).toBeNull();
+  first.unmount();
+  history.replaceState(null, '', '/cursos/c1/i1?aparte');
+  const alone = render(item('TEXT', { text: 'Lee esto', show: 'TAB' }, 'SCHOOL'));
+  expect(screen.getByText('Lee esto')).toBeInTheDocument();
+  alone.unmount();
+  history.replaceState(null, '', '/');
+  render(item('TEXT', { text: 'Lee esto', show: 'WINDOW' }, 'KINDER'));
+  expect(screen.getByText('Lee esto')).toBeInTheDocument();
+});
+
 it('en el jardín un texto se escucha; en los demás no hace falta', () => {
   const cancel = vi.fn();
   vi.stubGlobal('speechSynthesis', { cancel, speak: vi.fn() });

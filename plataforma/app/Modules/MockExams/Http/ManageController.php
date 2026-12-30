@@ -94,7 +94,7 @@ final readonly class ManageController
             'penalty.*' => 'Escribe un número de 0 a 20, con hasta 2 decimales.', 'pass.*' => 'Escribe un puntaje mayor que cero, o déjalo vacío.', 'minutes.*' => 'Escribe un número de 1 a 600.', 'attempts.*' => 'Elige cuántos intentos.',
             'opens_at.*' => 'Revisa esta fecha.', 'closes_at.required_if' => 'Para mostrar las respuestas al cerrar, pon cuándo cierra.', 'closes_at.*' => 'Revisa esta fecha.', 'answers.*' => 'Elige cuándo se ven.',
             'areas.required' => 'Agrega al menos un área.', 'areas.max' => 'Usa hasta 12 áreas.', 'areas.*.name.*' => 'Escribe el nombre del área, en hasta 40 letras.', 'areas.*.level.*' => 'Elige un nivel.',
-            'areas.*.count.*' => 'Escribe un número de 1 a 60.', 'areas.*.points.*' => 'Escribe un número de 0.25 a 100.', 'areas.*.topics.*' => 'Elige hasta 30 temas.', 'areas.*.questions.*' => 'Elige hasta 60 preguntas.',
+            'areas.*.count.*' => 'Escribe un número de 1 a 60.', 'areas.*.points.*' => 'Escribe un número de 0.25 a 100.', 'areas.*.topics.*' => 'Elige hasta 30 categorías.', 'areas.*.questions.*' => 'Elige hasta 60 preguntas.',
         ]);
         $date = fn (?string $value): ?string => $value === null ? null : Carbon::parse($value)->utc()->toIso8601String();
         $areas = array_map(function (array $a): array {
@@ -120,7 +120,7 @@ final readonly class ManageController
         $wrong = [];
         foreach ($exam['areas'] as $k => $area) {
             if ($area['questions'] === [] && $area['topics'] === []) {
-                $wrong["areas.$k.topics"] = 'Elige de qué temas salen las preguntas.';
+                $wrong["areas.$k.topics"] = 'Elige de qué categorías salen las preguntas.';
             }
         }
         if (array_sum(array_column($exam['areas'], 'count')) > self::MOST_QUESTIONS) {

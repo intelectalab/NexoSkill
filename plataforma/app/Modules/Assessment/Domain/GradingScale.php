@@ -71,6 +71,18 @@ final readonly class GradingScale
         return round((float) $n / $this->max * 100, 2);
     }
 
+    /** Lo mismo, para una nota mínima: se llega desde donde empieza esa letra, no desde su centro. */
+    public function floor(string $input): float
+    {
+        foreach ($this->bands as $b) {
+            if ($b['label'] === trim($input)) {
+                return $b['from'];
+            }
+        }
+
+        return $this->toPercent($input);
+    }
+
     /** Porcentaje → lo que se ve: «15.5 de 20» o «A». */
     public function show(?float $percent): string
     {

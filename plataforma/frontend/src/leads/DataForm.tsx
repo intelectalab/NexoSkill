@@ -9,11 +9,14 @@ import { PhoneField } from '../ui/PhoneField';
 import { Select } from '../ui/Select';
 import { useSubmit } from '../ui/useSubmit';
 import type { CrmSetup, LeadChange, LeadsApi, OpenLead } from './api';
+import { planOptions } from './look';
 import { OwnInputs } from '../institution/people/OwnInputs';
 import { texts, type Whose } from './texts';
 import { Wants } from './Wants';
 
 const t = texts.data;
+/** El plan que se escribió antes de poder elegirlo de la lista. */
+const WRITTEN = 'escrito';
 
 export function DataForm({
   lead,
@@ -30,7 +33,7 @@ export function DataForm({
 }) {
   const platform = whose === 'platform';
   const [draft, setDraft] = useState({
-    name: platform ? lead.name : (lead.first_name ?? lead.name),
+    name: lead.first_name ?? lead.name,
     last_name: lead.last_name ?? '',
     product: lead.product ?? '',
     other: undefined as boolean | undefined,
@@ -53,23 +56,27 @@ export function DataForm({
   });
   const [saved, setSaved] = useState(false);
   const form = useSubmit(async () => {
-    const { kind, tags, other, last_name, product, own, company, phone_country, ...rest } = draft;
+    const { kind, tags, other, last_name, product, own, company, phone_country, plan, ...rest } =
+      draft;
     const list = tags.split(',').map((x) => x.trim());
     // Eligió «Otro» y no escribió qué: no le interesa nada todavía
     if (other && !rest.interest.trim()) rest.interest = '';
     const body: LeadChange = {
       ...rest,
       tags: [...new Set(list.filter(Boolean))],
+      last_name,
+      // Solo si lo escribió de nuevo: el que ya tenía su país lo conserva
+      ...((rest.phone !== (lead.phone ?? '') || !lead.phone_full) && { phone_country }),
       ...(platform
-        ? { kind }
-        : {
-            last_name,
-            product,
-            own,
-            company,
-            // Solo si lo escribió de nuevo: el que ya tenía su país lo conserva
-            ...((rest.phone !== (lead.phone ?? '') || !lead.phone_full) && { phone_country }),
-          }),
+        ? // Uno que ya no se vende se queda como estaba mientras no se elija otro
+          {
+            kind,
+            ...((product !== (lead.product ?? '') || plan !== (lead.plan ?? '')) && {
+              product,
+              plan,
+            }),
+          }
+        : { product, own, company }),
     };
     onSaved(await api.change(lead.id, body));
     setSaved(true);
@@ -83,30 +90,24 @@ export function DataForm({
     error: form.fields[name],
     onChange: (e: { target: { value: string } }) => set({ [name]: e.target.value }),
   });
-  const plans = 'planes-de-prospectos';
   return (
     <form onSubmit={form.onSubmit} noValidate className="grid grid-cols-[minmax(0,1fr)] gap-5">
       {form.message && <Notice>{form.message}</Notice>}
       <div className="grid items-start gap-4 sm:grid-cols-2">
+        <Field label={texts.firstName} maxLength={120} {...field('name')} />
+        <Field label={texts.lastName} maxLength={120} {...field('last_name')} />
         {platform ? (
-          <>
-            <Field label={t.name} maxLength={120} {...field('name')} />
-            <Field label={texts.words[whose].interest} maxLength={160} {...field('interest')} />
-          </>
+          <Field label={texts.words[whose].interest} maxLength={160} {...field('interest')} />
         ) : (
-          <>
-            <Field label={texts.firstName} maxLength={120} {...field('name')} />
-            <Field label={texts.lastName} maxLength={120} {...field('last_name')} />
-            <Wants
-              setup={setup}
-              value={draft}
-              error={form.fields.product ?? form.fields.interest}
-              onChange={set}
-            />
-          </>
+          <Wants
+            setup={setup}
+            value={draft}
+            error={form.fields.product ?? form.fields.interest}
+            onChange={set}
+          />
         )}
         <Field label={t.email} type="email" maxLength={254} {...field('email')} />
-        {platform || (lead.phone_full && draft.phone === lead.phone) ? (
+        {lead.phone_full && draft.phone === lead.phone ? (
           <Field label={t.phone} type="tel" maxLength={20} {...field('phone')} />
         ) : (
           <PhoneField
@@ -121,21 +122,38 @@ export function DataForm({
           <>
             <Select label={t.kind} options={{ '': t.noKind, ...texts.kinds }} {...field('kind')} />
             <Field label={t.size} inputMode="numeric" maxLength={7} {...field('size')} />
-            <Field label={t.plan} maxLength={60} list={plans} {...field('plan')} />
-            <datalist id={plans}>
-              {setup.plans.map((plan) => (
-                <option key={plan} value={plan} />
-              ))}
-            </datalist>
+            <Select
+              label={t.plan}
+              options={planOptions(
+                setup,
+                lead.plan ? { [lead.product ?? WRITTEN]: lead.plan } : {},
+              )}
+              value={draft.product || (draft.plan ? WRITTEN : '')}
+              error={form.fields.product}
+              onChange={(e) => {
+                const chosen = e.target.value;
+                set(
+                  chosen === WRITTEN || chosen === (lead.product ?? '-')
+                    ? { product: lead.product ?? '', plan: lead.plan ?? '' }
+                    : { product: chosen, plan: '' },
+                );
+              }}
+            />
           </>
         )}
-        <Field
-          label={`${texts.words[whose].monthly} (S/)`}
-          inputMode="decimal"
-          maxLength={10}
-          {...field('amount')}
-        />
-        <Field label={t.ruc} inputMode="numeric" maxLength={11} {...field('ruc')} />
+        <div data-aim="amount">
+          <Field
+            label={`${texts.words[whose].monthly} (S/)`}
+            inputMode="decimal"
+            maxLength={10}
+            {...field('amount')}
+          />
+        </div>
+        {platform || country() === 'PE' ? (
+          <Field label={t.ruc} inputMode="numeric" maxLength={11} {...field('ruc')} />
+        ) : (
+          <Field label={t.document} maxLength={20} {...field('ruc')} />
+        )}
         <Field label={t.city} maxLength={80} {...field('city')} />
         {platform ? (
           <Field label={t.uses} maxLength={80} {...field('uses_now')} />

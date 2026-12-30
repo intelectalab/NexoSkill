@@ -12,7 +12,12 @@ namespace App\Modules\Questions\Domain;
  */
 final class LatexToLine
 {
-    private const array FUNCTIONS = ['sin' => 'sin', 'sen' => 'sen', 'cos' => 'cos', 'tan' => 'tan', 'arcsin' => 'asin', 'arccos' => 'acos', 'arctan' => 'atan', 'ln' => 'ln', 'log' => 'log', 'exp' => 'exp'];
+    private const array FUNCTIONS = ['sin' => 'sin', 'sen' => 'sen', 'cos' => 'cos', 'tan' => 'tan', 'arcsin' => 'asin', 'arccos' => 'acos', 'arctan' => 'atan', 'ln' => 'ln', 'log' => 'log', 'exp' => 'exp',
+        'sinh' => 'sinh', 'senh' => 'sinh', 'cosh' => 'cosh', 'tanh' => 'tanh', 'asinh' => 'asinh', 'acosh' => 'acosh', 'atanh' => 'atanh',
+        'arcsinh' => 'asinh', 'arccosh' => 'acosh', 'arctanh' => 'atanh', 'floor' => 'floor', 'ceil' => 'ceil', 'factorial' => 'factorial', 'mod' => 'mod', 'comb' => 'comb'];
+
+    /** Lo que encierran y cómo se escribe en línea. */
+    private const array AROUND = ['|' => ['|', 'abs'], '\lvert' => ['\rvert', 'abs'], '\lfloor' => ['\rfloor', 'floor'], '\lceil' => ['\rceil', 'ceil']];
 
     /** Espacios y adornos que no cambian el valor. */
     private const array IGNORED = [',', ';', ':', '!', ' ', 'quad', 'qquad', 'left', 'right', 'displaystyle', 'limits', 'big', 'Big', 'bigl', 'bigr', 'Bigl', 'Bigr'];
@@ -138,7 +143,7 @@ final class LatexToLine
                 $this->at++;
                 $part = $this->power();
                 $line = $part === null ? null : "$line/$part";
-            } elseif ($token === null || in_array($token, ['+', '-', '\pm', ')', '}', ']', '|', '\rvert'], true)) {
+            } elseif ($token === null || in_array($token, ['+', '-', '\pm', ')', '}', ']', '|', '\rvert', '\rfloor', '\rceil', ','], true)) {
                 return $line;
             } else {
                 // «R1» sin subíndice puede ser el nombre R1: lo decide quien conoce las letras
@@ -159,6 +164,9 @@ final class LatexToLine
     private function power(): ?string
     {
         $base = $this->atom();
+        while ($base !== null && $this->eat('!')) {
+            $base = "factorial($base)";
+        }
         if ($base === null || ! $this->eat('^')) {
             return $base;
         }
@@ -224,10 +232,16 @@ final class LatexToLine
 
             return $of !== null && $this->eat($token === '(' ? ')' : '}') ? "($of)" : null;
         }
-        if ($token === '|' || $token === '\lvert') {
+        if (isset(self::AROUND[$token])) {
+            [$close, $name] = self::AROUND[$token];
             $of = $this->sum();
 
-            return $of !== null && $this->eat($token === '|' ? '|' : '\rvert') ? "abs($of)" : null;
+            return $of !== null && $this->eat($close) ? "$name($of)" : null;
+        }
+        if ($token === '\binom') {
+            [$n, $k] = [$this->argument(), $this->argument()];
+
+            return $n === null || $k === null ? null : "comb($n, $k)";
         }
         if (in_array($token, ['\operatorname', '\mathrm'], true) && $this->eat('{')) {
             $name = '';
@@ -246,6 +260,9 @@ final class LatexToLine
     /** sin 2x, sin(2x) y sin^2 x. */
     private function call(string $name): ?string
     {
+        if ($name === 'mod' || $name === 'comb') {
+            return $this->pair($name);
+        }
         $by = null;
         if ($this->eat('^')) {
             $by = $this->argument();
@@ -275,6 +292,25 @@ final class LatexToLine
         }
 
         return $by === null ? "$name($of)" : "($name($of))^($by)";
+    }
+
+    /** mod(7, 3): aquí la coma separa los dos datos, aunque llegue pegada como la de un decimal. */
+    private function pair(string $name): ?string
+    {
+        if (! $this->eat('(')) {
+            return null;
+        }
+        for ([$i, $depth] = [$this->at, 1]; $i < count($this->tokens) && $depth > 0; $i++) {
+            $token = $this->tokens[$i];
+            $depth += ['(' => 1, ')' => -1][$token] ?? 0;
+            if ($depth === 1 && preg_match('/^(\d+),(\d+)$/', $token, $m) === 1) {
+                array_splice($this->tokens, $i, 1, [$m[1], ',', $m[2]]);
+            }
+        }
+        $first = $this->sum();
+        $second = $first !== null && $this->eat(',') ? $this->sum() : null;
+
+        return $second !== null && $this->eat(')') ? "$name($first, $second)" : null;
     }
 
     /** R_1 es R1. Con un subíndice de letras no hay cómo escribirla en línea. */

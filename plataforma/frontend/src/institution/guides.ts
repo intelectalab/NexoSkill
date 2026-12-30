@@ -40,7 +40,7 @@ const calendar: HowTo = {
 };
 const challenges: HowTo = {
   steps: [
-    'Toca «Crear reto» y elige los temas, el nivel y cuántas preguntas trae.',
+    'Toca «Crear reto» y elige las categorías, el nivel y cuántas preguntas trae.',
     'Pon la meta y el premio.',
     'Publícalo: antes, los alumnos no lo ven.',
   ],
@@ -262,11 +262,11 @@ const administrator: Record<string, HowTo> = {
   },
   '/ventas/precios': {
     steps: [
-      'Escribe cómo te pagan: tu Yape, tu Plin o tu cuenta.',
+      'Escribe cómo te pagan: tu cuenta o tu billetera del celular.',
       'Pon el precio de cada curso y en cuántas cuotas se puede pagar.',
       'Márcalo para que se ofrezca: así aparece en tu catálogo.',
     ],
-    example: '«Excel básico» a S/ 120, en un pago o hasta en 3 cuotas.',
+    example: '«Excel básico», en un pago o hasta en 3 cuotas.',
   },
   '/ventas/planes': {
     steps: [
@@ -274,7 +274,7 @@ const administrator: Record<string, HowTo> = {
       'Elige sus cursos y cuántos puede llevar cada persona.',
       'Quien se suscribe paga cada mes y elige entre ellos.',
     ],
-    example: 'S/ 59 al mes por 2 cursos, a elegir entre 10.',
+    example: 'Un pago al mes por 2 cursos, a elegir entre 10.',
   },
   '/ventas/paquetes': {
     steps: [
@@ -282,7 +282,7 @@ const administrator: Record<string, HowTo> = {
       'Pon un solo precio por todos.',
       'Al confirmar el pago, quien compra entra a todos.',
     ],
-    example: '«Oficina completa»: Word, Excel y PowerPoint por S/ 199.',
+    example: '«Oficina completa»: Word, Excel y PowerPoint por un solo precio.',
   },
   '/ventas': {
     steps: [
@@ -290,7 +290,7 @@ const administrator: Record<string, HowTo> = {
       'Compara el número de operación con tu cuenta y confirma.',
       'El alumno entra al curso enseguida. Si cobraste en persona, toca «Registrar una venta».',
     ],
-    example: 'Te pagan por Yape, encuentras la operación y confirmas.',
+    example: 'Te hacen una transferencia, encuentras la operación y confirmas.',
   },
   '/ventas/cuotas': {
     steps: [
@@ -306,7 +306,7 @@ const administrator: Record<string, HowTo> = {
       'Toca «Empezar a cobrar»: cada mes se crea el cobro de cada alumno y se avisa.',
       'Mira quién pagó y quién falta, y registra lo que cobres en persona.',
     ],
-    example: '«Pensión», S/ 350, vence el 5 de cada mes con 7 días de espera.',
+    example: '«Pensión», vence el 5 de cada mes con 7 días de espera.',
   },
   '/ventas/empresas': {
     steps: [
@@ -389,7 +389,7 @@ const student: Record<string, HowTo> = {
       'Toca «Comprar»: se crea tu orden.',
       'Paga como te indica la institución y avisa. Entras cuando lo confirmen.',
     ],
-    example: 'Compras «Repaso de álgebra», pagas por Yape y al confirmarse aparece en Mis cursos.',
+    example: 'Compras «Repaso de álgebra», pagas y al confirmarse aparece en Mis cursos.',
   },
   '/calendario': {
     steps: [
@@ -429,7 +429,7 @@ const student: Record<string, HowTo> = {
       'En una por pagar, sigue las indicaciones y avisa con tu número de operación.',
       'Cuando se confirma, entras al curso desde aquí.',
     ],
-    example: 'Pagas por Plin, escribes el número y la orden pasa a «Confirmando tu pago».',
+    example: 'Haces la transferencia, escribes el número y la orden pasa a «Confirmando tu pago».',
   },
   '/pagos': {
     steps: [

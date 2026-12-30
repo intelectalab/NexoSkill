@@ -6,7 +6,6 @@ namespace App\Modules\Reports\Application;
 
 use App\Modules\Assessment\Application\Contracts\CourseResults;
 use App\Modules\Courses\Application\Contracts\CourseStanding;
-use App\Modules\Identity\Application\Contracts\OwnFields;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Modules\Practice\Application\Contracts\WeakTopics;
 use App\Modules\Reports\Application\Contracts\NeedsAttention;
@@ -21,6 +20,8 @@ use Illuminate\Support\Str;
  * A quién llamar primero. Describe lo que ya pasó; no predice nada. Las cifras se cuentan sobre la misma
  * lista que se muestra al tocarlas, así que no pueden decir otra cosa.
  *
+ * @phpstan-import-type Scope from Whose
+ *
  * @phpstan-type Line array{id: string, title: string, progress: int, final: array{shown: string, passes: bool}|null, reasons: list<string>}
  * @phpstan-type Row array{id: string, name: string, email: string|null, code: string|null, last_seen: string|null, days: int, reasons: list<string>, courses: list<Line>}
  */
@@ -34,14 +35,14 @@ final readonly class FollowUp implements NeedsAttention
 
     private const int PER_PAGE = 50;
 
-    public function __construct(private CourseStanding $standing, private CourseResults $results, private StudentDirectory $people, private WeakTopics $weak, private OwnFields $own) {}
+    public function __construct(private CourseStanding $standing, private CourseResults $results, private StudentDirectory $people, private WeakTopics $weak, private Whose $whose) {}
 
     /**
      * @param  string  $filter  ALL, CALL (algún motivo), AWAY, BEHIND o FAILING
-     * @param  array<array-key, mixed>  $own  por los datos propios de la institución
+     * @param  Scope|null  $scope  de quiénes; null: de todos
      * @return array<string, mixed>
      */
-    public function show(?string $courseId, string $filter, int $page, ?string $studentId = null, array $own = []): array
+    public function show(?string $courseId, string $filter, int $page, ?string $studentId = null, ?array $scope = null): array
     {
         $followed = $this->standing->followed();
         abort_if($courseId !== null && ! isset($followed[$courseId]), 404);
@@ -50,8 +51,10 @@ final readonly class FollowUp implements NeedsAttention
             $rows = array_values(array_filter($rows, fn (array $r): bool => $r['id'] === $studentId));
             abort_if($rows === [], 404);
         }
-        $having = $this->own->having($own);
-        $rows = $having === null ? $rows : array_values(array_filter($rows, fn (array $r): bool => in_array($r['id'], $having, true)));
+        if ($scope !== null) {
+            $mine = array_flip($this->whose->among($scope, array_column($rows, 'id')));
+            $rows = array_values(array_filter($rows, fn (array $r): bool => isset($mine[$r['id']])));
+        }
         $shown = self::only($rows, $filter);
 
         return [

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Courses\Application;
 
 use App\Modules\Assessment\Application\Contracts\StudentGrades;
+use App\Modules\Questions\Application\Contracts\ActivityRunner;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -21,7 +22,7 @@ final readonly class Conditions
 {
     private const int MOST = 10;
 
-    public function __construct(private StudentGrades $grades) {}
+    public function __construct(private StudentGrades $grades, private ActivityRunner $runner) {}
 
     /**
      * Lo que llegó del formulario, comprobado.
@@ -146,8 +147,9 @@ final readonly class Conditions
         if (! self::matter($snapshot)) {
             return $snapshot;
         }
+        $bests = [];
         $titles = $percents = $mine = $names = null;
-        $lacks = function (?array $set) use (&$titles, &$percents, &$mine, &$names, $snapshot, $studentId, $courseId, $done): ?array {
+        $lacks = function (?array $set) use (&$bests, &$titles, &$percents, &$mine, &$names, $snapshot, $studentId, $courseId, $done): ?array {
             if ($set === null) {
                 return null;
             }
@@ -166,7 +168,12 @@ final readonly class Conditions
                 if ($one['kind'] === 'GROUP') {
                     $mine ??= Audience::groupsOf($studentId);
                 }
-                $got = $percents[$one['item'] ?? ''] ?? null;
+                $at = $one['item'] ?? '';
+                if ($one['kind'] === 'GRADE' && ! array_key_exists($at, $percents)) {
+                    // Las preguntas de una actividad o de un video no están en el libro de notas
+                    $bests[$at] ??= $this->runner->best($studentId, [$at]);
+                }
+                $got = $percents[$at] ?? $bests[$at][$at] ?? null;
                 $met = match ($one['kind']) {
                     'DONE' => isset($done[$one['item']]),
                     'GRADE' => $got !== null && ($one['min'] === null || $got >= $one['min']) && ($one['max'] === null || $got <= $one['max']),

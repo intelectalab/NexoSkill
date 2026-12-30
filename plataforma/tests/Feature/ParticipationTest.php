@@ -345,6 +345,36 @@ describe('video', function (): void {
         ($this->reach)(60, true)->assertNotFound();
     });
 
+    it('un video que pide nota se completa al llegar a ella, y sus preguntas se pueden responder otra vez', function (): void {
+        $rule = ['visible' => true, 'required' => true, 'completion' => 'PASS', 'min_percent' => 70, 'opens_at' => null, 'closes_at' => null, 'after' => null];
+        ($this->publish)('VIDEO', ($this->video)(($this->pause)(10, ($this->ask)()), ($this->pause)(20, ($this->ask)())), $rule);
+        $video = $this->item;
+        $next = collect($this->school->call('POST', "/courses/{$this->course}/items", ['section_id' => $this->section, 'type' => 'TEXT', 'title' => 'Después', 'text' => 'x',
+            'rule' => [...$rule, 'completion' => 'VIEW', 'min_percent' => null, 'conditions' => ['join' => 'ALL', 'list' => [['kind' => 'GRADE', 'item' => $video, 'min' => 70]]]]])->assertCreated()->json('data.sections.0.items'))->firstWhere('title', 'Después')['id'];
+        $this->school->call('POST', "/courses/{$this->course}/publish")->assertOk();
+        ($this->as)('ana');
+        // La primera se falla hasta que se cierra
+        [$first, $second] = ($this->at)('video', 'GET')->assertJsonPath('data.pass.got', null)->json('data.pauses');
+        for ($i = 0; $i < 5 && ($this->answer)($first, 'Cusco')->json('data.result.state') === 'RETRY'; $i++);
+        ($this->answer)($second, 'Lima')->assertOk();
+        ($this->reach)(60, true)->assertJsonPath('data.done', false);
+        expect(($this->progress)())->toBe(0)->and(($this->at)('video', 'GET')->json('data.pass'))->toEqual(['needed' => 70, 'got' => 50]);
+        $this->school->call('GET', "/learn/courses/{$this->course}/items/$next")->assertStatus(423);
+
+        $pauses = ($this->at)('video', 'POST', '/again')->assertOk()->json('data.pauses');
+        expect($pauses[0]['question']['result'])->toBeNull();
+        ($this->answer)($pauses[0], 'Lima')->assertOk()->assertJsonPath('data.done', false);
+        ($this->answer)($pauses[1], 'Lima')->assertOk()->assertJsonPath('data.done', true);
+        // Ya llegó: no se empieza otro
+        expect(($this->at)('video', 'POST', '/again')->json('data.pauses.0.question.result'))->not->toBeNull();
+        $this->school->call('GET', "/learn/courses/{$this->course}/items/$next")->assertOk();
+    });
+
+    it('sin preguntas, un video no puede pedir nota', function (): void {
+        ($this->publish)('VIDEO', ($this->video)());
+        $this->school->call('PUT', "/items/{$this->item}", ['section_id' => $this->section, 'title' => 'Participa', 'shared' => ($this->video)(), 'rule' => ['completion' => 'PASS']])->assertJsonValidationErrorFor('rule.completion');
+    });
+
     it('explica qué está mal al armarlo', function (): void {
         $question = ($this->ask)();
         ($this->publish)('VIDEO', ($this->video)(($this->pause)(10, $question)));

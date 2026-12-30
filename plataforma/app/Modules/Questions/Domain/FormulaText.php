@@ -15,7 +15,7 @@ final class FormulaText
     /** Lista cerrada: lo que no está no se guarda. */
     private const array COMMANDS = ['frac', 'dfrac', 'tfrac', 'sqrt', 'cdot', 'times', 'div', 'pm', 'mp', 'le', 'ge', 'leq', 'geq', 'ne', 'neq', 'approx', 'infty', 'to', 'rightarrow', 'Rightarrow',
         'sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'arcsin', 'arccos', 'arctan', 'sinh', 'cosh', 'tanh', 'ln', 'log', 'exp', 'lim', 'max', 'min', 'det', 'operatorname', 'mathrm', 'text', 'mathbf', 'vec', 'hat', 'bar', 'overline', 'dot', 'ddot',
-        'int', 'iint', 'oint', 'sum', 'prod', 'partial', 'nabla', 'left', 'right', 'lvert', 'rvert', 'lVert', 'rVert', 'begin', 'end', 'quad', 'qquad', 'circ', 'degree', 'angle', 'perp', 'parallel', 'therefore', 'triangle', 'in', 'cup', 'cap', 'subset', 'forall', 'exists', 'ldots', 'cdots', 'dots', 'displaystyle', 'limits', 'prime',
+        'int', 'iint', 'oint', 'sum', 'prod', 'partial', 'nabla', 'left', 'right', 'lvert', 'rvert', 'lVert', 'rVert', 'begin', 'end', 'quad', 'qquad', 'circ', 'degree', 'angle', 'perp', 'parallel', 'therefore', 'triangle', 'in', 'cup', 'cap', 'subset', 'forall', 'exists', 'ldots', 'cdots', 'dots', 'lfloor', 'rfloor', 'lceil', 'rceil', 'binom', 'displaystyle', 'limits', 'prime',
         'alpha', 'beta', 'gamma', 'delta', 'epsilon', 'varepsilon', 'zeta', 'eta', 'theta', 'iota', 'kappa', 'lambda', 'mu', 'nu', 'xi', 'pi', 'rho', 'sigma', 'tau', 'upsilon', 'phi', 'varphi', 'chi', 'psi', 'omega',
         'Gamma', 'Delta', 'Theta', 'Lambda', 'Xi', 'Pi', 'Sigma', 'Phi', 'Psi', 'Omega', 'var'];
 

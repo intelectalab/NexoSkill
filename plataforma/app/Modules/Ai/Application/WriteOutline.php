@@ -37,7 +37,7 @@ final class WriteOutline implements ShouldBeEncrypted, ShouldQueue
             }
             $text = ['type' => 'string'];
             try {
-                $answer = $provider->ask(new Ask('WRITE', Prompts::outline($this->brief->story), Prompts::outlineOrder($this->title, $this->brief), QuestionShapes::object([
+                $answer = $provider->ask(new Ask('WRITE', Prompts::outline($this->brief->story, Place::here()), Prompts::outlineOrder($this->title, $this->brief), QuestionShapes::object([
                     'summary' => $text, 'topics' => ['type' => 'array', 'items' => QuestionShapes::object(['title' => $text, 'aim' => $text])],
                 ])));
             } catch (AiFailed $e) {

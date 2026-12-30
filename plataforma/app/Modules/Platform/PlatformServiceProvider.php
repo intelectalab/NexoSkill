@@ -29,6 +29,7 @@ use App\Modules\Platform\Http\EnsureTeamMay;
 use App\Modules\Platform\Http\HelpController;
 use App\Modules\Platform\Http\InstitutionController;
 use App\Modules\Platform\Http\LandingController;
+use App\Modules\Platform\Http\LeadCampaignController;
 use App\Modules\Platform\Http\LeadController;
 use App\Modules\Platform\Http\NewsController;
 use App\Modules\Platform\Http\PlanController;
@@ -114,6 +115,11 @@ final class PlatformServiceProvider extends ServiceProvider
             Route::get('', [LandingController::class, 'show']);
             Route::get('images/{box}', [LandingController::class, 'image'])->whereIn('box', SiteImage::boxes());
             Route::post('leads', [LeadController::class, 'ask'])->middleware('throttle:leads');
+            // Desde un correo, y el botón de Gmail la pide sin abrir la página: la firma hace de permiso
+            Route::prefix('baja/{lead}/{send}')->whereUuid(['lead', 'send'])->middleware('signed:relative')->group(function (): void {
+                Route::get('/', [LeadCampaignController::class, 'leaving'])->name('platform.leads.leave');
+                Route::post('/', [LeadCampaignController::class, 'leave']);
+            });
             Route::post('signup', [SignupController::class, 'ask']);
             Route::post('signup/check', [SignupController::class, 'check'])->middleware('throttle:60,1');
             Route::post('signup/confirm', [SignupController::class, 'confirm'])->middleware('throttle:20,1');
@@ -244,6 +250,7 @@ final class PlatformServiceProvider extends ServiceProvider
 
                     Route::prefix('leads')->middleware(EnsureTeamMay::class.':leads')->group(function (): void {
                         Route::post('{lead}/client', [LeadController::class, 'client'])->whereUuid('lead')->middleware(EnsureTeamMay::class.':institutions.edit,trials');
+                        LeadCampaignController::routes();
                         LeadController::routes();
                     });
 

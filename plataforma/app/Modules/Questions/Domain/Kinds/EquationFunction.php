@@ -15,6 +15,7 @@ final class EquationFunction implements Calculated, Explains
 {
     use Common;
     use Formulas;
+    use Placed;
 
     public function build(array $content, Ids $ids): Built
     {
@@ -28,7 +29,8 @@ final class EquationFunction implements Calculated, Explains
             'constants' => ['nullable', 'array', 'list', 'max:4'],
             'constants.*' => ['required', 'string', 'regex:/^(?!e$)[A-Za-z]\d?$/', 'distinct:strict'],
             'expected' => ['required', 'string', 'max:200'],
-        ], ['function.*' => 'Una letra, como y o u.', 'letters' => 'Una o dos letras, como x o x, t.', 'letters.*' => 'Una o dos letras distintas, como x o x, t.', 'equation.*' => 'Escríbela con un signo «=», como y\' - 3*y = 0.',
+            ...self::FIELD_RULES,
+        ], [...self::FIELD_MESSAGES, 'function.*' => 'Una letra, como y o u.', 'letters' => 'Una o dos letras, como x o x, t.', 'letters.*' => 'Una o dos letras distintas, como x o x, t.', 'equation.*' => 'Escríbela con un signo «=», como y\' - 3*y = 0.',
             'conditions' => 'Admite hasta 4.', 'conditions.*' => 'Escribe la condición, como y(0) = 1.', 'constants' => 'Admite hasta 4 constantes.', 'constants.*' => 'Una letra, como c o a0.', 'expected.*' => 'Escribe una respuesta que cumpla.']);
         $own = ['function' => $clean['function'], 'letters' => array_values($clean['letters']), 'equation' => trim($clean['equation']),
             'conditions' => array_map(trim(...), array_values($clean['conditions'] ?? [])), 'constants' => array_values($clean['constants'] ?? [])];
@@ -37,7 +39,7 @@ final class EquationFunction implements Calculated, Explains
             self::fail('letters', 'La función, sus letras y las constantes usan letras distintas.');
         }
 
-        return new Built($own, [...$own, 'expected' => trim($clean['expected'])]);
+        return new Built([...$own, ...self::changed($clean, self::USUAL_FIELD)], [...$own, 'expected' => trim($clean['expected'])]);
     }
 
     public function form(array $prompt, array $secret, array $feedback): array
@@ -47,7 +49,7 @@ final class EquationFunction implements Calculated, Explains
 
     public function present(array $prompt, array $secret, Randomizer $random): array
     {
-        return ['function' => $prompt['function'], 'letters' => $prompt['letters'], 'equation' => $prompt['equation'], 'conditions' => $prompt['conditions'], 'constants' => $prompt['constants']];
+        return ['function' => $prompt['function'], 'letters' => $prompt['letters'], 'equation' => $prompt['equation'], 'conditions' => $prompt['conditions'], 'constants' => $prompt['constants'], ...array_intersect_key($prompt, self::USUAL_FIELD)];
     }
 
     public function toPrepare(array $secret): array

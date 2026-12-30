@@ -31,6 +31,8 @@ export interface Bank {
   readings?: number;
   /** Lo que esta persona trajo hace poco y todavía puede deshacer. */
   imports?: BankImport[];
+  /** El plan deja exportar. */
+  can_export?: boolean;
 }
 export interface BankImport {
   id: string;
@@ -168,6 +170,8 @@ export interface ActivityState {
   percent: number | null;
   /** Las que ganó en este intento, al terminar. Se muestran en kinder. */
   stars?: number | null;
+  /** Con qué porcentaje se completa, si pide una nota. */
+  needed?: number | null;
   questions: ActivityQuestion[];
 }
 
@@ -209,6 +213,8 @@ export interface Shown {
 }
 
 export interface ReadyQuestion {
+  /** Ya guardada. */
+  id?: string | null;
   number: number;
   /** En qué línea empieza, si es texto. */
   line: number | null;
@@ -278,8 +284,11 @@ export interface ImportOptions {
   publish?: boolean;
 }
 
+export type ExportFormat = 'xml' | 'xlsx' | 'aiken';
 export interface Exported {
   name: string;
+  /** Un Excel no es texto: viene en base64. */
+  base64?: boolean;
   text: string;
   count: number;
   /** Cuántas no caben en ese formato, por tipo. */
@@ -388,7 +397,7 @@ export const questions = {
     if (!response?.ok) throw asApiError(null);
     return new File([await response.blob()], name);
   },
-  export: (bank: string, format: 'xml' | 'aiken', filter: Filter = {}) =>
+  export: (bank: string, format: ExportFormat, filter: Filter = {}) =>
     request<Data<Exported>>(
       'GET',
       `/banks/${bank}/export?${queryOf({ ...filter, page: 1 }).toString()}&format=${format}`,

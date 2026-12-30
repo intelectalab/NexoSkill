@@ -183,13 +183,15 @@ it('el curso elige qué plantilla entrega, o ninguna', async () => {
           is_enabled: template_id !== null,
           template_id,
           needs_pass: false,
+          pass_grade: null,
           hours: null,
           valid_months: null,
           signer_name: null,
           signer_role: null,
         },
       ],
-      pass: '11',
+      pass: '11 de 20',
+      scale: { letters: [], max: 20, pass: '11 de 20' },
       issued: [],
       waiting: [],
     },
@@ -206,12 +208,19 @@ it('el curso elige qué plantilla entrega, o ninguna', async () => {
   await userEvent.selectOptions(select, 'Plantilla: Diploma');
   // Lo que el curso deja vacío sale de la plantilla
   expect(screen.getByRole('article')).toHaveTextContent(/Fracciones.*20 horas.*Rosa Díaz/);
+  // Con nota, cada certificado puede pedir la suya
+  expect(screen.queryByLabelText('Desde qué nota')).toBeNull();
+  await userEvent.click(screen.getByLabelText('Además, pedir una nota'));
+  expect(screen.getByText('Vacío: 11 de 20, con lo que se aprueba el curso.')).toBeInTheDocument();
+  await userEvent.type(screen.getByLabelText('Desde qué nota'), '16');
   await userEvent.click(screen.getByRole('button', { name: /Guardar/ }));
   await waitFor(() =>
     expect(body('PUT /courses/c1/certificates/g1')).toMatchObject({
       is_enabled: true,
       template_id: 't2',
       hours: '',
+      needs_pass: true,
+      pass_grade: '16',
     }),
   );
 });

@@ -47,7 +47,7 @@ final class WriteTopic implements ShouldBeEncrypted, ShouldQueue
     {
         $most = $this->brief->questions;
         try {
-            $answer = $provider->ask(new Ask('WRITE', Prompts::topic($this->brief), Prompts::topicOrder($this->title, $this->topic, $this->brief),
+            $answer = $provider->ask(new Ask('WRITE', Prompts::topic($this->brief, Place::here()), Prompts::topicOrder($this->title, $this->topic, $this->brief),
                 QuestionShapes::object(['text' => ['type' => 'string'], ...($most > 0 ? ['questions' => QuestionShapes::list(CourseBrief::KINDS)] : [])])));
         } catch (AiFailed $e) {
             $e->spent && $credits->note($this->jobId, 'WRITE', $e->spent, Prompts::VERSION);

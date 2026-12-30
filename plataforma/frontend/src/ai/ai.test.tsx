@@ -98,9 +98,23 @@ it('dice cuánto cuesta y cuánto queda antes de pedir, y cambia con la cantidad
   expect(await screen.findByText('Cuesta 4 créditos. Después quedarán 6.')).toBeTruthy();
   fireEvent.change(screen.getByLabelText('Cantidad'), { target: { value: '8' } });
   expect(screen.getByText('Cuesta 8 créditos. Después quedarán 2.')).toBeTruthy();
-  expect(screen.queryByLabelText('Escribe el tema')).toBeNull();
-  fireEvent.change(screen.getByLabelText('Tema'), { target: { value: '' } });
-  expect(screen.getByLabelText('Escribe el tema')).toBeTruthy();
+  expect(screen.queryByLabelText('Escribe la categoría')).toBeNull();
+  fireEvent.change(screen.getByLabelText('Categoría'), { target: { value: '' } });
+  expect(screen.getByLabelText('Escribe la categoría')).toBeTruthy();
+});
+
+it('las matemáticas esperan cerradas, y se piden como las demás', async () => {
+  replies['POST /ai/questions'] = () => [201, { data: { id: 'j1' } }];
+  open();
+  const math = (await screen.findByText(/^Matemáticas:/)).closest('details');
+  expect(math).not.toHaveAttribute('open');
+  fireEvent.click(screen.getByText(/^Matemáticas:/));
+  expect(screen.getByText(/quedan en borrador para que las revises/)).toBeTruthy();
+  fireEvent.click(screen.getByLabelText('Intervalo'));
+  fireEvent.click(screen.getByRole('button', { name: 'Crear preguntas' }));
+  await vi.waitFor(() =>
+    expect(sent.find((s) => s.at === 'POST /ai/questions')?.body.kinds).toContain('interval'),
+  );
 });
 
 it('muestra lo escrito con lo dudoso sin marcar, y guarda solo lo marcado', async () => {

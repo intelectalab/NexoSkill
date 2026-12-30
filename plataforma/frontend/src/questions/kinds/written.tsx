@@ -2,6 +2,7 @@ import { Hash, PenLine, TextCursor } from 'lucide-react';
 
 import { Check } from '../../ui/Check';
 import { Field } from '../../ui/Field';
+import { More } from '../../ui/More';
 import { RichText } from '../../ui/RichText';
 import { TextArea } from '../../ui/TextArea';
 import { texts } from '../texts';
@@ -12,6 +13,7 @@ import {
   type Criterion,
   type ShownCriterion,
 } from './criteria';
+import { MarginSelect, type MarginType } from './choices';
 import { define, numberOrEmpty, removeAt, replaceAt } from './define';
 import { Rows } from './rows';
 
@@ -20,7 +22,7 @@ const s = texts.short;
 const e = texts.essay;
 
 export const numeric = define<
-  { value: string; tolerance: string },
+  { value: string; tolerance: string; tolerance_type?: MarginType },
   object,
   { value: string },
   { value: string }
@@ -35,26 +37,37 @@ export const numeric = define<
     explanation: '12 × 7.5 = 90 metros cuadrados.',
     content: { value: '90', tolerance: '' },
   },
-  Form: ({ value, onChange, errors }) => (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <Field
-        label={n.value}
-        hint={n.valueHint}
-        value={value.value}
-        maxLength={40}
-        onChange={(ev) => onChange({ ...value, value: ev.target.value })}
-        error={errors.value}
-      />
-      <Field
-        label={n.tolerance}
-        hint={n.toleranceHint}
-        value={value.tolerance}
-        maxLength={40}
-        onChange={(ev) => onChange({ ...value, tolerance: ev.target.value })}
-        error={errors.tolerance}
-      />
-    </div>
-  ),
+  Form: ({ value, onChange, errors }) => {
+    const isPercent = value.tolerance_type === 'percent';
+    return (
+      <>
+        <div className="grid items-start gap-4 sm:grid-cols-2">
+          <Field
+            label={n.value}
+            hint={n.valueHint}
+            value={value.value}
+            maxLength={40}
+            onChange={(ev) => onChange({ ...value, value: ev.target.value })}
+            error={errors.value}
+          />
+          <Field
+            label={isPercent ? n.percent : n.tolerance}
+            hint={isPercent ? n.percentHint : n.toleranceHint}
+            value={value.tolerance}
+            maxLength={40}
+            onChange={(ev) => onChange({ ...value, tolerance: ev.target.value })}
+            error={errors.tolerance}
+          />
+        </div>
+        <More used={isPercent} wrong={errors.tolerance_type !== undefined}>
+          <MarginSelect
+            value={value.tolerance_type ?? 'absolute'}
+            onChange={(tolerance_type) => onChange({ ...value, tolerance_type })}
+          />
+        </More>
+      </>
+    );
+  },
   Answer: ({ value, onChange, disabled }) => (
     <Field
       label={n.answer}

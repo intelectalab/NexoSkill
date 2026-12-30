@@ -114,6 +114,7 @@ final class ParticipationServiceProvider extends ServiceProvider
             $course('video', function (): void {
                 Route::get('/', [VideoController::class, 'show']);
                 Route::put('progress', [VideoController::class, 'progress']);
+                Route::post('again', [VideoController::class, 'again']);
                 Route::post('pauses/{pause}', [VideoController::class, 'answer'])->whereUuid('pause');
                 Route::post('pauses/{pause}/recording', [VideoController::class, 'record'])->whereUuid('pause')->middleware('throttle:uploads');
             });

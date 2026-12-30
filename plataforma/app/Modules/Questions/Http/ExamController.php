@@ -15,11 +15,11 @@ final readonly class ExamController
 {
     public function __construct(private ExamBoard $board, private ExamPool $pool, private CourseDirectory $courses) {}
 
-    public function topics(string $course): JsonResponse
+    public function topics(Request $request, string $course): JsonResponse
     {
         $this->courses->authorize($course);
 
-        return new JsonResponse(['data' => array_map(fn (array $t): array => [...$t, 'counts' => (object) $t['counts']], $this->pool->topics($course))]);
+        return new JsonResponse(['data' => array_map(fn (array $t): array => [...$t, 'counts' => (object) $t['counts']], $this->pool->topics($course, $request->boolean('games')))]);
     }
 
     public function show(string $course, string $item): JsonResponse

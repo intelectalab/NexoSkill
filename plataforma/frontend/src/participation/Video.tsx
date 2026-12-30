@@ -10,6 +10,7 @@ import { Button } from '../ui/Button';
 import { Notice } from '../ui/Notice';
 import { RichText } from '../ui/RichText';
 import { useLoad } from '../ui/useLoad';
+import { useSubmit } from '../ui/useSubmit';
 import { type Pause, read, type Room, roomOf, video, type VideoState } from './api';
 import { clock } from './clock';
 import { card } from './common';
@@ -41,16 +42,40 @@ export function Video({
     (signal) => (sample ? Promise.resolve(sample) : read<VideoState>(room, signal)),
     room,
   );
+  const [fresh, setFresh] = useState<{ state: VideoState; turn: number } | null>(null);
   if (shown === null)
     return error ? <Notice>{error}</Notice> : <p role="status">{texts.loading}</p>;
-  return <Watch room={room} initial={shown} title={title} />;
+  return (
+    <Watch
+      key={fresh?.turn ?? 0}
+      room={room}
+      initial={fresh?.state ?? shown}
+      title={title}
+      onAgain={(state) => setFresh((f) => ({ state, turn: (f?.turn ?? 0) + 1 }))}
+    />
+  );
 }
 
-function Watch({ room, initial, title }: { room: Room; initial: VideoState; title: string }) {
+function Watch({
+  room,
+  initial,
+  title,
+  onAgain,
+}: {
+  room: Room;
+  initial: VideoState;
+  title: string;
+  /** Empezó otro intento de sus preguntas. */
+  onAgain: (state: VideoState) => void;
+}) {
+  const [pass, setPass] = useState(initial.pass ?? null);
+  const again = useSubmit(async () => onAgain(await video.again(room)));
   const [pauses, setPauses] = useState(initial.pauses);
   const [active, setActive] = useState<string | null>(null);
   const [done, setDone] = useState(
-    initial.ended && initial.pauses.every((p) => !p.required || isClosed(p)),
+    initial.ended &&
+      initial.pauses.every((p) => !p.required || isClosed(p)) &&
+      (!initial.pass || (initial.pass.got ?? -1) >= initial.pass.needed),
   );
   const [problem, setProblem] = useState<string | null>(null);
   /** Hasta dónde llegó, para saber qué pausas ya se pueden repasar. */
@@ -177,6 +202,21 @@ function Watch({ room, initial, title }: { room: Room; initial: VideoState; titl
       {initial.min != null && initial.open && !done && (
         <p className="text-muted">{t.min(initial.min)}</p>
       )}
+      {pass && initial.open && !done && (
+        <div className="flex flex-wrap items-center gap-3">
+          <p className={pass.got === null ? 'text-muted' : 'font-semibold'}>
+            {pass.got === null || pass.got >= pass.needed
+              ? t.pass(pass.needed)
+              : t.short(pass.got, pass.needed)}
+          </p>
+          {pass.got !== null && pass.got < pass.needed && (
+            <Button look="plain" onClick={again.run} disabled={again.busy}>
+              {t.retake}
+            </Button>
+          )}
+          {again.message && <Notice>{again.message}</Notice>}
+        </div>
+      )}
       <p role="status" className={done ? 'text-ok text-lg font-semibold' : 'sr-only'}>
         {done && t.finished}
       </p>
@@ -213,6 +253,12 @@ function Watch({ room, initial, title }: { room: Room; initial: VideoState; titl
                   ),
                 );
                 if (finished) setDone(true);
+                // Al cerrar la última se sabe si llegó a la nota
+                if (pass && result.state !== 'RETRY')
+                  read<VideoState>(room).then(
+                    (s) => setPass(s.pass ?? null),
+                    () => undefined,
+                  );
               }}
               onGo={go}
             />

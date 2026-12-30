@@ -372,6 +372,20 @@ describe('video', () => {
     );
   });
 
+  it('si pide nota y no llegó, dice cuánto le falta y deja responder otra vez', async () => {
+    routes = {
+      'GET /video/i1': () =>
+        json({ data: state({ ended: true, pauses: [], pass: { needed: 70, got: 50 } }) }),
+      'POST /video/i1/again': () =>
+        json({ data: state({ ended: true, pauses: [], pass: { needed: 70, got: 90 } }) }),
+    };
+    render(<Video {...at} title="Clase 1" />);
+    expect(await screen.findByText(/Sacaste 50.% y se pide 70.%/)).toBeInTheDocument();
+    expect(screen.queryByText('Terminaste este video.')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Responder otra vez' }));
+    expect(await screen.findByText('Terminaste este video.')).toBeInTheDocument();
+  });
+
   it('sigue por donde iba', async () => {
     await open(state({ last: 7, max: 7 }));
     expect(control.seek).toHaveBeenCalledWith(7);

@@ -36,7 +36,7 @@ import { Ring } from '../ui/Ring';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { learn, type LearnCourse, type MyCourse, type Waiting } from './api';
-import { Content } from './Content';
+import { ALONE, Content } from './Content';
 import { CourseBand } from './CourseBand';
 import { CourseCard } from './CourseCard';
 import { cardGrid } from './facts';
@@ -576,6 +576,7 @@ export function ItemView({ courseId, itemId }: { courseId: string; itemId: strin
           page={page}
           setPage={setPage}
           zip={hrefOf(`/api/v1/learn/courses/${courseId}/items/${item.id}/zip`)}
+          apart={`${location.pathname}?${ALONE}`}
         />
       )}
       {item.completion === 'READ' && !finished && <p className="text-muted">{t.toRead}</p>}

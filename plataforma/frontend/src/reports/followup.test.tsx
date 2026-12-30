@@ -146,7 +146,12 @@ describe('certificados', () => {
       signer_role: null,
       courses: [],
     };
-    const course = { title: 'Fracciones', templates: [design], pass: '11' };
+    const course = {
+      title: 'Fracciones',
+      templates: [design],
+      pass: '11',
+      scale: { letters: [], max: 20, pass: '11' },
+    };
     const setting = {
       id: 'g1',
       name: 'Certificado',
@@ -154,6 +159,7 @@ describe('certificados', () => {
       is_enabled: true,
       template_id: 't1',
       needs_pass: true,
+      pass_grade: null,
       hours: 20,
       valid_months: null,
       signer_name: null,
@@ -453,7 +459,9 @@ describe('avance y riesgo', () => {
       'GET /courses/c1/report': () =>
         json({
           published: true,
+          enrolled: 2,
           students: 2,
+          groups: [],
           items: [
             {
               id: 'i1',
@@ -478,7 +486,13 @@ describe('avance y riesgo', () => {
         }),
       'GET /courses/c1/report/i2': () => json({ done: ['Ana'], missing: ['Beto'] }),
       'GET /courses/c1/report/grades': () =>
-        json({ groups: [], grades: null, finished: { now: 0, before: 0, series: [] }, visits: [] }),
+        json({
+          groups: [],
+          grades: null,
+          days: 9,
+          finished: { now: 0, before: 0, series: [] },
+          visits: [],
+        }),
       'GET /courses/c1/report/grid': () =>
         json({
           items: [
@@ -507,6 +521,7 @@ describe('avance y riesgo', () => {
     expect(cells(/^Díaz, Ana/)).toEqual(['Terminado', 'Terminado', '2 de 2']);
     expect(cells(/^Paz, Beto/)).toEqual(['Terminado', 'No le toca', '1 de 1']);
     expect(cells(/^Lo terminaron/)).toEqual(['2 de 2', '1 de 1', '']);
+    expect(await screen.findByText(/tardó 9 días o menos/)).toBeInTheDocument();
     // La hoja dice lo mismo que la pantalla
     const [, download] = screen.getAllByRole('button', { name: 'Descargar para Excel' });
     await userEvent.click(download as HTMLElement);

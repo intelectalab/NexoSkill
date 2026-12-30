@@ -21,6 +21,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 use stdClass;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -44,7 +45,7 @@ final readonly class Certificates
                 if ($issued->contains(fn (stdClass $c): bool => $c->course_id === $course && $c->setting_id === $s->id)) {
                     continue;
                 }
-                $pending[] = ['course_id' => $course, 'setting' => $s->id, 'name' => count($gives) > 1 ? $s->name : null, 'title' => $title, 'missing' => $this->issuer->missing($course, $me, $s->needs_pass)[$me]['list'] ?? []];
+                $pending[] = ['course_id' => $course, 'setting' => $s->id, 'name' => count($gives) > 1 ? $s->name : null, 'title' => $title, 'missing' => $this->issuer->missing($course, $me, $s)[$me]['list'] ?? []];
             }
         }
 
@@ -59,7 +60,7 @@ final readonly class Certificates
         $gives = $this->issuer->all($courseId);
         $waiting = [];
         foreach ($gives as $s) {
-            $missing = $s->is_enabled ? $this->issuer->missing($courseId, null, $s->needs_pass) : [];
+            $missing = $s->is_enabled ? $this->issuer->missing($courseId, null, $s) : [];
             $people ??= $this->people->describe(array_keys($missing));
             $own = $rows->where('setting_id', $s->id);
             $valid = $own->whereNull('revoked_at')->pluck('student_id')->flip();
@@ -72,7 +73,7 @@ final readonly class Certificates
         }
         usort($waiting, fn (array $a, array $b): int => mb_strtolower($a['name']) <=> mb_strtolower($b['name']));
 
-        return ['gives' => array_map(fn (stdClass $s): array => [...(array) $s, 'given' => $rows->where('setting_id', $s->id)->count()], $gives), 'title' => $this->courses->titles([$courseId])[$courseId] ?? '', 'templates' => $this->templates->all($courseId), 'pass' => $this->results->passMark($courseId), 'waiting' => $waiting,
+        return ['gives' => array_map(fn (stdClass $s): array => [...array_diff_key((array) $s, ['pass_percent' => 0]), 'pass_grade' => $s->pass_percent === null ? null : $this->results->shown($courseId, (float) $s->pass_percent, typed: true), 'given' => $rows->where('setting_id', $s->id)->count()], $gives), 'title' => $this->courses->titles([$courseId])[$courseId] ?? '', 'templates' => $this->templates->all($courseId), 'pass' => $this->results->passMark($courseId), 'scale' => $this->results->scale($courseId), 'waiting' => $waiting,
             'issued' => array_values($rows->map(fn (stdClass $c): array => [...self::present($c), 'id' => $c->id, 'student_id' => $c->student_id, 'setting' => $c->setting_id, 'reason' => $c->revoke_reason])->all())];
     }
 
@@ -80,12 +81,18 @@ final readonly class Certificates
      * Uno de los certificados del curso. Null: otro más.
      *
      * @param  array{name: string, is_enabled: bool, needs_pass: bool, hours: int|null, valid_months: int|null, signer_name: string|null, signer_role: string|null, template_id: string|null}  $settings
+     * @param  string|null  $passGrade  su propia nota mínima, en la escala del curso. Null: la de aprobar
      */
-    public function configure(string $courseId, ?string $id, array $settings): void
+    public function configure(string $courseId, ?string $id, array $settings, ?string $passGrade = null): void
     {
         $this->courses->authorize($courseId);
         if ($settings['template_id'] !== null && ! $this->templates->exists($settings['template_id'], $courseId)) {
             throw ValidationException::withMessages(['template_id' => 'Elige una plantilla.']);
+        }
+        try {
+            $settings['pass_percent'] = $settings['needs_pass'] && $passGrade !== null ? round($this->results->floor($courseId, $passGrade), 2) : null;
+        } catch (InvalidArgumentException $e) {
+            throw ValidationException::withMessages(['pass_grade' => $e->getMessage()]);
         }
         // Encendido sin decir cuál: el de siempre
         $settings['template_id'] ??= $settings['is_enabled'] ? $this->templates->standard() : null;

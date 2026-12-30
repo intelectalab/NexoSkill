@@ -62,6 +62,7 @@ export function Areas() {
       ]),
     );
   });
+  const add = <Button onClick={() => setOpen({ kind: 'add' })}>{t.add}</Button>;
   return (
     <section className="grid gap-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
@@ -69,7 +70,7 @@ export function Areas() {
           <PageTitle>{t.title}</PageTitle>
           <PageNote>{t.detail}</PageNote>
         </div>
-        <Button onClick={() => setOpen({ kind: 'add' })}>{t.add}</Button>
+        {add}
       </header>
       <Loaded value={all} error={error}>
         {({ data, rest, percent, missing }) => {
@@ -102,7 +103,7 @@ export function Areas() {
                 <Figure name={t.missing} value={t.people(missing)} />
               </dl>
               {rows.length === 0 ? (
-                <Empty>{t.empty}</Empty>
+                <Empty action={add}>{t.empty}</Empty>
               ) : (
                 <>
                   <div className="flex flex-wrap items-end gap-3">

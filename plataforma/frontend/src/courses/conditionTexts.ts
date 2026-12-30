@@ -1,5 +1,5 @@
 import { when } from '../dates';
-import type { Conditions, Missing } from './api';
+import type { Conditions, Draft, Missing } from './api';
 
 const list = (parts: string[], any: boolean) =>
   parts.length < 2
@@ -70,3 +70,9 @@ export const conditionTexts = {
       set.join === 'ANY',
     )}`,
 };
+
+/** Los nombres con que se dicen las condiciones de un curso: sus actividades y sus secciones. */
+export const namesIn = (course: Pick<Draft, 'sections' | 'groups'>) => ({
+  titles: Object.fromEntries(course.sections.flatMap((s) => s.items).map((i) => [i.id, i.title])),
+  groups: Object.fromEntries((course.groups ?? []).map((g) => [g.id, g.name])),
+});

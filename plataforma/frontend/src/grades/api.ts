@@ -413,6 +413,7 @@ export interface ExamTopic {
   unit: string;
   title: string;
   depth?: number;
+  /** Es del banco del curso; si no, del general. */
   course: boolean;
   /** Cuántas preguntas propias hay por nivel. El 0: las que no tienen. */
   counts: Record<string, number>;
@@ -465,8 +466,9 @@ export interface ExamAnalysis {
 }
 const examAt = (course: string, item: string) => `/courses/${course}/exams/${item}`;
 export const exam = {
-  topics: (course: string, signal?: AbortSignal) =>
-    get<ExamTopic[]>(`/courses/${course}/exam-topics`, signal),
+  /** `games`: se corrige al momento, así que también cuentan los juegos. */
+  topics: (course: string, games: boolean, signal?: AbortSignal) =>
+    get<ExamTopic[]>(`/courses/${course}/exam-topics${games ? '?games=1' : ''}`, signal),
   get: (course: string, item: string, signal?: AbortSignal) =>
     get<ExamState>(examAt(course, item), signal),
   analysis: (course: string, item: string, signal?: AbortSignal) =>

@@ -10,7 +10,7 @@ use stdClass;
 /**
  * Los retos que no se quitaron, y si alcanzan las preguntas.
  *
- * @phpstan-type Topics array<string, array{id: string, unit: string, title: string, course_id: string|null, counts: array<int, int>}>
+ * @phpstan-type Topics array<string, array{id: string, unit: string, title: string, path: string, course_id: string|null, counts: array<int, int>}>
  * @phpstan-type Challenge array{id: string, title: string, description: string, level: int, topic_ids: list<string>, topics: list<string>, questions: int, goal: int, minutes: int|null, points: int, status: string, author: string, enough: bool, badge: array{id: string, name: string, drawing: string, color: int}}
  */
 final readonly class ChallengeList

@@ -136,11 +136,11 @@ it('una institución empieza su prueba de 30 días y llega al CRM', function ():
     $ask = ['kind' => 'INSTITUTION', 'first_name' => 'Luis', 'last_name' => 'Rojas', 'email' => $this->mail, 'level' => 'SCHOOL', 'name' => 'Colegio Los Pinos', 'slug' => 'los-pinos-'.Str::lower(Str::random(6)), 'accept' => true];
     $this->postJson(SITE.'/signup', [...$ask, 'slug' => $this->school->slug])->assertJsonValidationErrorFor('slug');
     $this->postJson(SITE.'/signup', [...$ask, 'slug' => 'crear-cuenta'])->assertJsonValidationErrorFor('slug');
-    $this->postJson(SITE.'/signup', $ask)->assertStatus(202);
+    $this->postJson(SITE.'/signup', [...$ask, 'utm' => ['source' => 'google', 'campaign' => 'Colegios enero']])->assertStatus(202);
     $url = $this->postJson(SITE.'/signup/confirm', ['link' => ($this->link)($this->mail), 'password' => 'andamio-verde-27'])->assertCreated()->json('data.url');
     $made = School::db()->table('tenants')->where('slug', $ask['slug'])->sole();
     expect(School::db()->table('tenant_subscriptions')->where('tenant_id', $made->id)->value('is_trial'))->toBeTrue()
-        ->and(School::db()->table('platform_leads')->where('client_id', $made->id)->value('origin'))->toBe('TRIAL');
+        ->and(School::db()->table('platform_leads')->where('client_id', $made->id)->first(['origin', 'utm_campaign', 'first_name', 'last_name']))->toEqual((object) ['origin' => 'TRIAL', 'utm_campaign' => 'Colegios enero', 'first_name' => 'Luis', 'last_name' => 'Rojas']);
     // El administrador todavía tiene que poner el código de su teléfono
     $this->postJson("http://{$made->slug}.nexoskill.test/api/v1/session/link", ['link' => Str::after($url, '#')])->assertOk()->assertJsonPath('data.second_step', true);
 });
@@ -295,7 +295,7 @@ it('lleva sus cursos a su institución si la administración acepta, sin alumnos
     $course = ($this->build)();
     $add = fn (array $item) => $this->school->call('POST', "/courses/{$course['id']}/items", ['section_id' => $course['section'], ...$item])->assertCreated();
     $add(['type' => 'DOCUMENT', 'title' => 'Guía', 'file_id' => $picture]);
-    $add(['type' => 'QUIZ', 'title' => 'Examen', 'rule' => ['after' => $course['item']], 'graded' => ['questions' => [['id' => $course['questions'][0], 'points' => 2]], 'minutes' => 30, 'attempts' => 1, 'policy' => 'BEST', 'shuffle' => false, 'answers' => 'END', 'weight' => 3, 'has_code' => true, 'code' => 'casco']]);
+    $add(['type' => 'QUIZ', 'title' => 'Examen', 'rule' => ['after' => $course['item'], 'conditions' => ['join' => 'ALL', 'list' => [['kind' => 'GRADE', 'item' => $course['item'], 'min' => 70]]]], 'graded' => ['questions' => [['id' => $course['questions'][0], 'points' => 2]], 'minutes' => 30, 'attempts' => 1, 'policy' => 'BEST', 'shuffle' => false, 'answers' => 'END', 'weight' => 3, 'has_code' => true, 'code' => 'casco']]);
     ($this->class)($course, ($this->share)($course['id']), 1);
 
     $there = new School($this);
@@ -329,6 +329,8 @@ it('lleva sus cursos a su institución si la administración acepta, sin alumnos
     ($this->in)($this->own, $there);
     $items = $there->call('GET', "/courses/{$new->id}")->assertOk()->json('data.sections.0.items');
     expect(array_column($items, 'title'))->toBe(['Practica', 'Guía', 'Examen'])->and($items[0]['questions'])->toHaveCount(3)->and($items[2]['rule']['after'])->toBe($items[0]['id'])
+        // Lo que hay que cumplir para abrirlo apunta a lo de aquí
+        ->and($items[2]['rule']['conditions']['list'][0]['item'])->toBe($items[0]['id'])
         ->and($items[1]['file']['id'])->not->toBe($picture);
     Storage::disk(config()->string('filesystems.files_disk'))->assertExists(School::db()->table('files')->where('id', $items[1]['file']['id'])->value('path'));
     $there->call('POST', "/courses/{$new->id}/publish")->assertOk();
@@ -342,6 +344,45 @@ it('lleva sus cursos a su institución si la administración acepta, sin alumnos
     app()->call([new MoveContent($id), 'handle']);
     expect($there->call('GET', '/transfers/received')->json('data.0.report.0.note'))->toBe('Ya lo habías traído: se dejó como está.')
         ->and(School::db()->table('questions')->where('tenant_id', $there->tenant)->count())->toBe(3);
+});
+
+it('lleva los certificados del curso con su diseño y sus fotos, enlazados a la actividad que los muestra', function (): void {
+    ($this->in)();
+    $photo = fn (string $alt): string => $this->school->call('POST', '/images', ['file' => UploadedFile::fake()->image('sello.jpg', 400, 300), 'alt' => $alt, 'author' => 'Rosa', 'license' => 'OWN'])->assertSuccessful()->json('data.id');
+    [$seal, $lost] = [$photo('Un sello'), $photo('Una firma')];
+    $course = $this->school->call('POST', '/courses', ['title' => 'Seguridad'])->json('data');
+    $at = fn (string $field): array => ['type' => 'field', 'field' => $field, 'x' => 50, 'y' => 50, 'size' => 3, 'turn' => 0];
+    $image = fn (string $id): array => ['type' => 'image', 'image' => ['id' => $id, 'ratio' => 1.333], 'x' => 20, 'y' => 20, 'size' => 10, 'turn' => 0];
+    $own = $this->school->call('POST', "/courses/{$course['id']}/certificate-templates", ['name' => 'Certificado del curso', 'title' => 'Aprobó', 'body' => 'por aprobar', 'color' => '#123456',
+        'layout' => ['background' => 'white', 'image' => ['id' => $seal, 'ratio' => 1.333], 'elements' => [...array_map($at, ['student', 'course', 'qr', 'code']), $image($seal), $image($lost)]]])->assertOk()->json('id');
+    // Uno con la plantilla de la institución, que se llama igual, y otro con la propia
+    $this->school->call('POST', "/courses/{$course['id']}/certificates", ['name' => 'Participación', 'is_enabled' => true, 'needs_pass' => false])->assertOk();
+    $second = $this->school->call('POST', "/courses/{$course['id']}/certificates", ['name' => 'Excelencia', 'is_enabled' => true, 'needs_pass' => true, 'pass_grade' => '16', 'template_id' => $own])->assertOk()->json('data.gives.1.id');
+    $this->school->call('POST', "/courses/{$course['id']}/items", ['section_id' => $course['sections'][0]['id'], 'type' => 'CERTIFICATE', 'title' => 'Tu diploma', 'certificate_id' => $second])->assertCreated();
+    // Esta no pasó el antivirus: no viaja
+    School::db()->table('files')->where('id', $lost)->update(['scan_status' => 'PENDING']);
+
+    $there = new School($this);
+    $there->person('COORDINATOR', 'admin@ejemplo.test');
+    $there->person('TEACHER', $this->own);
+    ($this->in)();
+    $this->school->call('POST', '/transfers', ['to' => $there->tenant, 'courses' => [$course['id']], 'bank' => false, 'declares' => true])->assertOk();
+    ($this->in)('admin@ejemplo.test', $there);
+    $id = $there->call('GET', '/transfers/received')->json('data.0.id');
+    Queue::fake([MoveContent::class]);
+    $there->call('POST', "/transfers/$id/decision", ['accept' => true])->assertOk();
+    app()->call([new MoveContent($id), 'handle']);
+
+    expect($there->call('GET', '/transfers/received')->json('data.0.report.0'))->toMatchArray(['done' => true, 'left' => ['Una imagen del certificado «Certificado del curso»: no se pudo copiar. Ponla otra vez en su diseño.']]);
+    $new = School::db()->table('courses')->where('tenant_id', $there->tenant)->value('id');
+    ($this->in)($this->own, $there);
+    $data = $there->call('GET', "/courses/$new/certificates")->assertOk()->json('data');
+    expect(array_column($data['gives'], 'name'))->toBe(['Participación', 'Excelencia'])->and($data['gives'][1])->toMatchArray(['pass_grade' => '16', 'is_enabled' => true])
+        ->and($there->call('GET', "/courses/$new")->json('data.sections.0.items.0.certificate_id'))->toBe($data['gives'][1]['id'])->not->toBe($second);
+    $design = collect($data['templates'])->firstWhere('id', $data['gives'][1]['template_id']);
+    expect($design)->toMatchArray(['own' => true, 'title' => 'Aprobó'])->and($design['layout']['elements'])->toHaveCount(5)
+        ->and($design['layout']['image'])->toMatchArray(['alt' => 'Un sello'])->and($design['layout']['image']['id'])->not->toBe($seal)->and($design['layout']['image']['url'])->not->toBeNull()
+        ->and(collect($data['templates'])->firstWhere('id', $data['gives'][0]['template_id']))->toMatchArray(['own' => true, 'title' => 'Certificado']);
 });
 
 it('lleva el banco general y, al repetir, solo lo nuevo', function (): void {

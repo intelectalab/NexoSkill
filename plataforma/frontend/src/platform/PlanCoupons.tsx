@@ -24,6 +24,7 @@ export function PlanCoupons({ edits }: { edits: boolean }) {
   const [list, error, setList] = useLoad(offersApi.coupons, 'plan-coupons');
   const [editing, setEditing] = useState<PlanCoupon | 'new' | null>(null);
   useOpening(edits, () => setEditing('new'));
+  const add = edits && <Button onClick={() => setEditing('new')}>{t.add}</Button>;
   return (
     <main className="page-frame grid gap-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
@@ -31,12 +32,12 @@ export function PlanCoupons({ edits }: { edits: boolean }) {
           <PageTitle>{t.title}</PageTitle>
           <PageNote>{t.about}</PageNote>
         </div>
-        {edits && <Button onClick={() => setEditing('new')}>{t.add}</Button>}
+        {add}
       </header>
       <Loaded value={list} error={error}>
         {(coupons) =>
           coupons.length === 0 ? (
-            <Empty>{t.empty}</Empty>
+            <Empty action={add}>{t.empty}</Empty>
           ) : (
             <ul className="grid gap-4 md:grid-cols-2">
               {coupons.map((c) => (

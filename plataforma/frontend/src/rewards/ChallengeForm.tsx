@@ -2,6 +2,7 @@ import { Cancel } from '../ui/Cancel';
 import { useState } from 'react';
 
 import type { Level } from '../questions/api';
+import { categoryPath } from '../questions/categories';
 import { numberOrEmpty } from '../questions/kinds/define';
 import { texts as questionTexts } from '../questions/texts';
 import { Button } from '../ui/Button';
@@ -18,7 +19,7 @@ import { texts } from './texts';
 
 const t = texts.form;
 const MOST = 4;
-/** Desde cuántos temas conviene buscar. */
+/** Desde cuántas categorías conviene buscar. */
 const MANY = 8;
 const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const levels = Object.fromEntries([1, 2, 3, 4, 5].map((n) => [String(n), texts.level(n)]));
@@ -76,8 +77,7 @@ export function ChallengeForm({
   const wanted = plain(search.trim());
   // Lo elegido no desaparece al buscar
   const shown = data.topics.filter(
-    (x) =>
-      topics.includes(x.id) || plain(`${x.title} ${x.unit} ${x.course ?? ''}`).includes(wanted),
+    (x) => topics.includes(x.id) || plain(`${categoryPath(x)} ${x.course ?? ''}`).includes(wanted),
   );
 
   return (
@@ -113,10 +113,8 @@ export function ChallengeForm({
                     setTopics(on ? topics.filter((id) => id !== x.id) : [...topics, x.id])
                   }
                 >
-                  {x.title}{' '}
-                  <span className="text-muted">
-                    {[x.unit, x.course].filter(Boolean).join(' · ')}
-                  </span>
+                  {categoryPath(x)}
+                  {x.course && <span className="text-muted"> · {x.course}</span>}
                 </Check>
               );
             })}

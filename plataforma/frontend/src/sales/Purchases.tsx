@@ -21,7 +21,7 @@ import { useSubmit } from '../ui/useSubmit';
 import { MyPlan } from './MyPlan';
 import { type Method, type Mine, money, type MyOrder, nameOf, type Order, shop } from './api';
 import { texts as moduleTexts } from './moduleTexts';
-import { methods, payPath, receipts, remote, texts } from './texts';
+import { methods, payPath, receipts, remoteHere, texts } from './texts';
 
 const t = texts.mine;
 
@@ -168,7 +168,7 @@ function Purchase({
                 href={hrefOf(payPath(order.id, Math.min(count, next.length)))}
                 className="rounded-button bg-brand text-on-brand inline-flex min-h-12 items-center px-6 font-semibold no-underline hover:brightness-110"
               >
-                {t.payOnline}
+                {t.payOnline()}
               </a>
               {!order.subscription_id && (
                 <p className="text-muted">
@@ -317,7 +317,10 @@ function Report({
   onSent: (next: Mine) => void;
   onClose: () => void;
 }) {
-  const [method, setMethod] = useState<Method>(order.method ?? 'YAPE');
+  const [method, setMethod] = useState<Method>(() => {
+    const known = Object.keys(remoteHere()) as Method[];
+    return known.find((m) => m === order.method) ?? known[0] ?? 'TRANSFER';
+  });
   const [reference, setReference] = useState(order.reference ?? '');
   const [count, setCount] = useState(order.together?.parts ?? 1);
   const [file, setFile] = useState<File | null>(null);
@@ -342,7 +345,7 @@ function Report({
         )}
         <Select
           label={t.method}
-          options={remote}
+          options={remoteHere()}
           value={method}
           error={form.fields.method}
           onChange={(e) => setMethod(e.target.value as Method)}

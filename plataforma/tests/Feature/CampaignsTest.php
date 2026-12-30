@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Modules\Sales\Mail\CampaignLetter;
+use App\Shared\Leads\CampaignLetter;
 use App\Shared\Money\Country;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Http\UploadedFile;
@@ -98,7 +98,7 @@ it('para WhatsApp se lleva la lista con el país en cada teléfono, y lo que pas
     $back = fn (string $csv) => ($this->crm)('POST', "/campaigns/$send/results", ['file' => UploadedFile::fake()->createWithContent('r.csv', $csv)]);
     $back("Nombre,Algo\nAna,x")->assertJsonValidationErrorFor('file');
     $csv = "Teléfono,Resultado\n+51 987 654 321,Respondió\n541123456789,No entregado\n999,Entregado";
-    $back($csv)->assertOk()->assertExactJson(['data' => ['matched' => 2, 'unknown' => 1]]);
+    $back($csv)->assertOk()->assertExactJson(['data' => ['matched' => 2, 'unknown' => 1, 'gone' => 0]]);
     $back($csv)->assertOk();
     $notes = ($this->crm)('GET', "/$ana")->json('data.notes');
     expect(array_column($notes, 'body'))->toBe(['Campaña «Enero»: respondió.', 'Campaña **Enero**']);
@@ -138,3 +138,52 @@ it('entiende un teléfono con el país de donde es', function (string $written, 
     ['987 654 321', 'PE', '51987654321'], ['01 4567890', 'PE', '5114567890'], ['51987654321', 'PE', '51987654321'], ['+51 987654321', 'AR', '51987654321'], ['0051987654321', 'AR', '51987654321'],
     ['12', 'PE', null], ['987654321987', 'PE', null], ['9 11 2345 6789', 'AR', '5491123456789'], ['3001234567', 'CO', '573001234567'], ['+0123', 'PE', null],
 ]);
+
+it('filtra por el país del teléfono, también para una campaña', function (): void {
+    ($this->lead)('Ana', ['phone' => '987654321']);
+    ($this->crm)('GET', '/setup')->assertJsonPath('data.countries', ['PE']);
+    ($this->lead)('Beto', ['phone' => '3001234567', 'phone_country' => 'CO']);
+    ($this->lead)('Caro', ['phone' => '8095551234', 'phone_country' => 'DO']);
+    ($this->lead)('Dani', ['phone' => '3055551234', 'phone_country' => 'US']);
+    ($this->lead)('Eva');
+    expect(($this->crm)('GET', '/setup')->json('data.countries'))->toEqualCanonicalizing(['PE', 'CO', 'DO', 'US']);
+    foreach (['CO' => 'Beto', 'DO' => 'Caro', 'US' => 'Dani'] as $country => $name) {
+        ($this->crm)('GET', "?country=$country")->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.name', $name);
+    }
+    ($this->crm)('GET', '?country=XX')->assertJsonValidationErrorFor('country');
+    ($this->crm)('GET', '/campaigns/audience?channel=WHATSAPP&country=CO')->assertJsonPath('data.total', 1)->assertJsonPath('data.can', 1);
+    ($this->crm)('POST', '/views', ['name' => 'Colombia', 'shared' => false, 'filters' => ['country' => 'CO']])->assertOk();
+});
+
+it('por WhatsApp cada uno lleva su enlace de baja, y quien responde «baja» no recibe más', function (): void {
+    $ids = [];
+    foreach (['Ana' => '987654321', 'Beto' => '987654322', 'Caro' => '987654323', 'Dani' => '987654324'] as $name => $phone) {
+        $ids[$name] = ($this->lead)($name, ['phone' => $phone]);
+    }
+    $send = ($this->crm)('POST', '/campaigns', ['channel' => 'WHATSAPP', 'name' => 'Enero'])->assertCreated()->json('data.id');
+    $reader = new Reader;
+    $reader->open(($this->crm)('GET', "/campaigns/$send/sheet")->assertOk()->baseResponse->getFile()->getPathname());
+    $links = [];
+    foreach ($reader->getSheetIterator() as $sheet) {
+        foreach ($sheet->getRowIterator() as $row) {
+            $cells = $row->toArray();
+            $links[$cells[1]] = end($cells);
+        }
+    }
+    $reader->close();
+    expect($links['Nombres'])->toBe('Enlace de baja')->and($links['Ana'])->toContain($ids['Ana']);
+
+    $csv = "Teléfono,Estado,Respuesta\n51987654322,Entregado,BAJA\n51987654323,No contactado,\n51987654324,Leído,No me escriban más";
+    $back = fn () => ($this->crm)('POST', "/campaigns/$send/results", ['file' => UploadedFile::fake()->createWithContent('r.csv', $csv)]);
+    $back()->assertOk()->assertExactJson(['data' => ['matched' => 3, 'unknown' => 0, 'gone' => 2]]);
+    $back()->assertOk();
+    ($this->crm)('GET', "/{$ids['Beto']}")->assertJsonPath('data.no_contact', true)->assertJsonCount(3, 'data.notes');
+    ($this->crm)('GET', "/{$ids['Caro']}")->assertJsonPath('data.no_contact', false);
+    ($this->crm)('GET', '/campaigns')->assertJsonPath('data.0.gone', 2)->assertJsonPath('data.0.failed', 1);
+
+    $this->school->call('DELETE', '/session');
+    $path = (string) preg_replace('#^.*?/api/v1#', '', (string) $links['Ana']);
+    $this->school->call('POST', $path)->assertOk();
+    ($this->as)('admin');
+    ($this->crm)('GET', "/{$ids['Ana']}")->assertJsonPath('data.no_contact', true)->assertJsonPath('data.notes.0.body', 'Se dio de baja desde un mensaje de WhatsApp: ya no recibe publicidad.');
+});

@@ -28,6 +28,17 @@ export const countryNames = Object.fromEntries(
   Object.entries(countries).map(([code, [name]]) => [code, name]),
 );
 
+/** De qué país es un teléfono ya guardado, por su número completo. Vacío: no se sabe. */
+export function countryOf(full: string | null | undefined): string {
+  if (!full) return '';
+  // Estados Unidos y República Dominicana comparten el «1»
+  if (full.startsWith('1')) return /^1(809|829|849)/.test(full) ? 'DO' : 'US';
+  return Object.entries(countries).find(([, [, prefix]]) => full.startsWith(prefix))?.[0] ?? '';
+}
+/** Con qué país empieza un teléfono que se va a editar: el suyo, y si todavía no hay ninguno, el de siempre. */
+export const phoneCountry = (phone?: string | null, full?: string | null) =>
+  phone ? countryOf(full) : country();
+
 /** El de esta institución: con él se entiende un teléfono escrito sin prefijo. */
 let now = 'PE';
 export const setCountry = (next: string | undefined) => {

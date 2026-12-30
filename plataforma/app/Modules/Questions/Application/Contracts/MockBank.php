@@ -18,7 +18,7 @@ interface MockBank
      * Cuántas preguntas sirven para un simulacro, por tema y nivel: las que se corrigen solas y no están en un cuestionario.
      *
      * @param  list<string>|null  $courseIds  además del banco general. null: las de todos los cursos
-     * @return array<string, array{id: string, unit: string, title: string, course_id: string|null, counts: array<int, int>}> por tema
+     * @return array<string, array{id: string, unit: string, title: string, path: string, course_id: string|null, counts: array<int, int>}> por tema
      */
     public function topics(?array $courseIds): array;
 

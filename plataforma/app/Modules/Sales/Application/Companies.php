@@ -11,7 +11,9 @@ use App\Modules\Identity\Application\Contracts\AuditTrail;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Modules\Identity\Application\Contracts\StudentIntake;
 use App\Modules\Sales\Domain\Money;
+use App\Modules\Tenancy\Application\Contracts\LocalMoney;
 use App\Shared\Files\UnreadableFile;
+use App\Shared\Money\Country;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -93,8 +95,8 @@ final readonly class Companies
     }
 
     /**
-     * @param  array{name: string, tax_id: string|null, email: string|null, phone: string|null}  $data
-     * @param  list<array{name: string, job: string|null, email: string|null, phone: string|null}>  $contacts  con quiénes se habla; el primero, con quien se coordina
+     * @param  array{name: string, tax_id: string|null, email: string|null, phone: string|null, phone_country: string|null, written: string|null}  $data  written: el teléfono como lo escribieron, con su «+» si lo traía
+     * @param  list<array{name: string, job: string|null, email: string|null, phone: string|null, phone_country: string|null, written: string|null}>  $contacts  con quiénes se habla; el primero, con quien se coordina
      */
     public function save(?string $id, array $data, array $contacts): string
     {
@@ -103,15 +105,21 @@ final readonly class Companies
                 // El nombre del primero queda también en la empresa: lo leen los cobros
                 $data['contact'] = $contacts[0]['name'] ?? null;
                 $key = $id ?? (string) Str::uuid();
+                $before = $id === null ? null : $this->company($id);
+                $country = LocalMoney::country();
+                $data['phone_full'] = Country::kept($data['phone'], $data['phone_country'], $country, $before?->phone, $before?->phone_full, $data['written']);
+                unset($data['phone_country'], $data['written']);
                 if ($id === null) {
                     DB::table('sales_companies')->insert([...$data, 'id' => $key, 'tenant_id' => $this->context->tenantId()]);
                 } else {
                     // El enlace es de quien lee ese correo: si cambia, el anterior deja de servir
-                    $company = $this->company($id);
-                    DB::table('sales_companies')->where('id', $id)->update([...$data, ...($company->email === $data['email'] ? [] : ['access_hash' => null, 'access_until' => null, 'access_seen_at' => null])]);
+                    DB::table('sales_companies')->where('id', $id)->update([...$data, ...($before->email === $data['email'] ? [] : ['access_hash' => null, 'access_until' => null, 'access_seen_at' => null])]);
                 }
+                // Se escriben otra vez todos: de los que siguen se conserva de qué país era su teléfono
+                /** @var array<string, string|null> $known */
+                $known = DB::table('sales_companies_contacts')->where('company_id', $key)->whereNotNull('phone')->pluck('phone_full', 'phone')->all();
                 DB::table('sales_companies_contacts')->where('company_id', $key)->delete();
-                DB::table('sales_companies_contacts')->insert(array_map(fn (array $c, int $i): array => [...$c, 'tenant_id' => $this->context->tenantId(), 'company_id' => $key, 'position' => $i], $contacts, array_keys($contacts)));
+                DB::table('sales_companies_contacts')->insert(array_map(fn (array $c, int $i): array => [...array_diff_key($c, ['phone_country' => true, 'written' => true]), 'phone_full' => Country::kept($c['phone'], $c['phone_country'], $country, array_key_exists((string) $c['phone'], $known) ? $c['phone'] : null, $known[(string) $c['phone']] ?? null, $c['written']), 'tenant_id' => $this->context->tenantId(), 'company_id' => $key, 'position' => $i], $contacts, array_keys($contacts)));
                 $this->audit->note('sale.company_saved', 'company', $key, ['name' => $data['name']]);
 
                 return $key;
@@ -337,13 +345,13 @@ final readonly class Companies
 
     /**
      * @param  list<string>  $ids
-     * @return array<string, list<array{name: string, job: string|null, email: string|null, phone: string|null}>>
+     * @return array<string, list<array{name: string, job: string|null, email: string|null, phone: string|null, phone_full: string|null}>>
      */
     private function contacts(array $ids): array
     {
         $found = [];
         foreach (DB::table('sales_companies_contacts')->whereIn('company_id', $ids)->orderBy('position')->get() as $k) {
-            $found[$k->company_id][] = ['name' => $k->name, 'job' => $k->job, 'email' => $k->email, 'phone' => $k->phone];
+            $found[$k->company_id][] = ['name' => $k->name, 'job' => $k->job, 'email' => $k->email, 'phone' => $k->phone, 'phone_full' => $k->phone_full];
         }
 
         return $found;
@@ -355,6 +363,6 @@ final readonly class Companies
      */
     private static function told(stdClass $c, array $contacts): array
     {
-        return ['contacts' => $contacts, 'id' => $c->id, 'name' => $c->name, 'tax_id' => $c->tax_id, 'contact' => $c->contact, 'email' => $c->email, 'phone' => $c->phone];
+        return ['contacts' => $contacts, 'id' => $c->id, 'name' => $c->name, 'tax_id' => $c->tax_id, 'contact' => $c->contact, 'email' => $c->email, 'phone' => $c->phone, 'phone_full' => $c->phone_full];
     }
 }

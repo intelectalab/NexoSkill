@@ -33,7 +33,7 @@ final readonly class Issuer
         $given = 0;
         foreach (array_filter($this->all($courseId), fn (stdClass $s): bool => $s->is_enabled) as $settings) {
             $had = DB::table('certificates')->where('course_id', $courseId)->where('setting_id', $settings->id)->when($studentId !== null, fn ($q) => $q->where('student_id', $studentId))->pluck('student_id')->flip();
-            foreach ($this->missing($courseId, $studentId, $settings->needs_pass) as $student => $missing) {
+            foreach ($this->missing($courseId, $studentId, $settings) as $student => $missing) {
                 if ($missing['list'] === [] && ! $had->has($student)) {
                     $given += (int) $this->give($courseId, $student, $missing['grade'], $settings);
                 }
@@ -47,21 +47,27 @@ final readonly class Issuer
     public function again(string $courseId, string $studentId, ?string $settingId): bool
     {
         $settings = $this->one($courseId, $settingId);
-        $missing = $settings === null ? null : ($this->missing($courseId, $studentId, $settings->needs_pass)[$studentId] ?? null);
+        $missing = $settings === null ? null : ($this->missing($courseId, $studentId, $settings)[$studentId] ?? null);
 
         return $settings !== null && $missing !== null && $missing['list'] === [] && $this->give($courseId, $studentId, $missing['grade'], $settings);
     }
 
     /**
-     * Qué le falta a cada alumno del curso.
+     * Qué le falta a cada alumno para uno de los certificados del curso.
      *
+     * @param  stdClass&object{needs_pass: bool, pass_percent: string|null}  $settings
      * @return array<string, array{list: list<Missing>, grade: string|null}>
      */
-    public function missing(string $courseId, ?string $studentId = null, bool $needsPass = true): array
+    public function missing(string $courseId, ?string $studentId, stdClass $settings): array
     {
         $students = $this->standing->of($courseId, $studentId);
         $passMark = $this->results->passMark($courseId);
         $finals = $passMark === null ? [] : $this->results->finals($courseId, array_column($students, 'student_id'), closing: true);
+
+        // Su propia nota mínima; sin ella, la de aprobar del curso
+        $own = $settings->pass_percent === null ? null : (float) $settings->pass_percent;
+        $reached = fn (?array $final): bool => $own === null ? $final['passes'] ?? false : ($final['percent'] ?? null) !== null && $final['percent'] >= $own - 1e-9;
+        $needed = $passMark === null || $own === null ? $passMark : $this->results->shown($courseId, $own);
 
         $owing = array_flip($this->modules->owing($courseId));
         $missing = [];
@@ -75,8 +81,8 @@ final readonly class Issuer
             }
             if (($final['waiting'] ?? 0) > 0) {
                 $list[] = ['kind' => 'REVIEW', 'total' => $final['waiting']];
-            } elseif ($needsPass && $passMark !== null && ! ($final['passes'] ?? false)) {
-                $list[] = ['kind' => 'GRADE', 'grade' => $final['shown'] ?? null, 'needed' => $passMark];
+            } elseif ($settings->needs_pass && $passMark !== null && ! $reached($final)) {
+                $list[] = ['kind' => 'GRADE', 'grade' => $final['shown'] ?? null, 'needed' => $needed];
             }
             // Se lo dijeron antes de comprar: se entrega al completar los pagos
             isset($owing[$s['student_id']]) && $list[] = ['kind' => 'PAYMENT'];
@@ -86,14 +92,14 @@ final readonly class Issuer
         return $missing;
     }
 
-    /** @return list<stdClass&object{id: string, name: string, is_enabled: bool, needs_pass: bool, hours: int|null, valid_months: int|null, signer_name: string|null, signer_role: string|null, template_id: string|null}> los que da el curso, en su orden */
+    /** @return list<stdClass&object{id: string, name: string, is_enabled: bool, needs_pass: bool, pass_percent: string|null, hours: int|null, valid_months: int|null, signer_name: string|null, signer_role: string|null, template_id: string|null}> los que da el curso, en su orden */
     public function all(string $courseId): array
     {
-        /** @var list<stdClass&object{id: string, name: string, is_enabled: bool, needs_pass: bool, hours: int|null, valid_months: int|null, signer_name: string|null, signer_role: string|null, template_id: string|null}> */
-        return array_values(DB::table('certificate_settings')->where('course_id', $courseId)->orderBy('position')->orderBy('id')->get(['id', 'name', 'is_enabled', 'needs_pass', 'hours', 'valid_months', 'signer_name', 'signer_role', 'template_id'])->all());
+        /** @var list<stdClass&object{id: string, name: string, is_enabled: bool, needs_pass: bool, pass_percent: string|null, hours: int|null, valid_months: int|null, signer_name: string|null, signer_role: string|null, template_id: string|null}> */
+        return array_values(DB::table('certificate_settings')->where('course_id', $courseId)->orderBy('position')->orderBy('id')->get(['id', 'name', 'is_enabled', 'needs_pass', 'pass_percent', 'hours', 'valid_months', 'signer_name', 'signer_role', 'template_id'])->all());
     }
 
-    /** @return (stdClass&object{id: string, needs_pass: bool, hours: int|null, valid_months: int|null, signer_name: string|null, signer_role: string|null, template_id: string|null})|null */
+    /** @return (stdClass&object{id: string, needs_pass: bool, pass_percent: string|null, hours: int|null, valid_months: int|null, signer_name: string|null, signer_role: string|null, template_id: string|null})|null */
     private function one(string $courseId, ?string $id): ?stdClass
     {
         $all = $this->all($courseId);

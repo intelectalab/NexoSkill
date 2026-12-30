@@ -3,34 +3,71 @@ import { useState } from 'react';
 
 import { Button } from '../../ui/Button';
 import { Confirm } from '../../ui/Confirm';
+import { type Imported, questions } from '../api';
+import type { Picked } from '../QuestionPicker';
 import { texts } from '../texts';
 
 const t = texts.import;
 
-export function Saved({
-  count,
-  published,
-  onDrafts,
-  onUndo = null,
-}: {
-  count: number;
+/** Lo que se acaba de guardar, para usarlo o deshacerlo ahí mismo. */
+export interface Taken {
+  bank: string;
+  questions: Picked[];
   published: boolean;
+  /** Con qué se deshace. */
+  imports: string[];
+  /** Quedó algo por corregir en lo que se trajo. */
+  left: boolean;
+  /** Ya se deshizo: cuántas se quitaron y cuántas se quedaron por estar en uso. */
+  undone: { gone: number; kept: number } | null;
+}
+
+export const takenFrom = (bank: string, results: Imported[], left: boolean): Taken => ({
+  bank,
+  questions: results.flatMap((r) =>
+    r.ready.flatMap(({ id, kind, name, shown }) =>
+      id ? [{ id, kind, stem: shown.stem || name }] : [],
+    ),
+  ),
+  published: results.some((r) => r.published),
+  imports: results.flatMap((r) => (r.import ? [r.import] : [])),
+  left,
+  undone: null,
+});
+
+export function Saved({
+  taken,
+  onChange,
+  onSee,
+}: {
+  taken: Taken;
+  /** Se deshizo. */
+  onChange: (next: Taken) => void;
   /** Ir a verlas en el banco. */
-  onDrafts: (published: boolean) => void;
-  onUndo?: (() => Promise<void>) | null;
+  onSee?: ((published: boolean) => void) | undefined;
 }) {
   const [asking, setAsking] = useState(false);
+  const { bank, questions: list, published, imports, undone } = taken;
+  if (undone !== null)
+    return (
+      <p role="status" className="text-ok font-semibold">
+        {texts.undo.done(undone.gone, undone.kept)}
+      </p>
+    );
   return (
     <div className="bg-ok-soft grid justify-items-start gap-3 rounded-2xl p-5">
       <p role="status" className="text-ok flex items-center gap-2 text-lg font-bold">
-        <CircleCheck aria-hidden="true" className="size-6 shrink-0" /> {t.saved(count, published)}
+        <CircleCheck aria-hidden="true" className="size-6 shrink-0" />{' '}
+        {t.saved(list.length, published)}
       </p>
       {!published && <p>{t.savedDetail}</p>}
-      <div className="flex flex-wrap items-center gap-4">
-        <Button look="plain" onClick={() => onDrafts(published)}>
-          {published ? t.see : t.drafts}
-        </Button>
-        {onUndo && (
+      <div className="flex flex-wrap items-center gap-4 empty:hidden">
+        {onSee && (
+          <Button look="plain" onClick={() => onSee(published)}>
+            {published ? t.see : t.drafts}
+          </Button>
+        )}
+        {imports.length > 0 && (
           <button
             type="button"
             onClick={() => setAsking(true)}
@@ -40,12 +77,21 @@ export function Saved({
           </button>
         )}
       </div>
-      {asking && onUndo && (
+      {asking && (
         <Confirm
           title={texts.undo.ask}
-          detail={texts.undo.detail(count)}
+          detail={texts.undo.detail(list.length)}
           action={texts.undo.yes}
-          onConfirm={onUndo}
+          onConfirm={async () => {
+            let gone = 0;
+            let kept = 0;
+            for (const id of imports) {
+              const done = await questions.undo(bank, id);
+              gone += done.gone;
+              kept += done.kept;
+            }
+            onChange({ ...taken, undone: { gone, kept } });
+          }}
           onClose={() => setAsking(false)}
         />
       )}

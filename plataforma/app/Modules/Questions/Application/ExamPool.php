@@ -12,6 +12,7 @@ use stdClass;
 /**
  * Las preguntas al azar de un examen: «20 de Matemática». Una categoría trae también las que tiene dentro, repartidas
  * entre ellas, salvo que se pida sin subcategorías. Puede pedirse un nivel; sin él, entran también las que no tienen.
+ * Un juego dice al momento si acertó: solo sale donde se corrige pregunta por pregunta («games»).
  *
  * @phpstan-type Pick array{topic: string, subs?: bool, level: int|null, count: int, points: float|int|string}
  */
@@ -24,9 +25,9 @@ final readonly class ExamPool
      *
      * @return list<array{id: string, parent: string|null, unit: string, title: string, path: string, depth: int, course: bool, counts: array<int, int>}>
      */
-    public function topics(string $courseId): array
+    public function topics(string $courseId, bool $games = false): array
     {
-        $counts = $this->query($courseId)->groupBy('t.id', 'q.complexity_level')->selectRaw('t.id, q.complexity_level as level, count(*) as n')->get()->groupBy('id');
+        $counts = $this->query($courseId, $games)->groupBy('t.id', 'q.complexity_level')->selectRaw('t.id, q.complexity_level as level, count(*) as n')->get()->groupBy('id');
         $own = fn (string $id): array => $counts->get($id)?->mapWithKeys(fn (stdClass $c): array => [(int) $c->level => (int) $c->n])->all() ?? [];
         $out = [];
         foreach (DB::table('question_banks')->where(fn (Builder $w) => $w->whereNull('course_id')->orWhere('course_id', $courseId))->orderByRaw('course_id is null')->get(['id', 'course_id']) as $bank) {
@@ -55,9 +56,9 @@ final readonly class ExamPool
      * @param  list<Pick>  $picks
      * @param  list<string>  $fixed  las que van siempre: no salen otra vez al azar
      */
-    public function shortage(string $courseId, array $picks, array $fixed): ?string
+    public function shortage(string $courseId, array $picks, array $fixed, bool $games = false): ?string
     {
-        foreach ($this->hand($courseId, $picks, $fixed) as $k => $got) {
+        foreach ($this->hand($courseId, $picks, $fixed, $games) as $k => $got) {
             if (count($got) < $picks[$k]['count']) {
                 $title = DB::table('skills')->where('id', $picks[$k]['topic'])->value('title') ?? 'Una categoría';
                 $level = $picks[$k]['level'] === null ? '' : ", nivel {$picks[$k]['level']}";
@@ -74,13 +75,13 @@ final readonly class ExamPool
      * @param  list<string>  $fixed
      * @return list<list<stdClass>> las que tocaron en cada pedido
      */
-    public function hand(string $courseId, array $picks, array $fixed): array
+    public function hand(string $courseId, array $picks, array $fixed, bool $games = false): array
     {
         if ($picks === []) {
             return [];
         }
         $from = array_map(fn (array $p): array => ($p['subs'] ?? true) ? $this->banks->branch([$p['topic']]) : [$p['topic']], $picks);
-        $rows = $this->query($courseId)->whereIn('t.id', array_values(array_unique(array_merge(...$from))))->whereNotIn('q.id', $fixed)
+        $rows = $this->query($courseId, $games)->whereIn('t.id', array_values(array_unique(array_merge(...$from))))->whereNotIn('q.id', $fixed)
             ->get(['q.id', 'v.id as version_id', 't.id as topic', 'q.complexity_level as level'])->shuffle();
         // Repartidas: la primera de cada categoría, después la segunda de cada una…
         $turn = [];
@@ -108,11 +109,11 @@ final readonly class ExamPool
         return $hands;
     }
 
-    private function query(string $courseId): Builder
+    private function query(string $courseId, bool $games): Builder
     {
         return DB::table('questions as q')->join('skills as t', 't.id', '=', 'q.skill_id')->join('question_banks as b', 'b.id', '=', 't.bank_id')
             ->join('question_versions as v', 'v.id', '=', 'q.current_version_id')
-            ->where('q.status', 'PUBLISHED')->where('t.status', 'ACTIVE')->whereIn('v.kind', KindCatalog::examinable())
+            ->where('q.status', 'PUBLISHED')->where('t.status', 'ACTIVE')->whereIn('v.kind', $games ? KindCatalog::codes() : KindCatalog::examinable())
             ->where(fn (Builder $w) => $w->whereNull('b.course_id')->orWhere('b.course_id', $courseId));
     }
 }

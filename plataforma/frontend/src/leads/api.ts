@@ -2,6 +2,7 @@ import { utm } from '../utm';
 import { asApiError, request } from '../http';
 import type { OwnField } from '../institution/api';
 import type { SolutionKind } from '../landing/api';
+import type { ContactRow } from '../ui/ContactRows';
 
 export type Origin = 'DEMO' | 'CONTACT' | 'TRIAL' | 'TEACHER' | 'PRESENT';
 export type StageKind = 'NEW' | 'OPEN' | 'TRIAL' | 'WON' | 'LOST';
@@ -41,7 +42,7 @@ export interface Lead {
   name: string;
   first_name?: string;
   last_name?: string | null;
-  /** El curso o el paquete que le interesa. Null: `interest` es algo que pidió y no se ofrece. */
+  /** El curso o el paquete que le interesa; en NexoSkill, el plan. Null: es algo que pidió y no se ofrece. */
   product?: string | null;
   /** Los datos que agregó la institución: id del campo → valor. */
   own?: Record<string, string>;
@@ -51,6 +52,8 @@ export interface Lead {
   phone_full?: string | null;
   /** El curso que le interesa o, en NexoSkill, su institución. */
   interest: string | null;
+  /** Dónde trabaja. Solo en una institución. */
+  company?: string | null;
   size: number | null;
   source: Source;
   /** Solo en NexoSkill: qué tipo de institución es. */
@@ -76,6 +79,7 @@ export interface Contact {
   job: string | null;
   email: string | null;
   phone: string | null;
+  phone_full?: string | null;
   /** Quien decide la compra o quien solo la gestiona. */
   part?: 'DECIDES' | 'HANDLES' | null;
 }
@@ -106,8 +110,6 @@ export interface OpenLead extends Lead {
   uses_now: string | null;
   /** Aceptó que le escriban. */
   consented: boolean;
-  /** Dónde trabaja. */
-  company?: string | null;
   /** Lo que traía el enlace del anuncio por el que llegó. */
   campaign?: Record<string, string> | null;
   lost_reason: string | null;
@@ -131,6 +133,8 @@ export interface Filters {
   q?: string;
   /** Del anuncio por el que llegó. */
   campaign?: string;
+  /** El del teléfono: PE, CO… */
+  country?: string;
   /** Parte del cargo de uno de sus contactos. */
   job?: string;
   /** Por un dato propio: id del campo → lo que contiene. */
@@ -155,6 +159,8 @@ export interface CrmSetup {
   fields?: OwnField[];
   campaigns?: string[];
   country?: string | null;
+  /** De qué países son los teléfonos que hay. */
+  countries?: string[];
   /** Teléfonos que no dicen de qué país son. */
   unsure_phones?: number;
   tags: string[];
@@ -181,6 +187,8 @@ export interface Forecast {
   stages: { id: string; name: string; days: number | null }[];
   sources: { source: Source; closed: number; won: number }[];
   others?: { name: string; count: number }[];
+  /** Qué trajo cada campaña. `clients`, solo en NexoSkill: cuántas ya tienen su aula. */
+  campaigns?: { name: string; count: number; won: number; clients: number | null }[];
 }
 export interface LeadInput {
   name: string;
@@ -191,7 +199,7 @@ export interface LeadInput {
   message: string;
   consent: boolean;
 }
-/** Lo que anota además una institución. */
+/** Lo demás que se anota al registrar a alguien. `own` y `company`, solo en una institución. */
 export interface LeadDetails {
   last_name: string;
   /** Vacío: `interest` es un texto. */
@@ -199,7 +207,7 @@ export interface LeadDetails {
   own: Record<string, string>;
   company?: string;
   phone_country?: string;
-  contacts: { name: string; job: string; email: string; phone: string }[];
+  contacts: ContactRow[];
 }
 export type LeadChange = Partial<{
   company: string;
@@ -272,6 +280,8 @@ const leadsAt = (base: string, path: string) => {
   return {
     /** Dónde se abre en la pantalla. */
     path,
+    /** Dónde se pide, sin lo que va delante. */
+    base,
     files: `/api/v1${base}/files/`,
     setup: (signal: AbortSignal) => get<CrmSetup>('setup', signal),
     list: (filters: Filters, page: number, signal: AbortSignal) =>
@@ -343,8 +353,9 @@ export interface ClientInput {
 export const makeClient = (lead: string, body: object) =>
   request<Data<OpenLead>>('POST', `/platform/leads/${lead}/client`, { body }).then(data);
 
-export const askNexoSkill = (body: LeadInput & { kind: SolutionKind | ''; origin: Origin }) =>
-  request<undefined>('POST', '/landing/leads', { body });
+export const askNexoSkill = (
+  body: LeadInput & { kind: SolutionKind | ''; origin: Origin; phone_country: string },
+) => request<undefined>('POST', '/landing/leads', { body: { ...body, utm: utm() } });
 export const askInstitution = (
   body: LeadInput & { phone_country?: string },
   product: { id: string; bundle: boolean } | null,

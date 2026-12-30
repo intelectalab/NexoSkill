@@ -47,10 +47,10 @@ enum ItemType: string
         };
     }
 
-    /** Puede pedir una nota para darse por terminado: lo que tiene su nota en el libro. */
+    /** Puede pedir una nota para darse por terminado: lo que tiene su nota en el libro, y las preguntas de una actividad o de un video. */
     public function canBePassed(): bool
     {
-        return in_array($this, [self::Quiz, self::Task, self::Scorm, self::External], true);
+        return in_array($this, [self::Quiz, self::Task, self::Scorm, self::External, self::Activity, self::Video], true);
     }
 
     /** Lo lleva el módulo Participation, con su propia pantalla. */

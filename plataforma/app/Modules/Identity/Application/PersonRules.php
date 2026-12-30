@@ -7,6 +7,7 @@ namespace App\Modules\Identity\Application;
 use App\Modules\Identity\Domain\Guardian;
 use App\Modules\Identity\Domain\NewPerson;
 use App\Modules\Identity\Domain\Role;
+use App\Shared\Money\Country;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
@@ -25,6 +26,7 @@ final class PersonRules
         'guardian_name.*' => 'Escribe el nombre del apoderado, en hasta 120 letras.',
         'guardian_relationship.*' => 'El parentesco es madre, padre o tutor.',
         'phone.*' => 'El teléfono lleva de 6 a 20 números; puede empezar con +.',
+        'phone_country.*' => 'Elige un país.',
         'document_type.*' => 'Elige qué documento es.',
         'document_number.*' => 'El documento lleva de 6 a 20 letras o números. Un DNI, 8 números.',
         'guardian_document.*' => 'Escribe el documento del apoderado, en hasta 20 letras o números.',
@@ -38,7 +40,7 @@ final class PersonRules
     public static function check(array $data, Role $role, bool $birth = true): array
     {
         $clean = [];
-        foreach (['first_name', 'last_name', 'email', 'code', 'birth_date', 'guardian_name', 'guardian_relationship', 'guardian_document', 'phone', 'document_type', 'document_number'] as $field) {
+        foreach (['first_name', 'last_name', 'email', 'code', 'birth_date', 'guardian_name', 'guardian_relationship', 'guardian_document', 'phone', 'phone_country', 'document_type', 'document_number'] as $field) {
             $value = $data[$field] ?? null;
             $value = is_scalar($value) ? trim((string) preg_replace('/\s+/u', ' ', (string) $value)) : '';
             $clean[$field] = $value === '' ? null : $value;
@@ -65,6 +67,7 @@ final class PersonRules
             'code' => ['nullable', 'string', 'regex:/^[A-Z0-9][A-Z0-9._-]{2,39}$/D'],
             'birth_date' => [$student && $birth ? 'required' : 'nullable', 'nullable', 'date_format:Y-m-d', 'before:today', 'after:1900-01-01'],
             'phone' => ['nullable', 'string', 'regex:/^\+?\d{6,19}$/D'],
+            'phone_country' => ['nullable', Rule::in(Country::codes())],
             'document_type' => ['nullable', Rule::in(['DNI', 'CE', 'PASSPORT'])],
             'document_number' => ['nullable', 'string', $clean['document_type'] === 'DNI' ? 'regex:/^\d{8}$/D' : 'regex:/^[A-Z0-9-]{6,20}$/D'],
             // Los tres datos del apoderado, o ninguno
@@ -82,7 +85,7 @@ final class PersonRules
         return new NewPerson(
             (string) $clean['first_name'], (string) $clean['last_name'], $clean['email'], $clean['code'], $clean['birth_date'],
             $clean['guardian_name'] === null ? null : new Guardian($clean['guardian_name'], (string) $clean['guardian_relationship'], (string) $clean['guardian_document']),
-            $clean['phone'], $clean['document_type'], $clean['document_number'],
+            $clean['phone'], $clean['document_type'], $clean['document_number'], $clean['phone_country'],
         );
     }
 }

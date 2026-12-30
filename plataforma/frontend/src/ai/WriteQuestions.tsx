@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { ApiError, asApiError } from '../http';
 import type { Bank } from '../questions/api';
+import { categoryPath } from '../questions/categories';
 import { ReadyCard } from '../questions/import/Card';
 import { kinds as allKinds } from '../questions/kinds';
 import { texts as words } from '../questions/texts';
@@ -23,6 +24,16 @@ import { texts } from './texts';
 const t = texts.write;
 const COUNTS = [3, 4, 6, 8];
 const KINDS = ['single', 'tf', 'multi', 'match', 'drag_words', 'order', 'quantity'];
+/** Van aparte y cerradas: a quien no enseña números no le dicen nada. */
+const MATH = [
+  'numeric',
+  'symbolic',
+  'letter_formula',
+  'interval',
+  'value_set',
+  'matrix',
+  'integral',
+];
 const MATERIAL = 12000;
 const EVERY = 2500;
 const OTHER = '';
@@ -87,6 +98,7 @@ export function WriteQuestions({
                 bank={bank}
                 credits={now}
                 kinds={KINDS.filter((k) => !without.includes(k))}
+                math={MATH.filter((k) => !without.includes(k))}
                 order={order}
                 failed={failed}
                 onOrder={setOrder}
@@ -107,6 +119,7 @@ function Order({
   bank,
   credits,
   kinds,
+  math,
   order,
   failed,
   onOrder,
@@ -115,6 +128,7 @@ function Order({
   bank: Bank;
   credits: Credits;
   kinds: string[];
+  math: string[];
   order: QuestionOrder;
   failed: string | null;
   onOrder: (next: QuestionOrder) => void;
@@ -147,6 +161,19 @@ function Order({
       setBusy(false);
     }
   };
+  const choice = (kind: string) => (
+    <Check
+      key={kind}
+      checked={order.kinds.includes(kind)}
+      onChange={(e) =>
+        set({
+          kinds: e.target.checked ? [...order.kinds, kind] : order.kinds.filter((k) => k !== kind),
+        })
+      }
+    >
+      {allKinds[kind]?.name}
+    </Check>
+  );
   return (
     <div className="grid gap-5">
       {failed && <Notice>{failed}</Notice>}
@@ -157,7 +184,7 @@ function Order({
         onChange={(e) => set({ topic_id: e.target.value === OTHER ? null : e.target.value })}
         error={fields.topic_id}
         options={{
-          ...Object.fromEntries(bank.topics.map((x) => [x.id, `${x.unit} · ${x.title}`])),
+          ...Object.fromEntries(bank.topics.map((x) => [x.id, categoryPath(x)])),
           [OTHER]: t.other,
         }}
       />
@@ -192,23 +219,21 @@ function Order({
       </div>
       <fieldset className="grid gap-x-6 sm:grid-cols-2">
         <legend className="mb-1 font-semibold">{t.kinds}</legend>
-        {kinds.map((kind) => (
-          <Check
-            key={kind}
-            checked={order.kinds.includes(kind)}
-            onChange={(e) =>
-              set({
-                kinds: e.target.checked
-                  ? [...order.kinds, kind]
-                  : order.kinds.filter((k) => k !== kind),
-              })
-            }
+        {kinds.map(choice)}
+        {math.length > 0 && (
+          <details
+            className="sm:col-span-2"
+            open={order.kinds.some((k) => math.includes(k)) || undefined}
           >
-            {allKinds[kind]?.name}
-          </Check>
-        ))}
+            <summary className="min-h-11 cursor-pointer content-center font-semibold">
+              {t.math}
+            </summary>
+            <p className="text-muted">{t.mathHint}</p>
+            <div className="grid gap-x-6 sm:grid-cols-2">{math.map(choice)}</div>
+          </details>
+        )}
         {(order.kinds.length === 0 || wrongKinds) && (
-          <p className="text-bad font-semibold sm:col-span-2">{t.oneKind}</p>
+          <p className="text-bad font-semibold sm:col-span-2">{wrongKinds ?? t.oneKind}</p>
         )}
       </fieldset>
       <TextArea

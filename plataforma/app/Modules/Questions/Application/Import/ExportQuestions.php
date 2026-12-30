@@ -11,11 +11,12 @@ use App\Modules\Questions\Application\QuestionList;
 use App\Modules\Questions\Application\QuestionStore;
 use App\Modules\Questions\Domain\FormulaText;
 use App\Modules\Questions\Domain\KindCatalog;
+use App\Modules\Questions\Domain\NumberText;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Las preguntas de un banco en Moodle XML o en Aiken, para que nadie quede encerrado aquí. Lo que no cabe en ese
+ * Las preguntas de un banco en Moodle XML, en Aiken o en el Excel que se vuelve a traer igual, para que nadie quede encerrado aquí. Lo que no cabe en ese
  * formato se cuenta por tipo: nada se omite en silencio.
  *
  * @phpstan-import-type Version from Judge
@@ -27,7 +28,7 @@ final readonly class ExportQuestions
 
     /**
      * @param  Filter  $filter
-     * @return array{name: string, text: string, count: int, left_out: array<string, int>}
+     * @return array{name: string, text: string, count: int, left_out: array<string, int>, base64: bool}
      */
     public function __invoke(string $bankId, string $format, array $filter): array
     {
@@ -35,15 +36,25 @@ final readonly class ExportQuestions
             ->join('question_versions as v', fn ($j) => $j->on('v.question_id', '=', 'q.id')->whereRaw('v.version_number = (select max(x.version_number) from question_versions x where x.question_id = q.id)'))
             ->join('question_version_secrets as s', 's.question_version_id', '=', 'v.id')
             ->whereIn('q.id', $this->list->matching($bankId, $filter)->select('q.id'))->orderBy('t.unit_title')->orderBy('t.order_index')->orderBy('q.created_at')->orderBy('q.id')
-            ->get(['t.id as topic', 'v.kind', 'v.prompt_json', 's.answer_key_json', 's.distractor_feedback_json', 's.hints_json', 's.explanation_text']);
+            ->get(['t.id as topic', 'q.complexity_level as level', 'v.kind', 'v.prompt_json', 's.answer_key_json', 's.distractor_feedback_json', 's.hints_json', 's.explanation_text']);
 
-        [$out, $count, $left, $place, $paths] = ['', 0, [], '', []];
+        [$out, $count, $left, $place, $paths, $sheet] = ['', 0, [], '', [], []];
+        $names = [];
         foreach ($rows as $row) {
             $version = QuestionStore::decode($row);
             $content = KindCatalog::get($version['kind'])->form($version['prompt'], $version['secret'], $version['feedback']);
-            $parts = $format === 'xml' ? $this->xml($version, $content) : self::aiken($version, $content);
-            if ($parts === []) {
+            $lines = $format === 'xlsx' ? self::sheet($version, $content, $names[$row->topic] ??= $this->banks->pathOf($row->topic), $row->level) : [];
+            $parts = match ($format) {
+                'xml' => $this->xml($version, $content), 'aiken' => self::aiken($version, $content), default => [],
+            };
+            if ($parts === [] && $lines === []) {
                 $left[$version['kind']] = ($left[$version['kind']] ?? 0) + 1;
+
+                continue;
+            }
+            if ($format === 'xlsx') {
+                array_push($sheet, ...$lines);
+                $count += count($lines);
 
                 continue;
             }
@@ -56,8 +67,36 @@ final readonly class ExportQuestions
             $count++;
         }
 
-        return ['name' => $format === 'xml' ? 'preguntas-moodle.xml' : 'preguntas-aiken.txt', 'count' => $count, 'left_out' => $left,
+        if ($format === 'xlsx') {
+            $path = (string) tempnam(sys_get_temp_dir(), 'banco');
+            QuestionSheet::write($path, $sheet);
+            $bytes = (string) file_get_contents($path);
+            unlink($path);
+
+            return ['name' => 'preguntas.xlsx', 'count' => $count, 'left_out' => $left, 'text' => base64_encode($bytes), 'base64' => true];
+        }
+
+        return ['base64' => false, 'name' => $format === 'xml' ? 'preguntas-moodle.xml' : 'preguntas-aiken.txt', 'count' => $count, 'left_out' => $left,
             'text' => $format === 'xml' ? "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<quiz>\n$out</quiz>\n" : $out];
+    }
+
+    /**
+     * @param  Version  $version
+     * @param  array<string, mixed>  $content
+     * @param  non-empty-list<string>  $path
+     * @return list<array<string, string>> vacía si no cabe en una fila
+     */
+    private static function sheet(array $version, array $content, array $path, ?int $level): array
+    {
+        if (isset($version['prompt']['figures']) || isset($version['prompt']['case'])) {
+            return [];
+        }
+        $common = ['kind' => $version['kind'], 'stem' => $version['prompt']['stem'], 'hint' => $version['hint'], 'explanation' => $version['explanation']];
+        // Cada afirmación es una fila, como en los otros formatos
+        $each = $version['kind'] === 'tf' ? array_map(fn (array $s): array => [...$content, 'statements' => [$s]], $content['statements']) : [$content];
+        $rows = array_map(fn (array $one): ?array => QuestionSheet::row([...$common, 'content' => $one], $path, $level), $each);
+
+        return in_array(null, $rows, true) ? [] : array_values(array_filter($rows));
     }
 
     /**
@@ -97,12 +136,18 @@ final readonly class ExportQuestions
     {
         $answer = fn (int|float $points, string $text, string $feedback = '', string $more = ''): string => '<answer fraction="'.$points.'" format="html">'.self::text($text)."$more<feedback format=\"html\">".self::text($feedback)."</feedback></answer>\n";
         $stem = $version['prompt']['stem'];
+        // Moodle solo entiende el margen como cantidad
+        $margin = fn (string $value, string $tolerance, string $usual): string => match (true) {
+            $tolerance === '' => '0',
+            ($content['tolerance_type'] ?? $usual) === 'absolute' => $tolerance,
+            default => (string) (abs((float) NumberText::exact($value)) * (float) NumberText::exact($tolerance) / 100),
+        };
         [$type, $inside] = match ($version['kind']) {
             'single' => ['multichoice', "<single>true</single><shuffleanswers>1</shuffleanswers>\n".implode('', array_map(fn (array $o): string => $answer($o['correct'] ? 100 : 0, $o['text'], $o['feedback']), $content['options']))],
             'multi' => ['multichoice', "<single>false</single><shuffleanswers>1</shuffleanswers>\n".implode('', array_map(fn (array $o): string => $answer(($o['correct'] ? 1 : -1) * round(100 / count(array_filter($content['options'], fn (array $x): bool => $x['correct'] === $o['correct'])), 5), $o['text'], $o['feedback']), $content['options']))],
             'short_text' => ['shortanswer', '<usecase>'.($content['case_sensitive'] ? 1 : 0)."</usecase>\n".implode('', array_map(fn (string $a): string => '<answer fraction="100" format="plain_text"><text>'.self::escaped(str_replace('*', '\*', $a))."</text></answer>\n", $content['accepted']))],
-            'numeric' => ['numerical', '<answer fraction="100" format="plain_text"><text>'.self::escaped($content['value']).'</text><tolerance>'.self::escaped($content['tolerance'] === '' ? '0' : $content['tolerance'])."</tolerance></answer>\n"],
-            'quantity' => $content['variables'] === [] && is_numeric($content['formula']) ? ['numerical', '<answer fraction="100" format="plain_text"><text>'.self::escaped((string) $content['formula']).'</text><tolerance>'.(abs((float) $content['formula']) * (float) $content['tolerance'] / 100)."</tolerance></answer>\n"
+            'numeric' => ['numerical', '<answer fraction="100" format="plain_text"><text>'.self::escaped($content['value']).'</text><tolerance>'.self::escaped($margin($content['value'], $content['tolerance'], 'absolute'))."</tolerance></answer>\n"],
+            'quantity' => $content['variables'] === [] && is_numeric($content['formula']) ? ['numerical', '<answer fraction="100" format="plain_text"><text>'.self::escaped((string) $content['formula']).'</text><tolerance>'.$margin((string) $content['formula'], (string) $content['tolerance'], 'percent')."</tolerance></answer>\n"
                 .($content['unit'] === '' ? '' : '<units><unit><multiplier>1</multiplier><unit_name>'.self::escaped($content['unit'])."</unit_name></unit></units>\n")] : ['', ''],
             'match' => ['matching', "<shuffleanswers>true</shuffleanswers>\n".implode('', array_map(fn (array $p): string => '<subquestion format="html">'.self::text($p['left']).'<answer><text>'.self::escaped($p['right'])."</text></answer></subquestion>\n",
                 [...$content['pairs'], ...array_map(fn (string $e): array => ['left' => '', 'right' => $e], $content['extras'])]))],

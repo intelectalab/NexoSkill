@@ -1,5 +1,6 @@
 import { Field } from '../../ui/Field';
 import { More } from '../../ui/More';
+import { PhoneField } from '../../ui/PhoneField';
 import { Select } from '../../ui/Select';
 import type { DocumentType, OwnFieldsPage, PersonInput, Role } from '../api';
 import { OwnInputs } from './OwnInputs';
@@ -61,7 +62,16 @@ export function PersonFields({
         used={value.phone !== '' || value.document_number !== ''}
         wrong={['phone', 'document_type', 'document_number'].some((name) => name in errors)}
       >
-        <Field label={t.phone} type="tel" maxLength={24} autoComplete="off" {...field('phone')} />
+        <PhoneField
+          label={t.phone}
+          autoComplete="off"
+          value={value.phone}
+          country={value.phone_country}
+          error={errors.phone}
+          onChange={(next) =>
+            onChange({ ...value, phone: next.phone, phone_country: next.country })
+          }
+        />
         <div className="grid gap-5 sm:grid-cols-2">
           <Select
             label={t.documentType}

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Questions\Application;
 
+use App\Modules\Billing\Application\Contracts\Plan;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Shared\Tenancy\TenantContext;
@@ -26,7 +27,10 @@ final readonly class Banks
     /** Donde queda una pregunta guardada sin elegir categoría. */
     public const string NONE = 'Sin categoría';
 
-    public function __construct(private TenantContext $context, private CurrentPerson $person, private CourseDirectory $courses) {}
+    /** El camino completo de una categoría dentro de otra consulta, donde se llama «t». */
+    public const string PATH = "(with recursive a(parent_id, path) as (select t.parent_id, t.title::text union all select s.parent_id, s.title || ' › ' || a.path from skills s join a on s.id = a.parent_id) select path from a where parent_id is null) as path";
+
+    public function __construct(private TenantContext $context, private CurrentPerson $person, private CourseDirectory $courses, private Plan $plan) {}
 
     /** El banco general o el de un curso. Se crea la primera vez que hace falta. */
     public function idFor(?string $courseId): string
@@ -76,6 +80,8 @@ final readonly class Banks
         return [
             'id' => $bankId,
             'course_id' => $course,
+            // Si el plan no lo trae, se dice antes de intentarlo
+            'can_export' => $this->plan->allows('EXPORT'),
             // Los archivos que esta persona subió y todavía no guarda
             'readings' => DB::table('question_readings')->where('bank_id', $bankId)->where('user_id', $this->context->userId())->count(),
             // Lo último que trajo, para poder deshacerlo

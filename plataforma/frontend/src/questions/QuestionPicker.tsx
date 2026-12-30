@@ -1,5 +1,5 @@
 import { Empty } from '../ui/Empty';
-import { ArrowDown, ArrowUp, Plus, Sparkles, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Plus, Sparkles, Upload, X } from 'lucide-react';
 import { useContext, useEffect, useRef, useState } from 'react';
 
 import { texts as aiTexts } from '../ai/texts';
@@ -18,9 +18,11 @@ import { useSubmit } from '../ui/useSubmit';
 import { type Bank, type QuestionRow, questions } from './api';
 import { categoryOptions } from './categories';
 import { kinds } from './kinds';
+import { Saved, type Taken } from './import/Saved';
 import { NewHere } from './NewHere';
 import { Thumb } from './Picture';
 import { moved } from './kinds/rows';
+import { TakeHere } from './TakeHere';
 import { texts } from './texts';
 
 const t = texts.picker;
@@ -71,6 +73,8 @@ export function QuestionPicker({
   const [topic, setTopic] = useState('');
   const [subs, setSubs] = useState(true);
   const [creating, setCreating] = useState(false);
+  const [taking, setTaking] = useState(false);
+  const [taken, setTaken] = useState<Taken | null>(null);
   /** Sube al escribir o publicar una: la lista se vuelve a pedir. */
   const [round, setRound] = useState(0);
   const [total, setTotal] = useState(0);
@@ -79,7 +83,7 @@ export function QuestionPicker({
   const [found, setFound] = useState<QuestionRow[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
-  const fits = (q: QuestionRow) =>
+  const fits = (q: Picked) =>
     !picked.some((p) => p.id === q.id) &&
     (games || kinds[q.kind]?.Play === undefined) &&
     !without.includes(q.kind);
@@ -150,6 +154,23 @@ export function QuestionPicker({
     onChange([...picked, ...all.map(({ id, kind, stem }) => ({ id, kind, stem }))].slice(0, max));
   });
 
+  /** Lo traído queda elegido al guardarlo; si se deshace, sale. */
+  const take = (next: Taken) => {
+    setTaken(next);
+    setRound((n) => n + 1);
+    const ids = next.questions.map((q) => q.id);
+    if (next.undone !== null) onChange(picked.filter((q) => !ids.includes(q.id)));
+    else if (next.published) onChange([...picked, ...next.questions.filter(fits)].slice(0, max));
+    else if (courseId !== null) {
+      // En borrador no se eligen: se deja a la vista el banco donde quedaron, con el botón de publicarlas
+      touched.current = true;
+      setSource('course');
+      setQuery('');
+      setTopic('');
+    }
+  };
+  const chosen = taken?.questions.filter((q) => picked.some((p) => p.id === q.id)).length ?? 0;
+
   const icon =
     'hover:bg-surface grid size-11 shrink-0 place-items-center rounded-full disabled:opacity-30';
   const free = found?.filter(fits) ?? [];
@@ -211,6 +232,15 @@ export function QuestionPicker({
         </ol>
       )}
 
+      {taken && (
+        <div className="grid gap-2">
+          <Saved taken={taken} onChange={take} />
+          {taken.published && taken.undone === null && chosen < taken.questions.length && (
+            <p>{t.taken(chosen, taken.questions.length)}</p>
+          )}
+        </div>
+      )}
+      {taking && <TakeHere courseId={courseId} onTaken={take} onClose={() => setTaking(false)} />}
       {picked.length < max && (
         <div className="border-line grid gap-3 rounded-xl border p-4">
           <div className="grid gap-3 sm:grid-cols-2">
@@ -258,6 +288,11 @@ export function QuestionPicker({
             {edits && writes && (
               <Button look="plain" onClick={() => setCreating(true)}>
                 <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {t.here}
+              </Button>
+            )}
+            {edits && writes && (
+              <Button look="plain" onClick={() => setTaking(true)}>
+                <Upload aria-hidden="true" className="-ml-1 inline size-5" /> {texts.import.open}
               </Button>
             )}
             {offers && bank !== null && (
@@ -309,7 +344,9 @@ export function QuestionPicker({
               onClose={() => setWriting(false)}
               onSaved={(saved) => {
                 setWriting(false);
-                onChange([...picked, ...saved].slice(0, max));
+                setRound((n) => n + 1);
+                // Un borrador no se puede usar todavía: sale en el aviso, con el botón de publicarlo
+                onChange([...picked, ...saved.filter((q) => q.published !== false)].slice(0, max));
               }}
             />
           )}

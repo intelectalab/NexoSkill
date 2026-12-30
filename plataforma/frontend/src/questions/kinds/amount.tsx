@@ -2,7 +2,8 @@ import { Field } from '../../ui/Field';
 import { FormulaField } from '../../ui/FormulaField';
 import { Select } from '../../ui/Select';
 import { texts } from '../texts';
-import { numberOrEmpty, removeAt, replaceAt } from './define';
+import { marginField, MarginMore, type MarginType } from './choices';
+import { removeAt, replaceAt } from './define';
 import { Rows } from './rows';
 
 const t = texts.amount;
@@ -13,6 +14,8 @@ export interface Amount {
   unit: string;
   others: string[];
   tolerance: number | '';
+  /** Sin decirlo, en porcentaje. */
+  tolerance_type?: MarginType;
 }
 export const noAmount: Amount = { formula: '', unit: '', others: [], tolerance: '' };
 
@@ -60,19 +63,7 @@ export function AmountForm({
           onChange={(e) => set({ unit: e.target.value })}
           error={errors.unit}
         />
-        {withMargin && (
-          <Field
-            label={t.tolerance}
-            hint={t.toleranceHint}
-            type="number"
-            step="any"
-            min={0}
-            max={50}
-            value={value.tolerance}
-            onChange={(e) => set({ tolerance: numberOrEmpty(e.target.value) })}
-            error={errors.tolerance}
-          />
-        )}
+        {withMargin && marginField(value, set, errors.tolerance, t.toleranceHint)}
       </div>
       {(value.unit !== '' || value.others.length > 0) && (
         <Rows
@@ -97,6 +88,13 @@ export function AmountForm({
             />
           )}
         </Rows>
+      )}
+      {withMargin && (
+        <MarginMore
+          value={value.tolerance_type}
+          onChange={(tolerance_type) => set({ tolerance_type })}
+          error={errors.tolerance_type}
+        />
       )}
     </div>
   );

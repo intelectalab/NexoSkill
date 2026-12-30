@@ -16,15 +16,21 @@ final class Numeric implements Kind
 {
     use Common;
 
+    /** El margen es la cantidad misma: 0.1 es desde 0.1 menos hasta 0.1 más. Con «percent», esa parte del resultado. */
+    private const array USUAL = ['tolerance_type' => 'absolute'];
+
     public function build(array $content, Ids $ids): Built
     {
         $clean = self::check($content, [
             'value' => ['required', 'string', 'max:40'],
             'tolerance' => ['nullable', 'string', 'max:40'],
-        ], ['value.*' => 'Escribe el resultado.', 'tolerance.*' => 'Escribe el margen con un número, o déjalo vacío.']);
+            'tolerance_type' => ['nullable', 'in:absolute,percent'],
+        ], ['value.*' => 'Escribe el resultado.', 'tolerance.*' => 'Escribe el margen con un número, o déjalo vacío.', 'tolerance_type.*' => 'Elige cómo se mide el margen.']);
 
         $value = trim($clean['value']);
-        $tolerance = self::text($clean['tolerance'] ?? null) ?: '0';
+        $own = self::changed($clean, self::USUAL);
+        // «0.1 %» también se entiende: el signo sobra
+        $tolerance = trim(str_replace(isset($own['tolerance_type']) ? '%' : '', '', self::text($clean['tolerance'] ?? null))) ?: '0';
         foreach (['value' => $value, 'tolerance' => $tolerance] as $field => $text) {
             if (NumberText::isAmbiguous($text)) {
                 self::fail($field, "«{$text}» se puede leer de dos formas. Usa el punto para los decimales y no separes los miles.");
@@ -37,12 +43,16 @@ final class Numeric implements Kind
             self::fail('tolerance', 'El margen no puede ser negativo.');
         }
 
-        return new Built([], ['value' => $value, 'tolerance' => $tolerance]);
+        if (isset($own['tolerance_type']) && NumberText::exact($tolerance) > 50) {
+            self::fail('tolerance', 'Un porcentaje de 0 a 50.');
+        }
+
+        return new Built([], ['value' => $value, 'tolerance' => $tolerance, ...$own]);
     }
 
     public function form(array $prompt, array $secret, array $feedback): array
     {
-        return ['value' => $secret['value'], 'tolerance' => $secret['tolerance'] === '0' ? '' : $secret['tolerance']];
+        return ['value' => $secret['value'], 'tolerance' => $secret['tolerance'] === '0' ? '' : $secret['tolerance'], ...array_intersect_key($secret, self::USUAL)];
     }
 
     public function present(array $prompt, array $secret, Randomizer $random): array
@@ -69,7 +79,7 @@ final class Numeric implements Kind
     public function grade(array $prompt, array $secret, array $response): float
     {
         $expected = (float) NumberText::exact($secret['value']);
-        $tolerance = (float) NumberText::exact($secret['tolerance']);
+        $tolerance = (float) NumberText::exact($secret['tolerance']) * (isset($secret['tolerance_type']) ? abs($expected) / 100 : 1);
 
         foreach (NumberText::readings($response['value']) as $given) {
             // El último término es solo el redondeo de la máquina: 0.3 y 0.1 + 0.2

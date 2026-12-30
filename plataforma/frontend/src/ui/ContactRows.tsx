@@ -1,14 +1,18 @@
 import { Plus, Trash2 } from 'lucide-react';
 
+import { country } from '../countries';
 import { Button } from './Button';
 import { Field } from './Field';
 import { IconButton } from './IconButton';
+import { PhoneField } from './PhoneField';
 
 export interface ContactRow {
   name: string;
   job: string;
   email: string;
   phone: string;
+  /** De qué país es el teléfono. Sin él, el de siempre. */
+  phone_country?: string;
 }
 const t = {
   add: 'Agregar un contacto',
@@ -40,7 +44,9 @@ export function ContactRows({
       <legend className="font-semibold">{title}</legend>
       <p className="text-muted">{detail}</p>
       {rows.map((row, i) => {
-        const field = (name: keyof ContactRow, maxLength: number, type = 'text') => (
+        const set = (next: Partial<ContactRow>) =>
+          onChange(rows.map((r, at) => (at === i ? { ...r, ...next } : r)));
+        const field = (name: 'name' | 'job' | 'email', maxLength: number, type = 'text') => (
           <Field
             label={t[name]}
             type={type}
@@ -48,9 +54,7 @@ export function ContactRows({
             autoComplete="off"
             value={row[name]}
             error={errors[`contacts.${String(i)}.${name}`]}
-            onChange={(e) =>
-              onChange(rows.map((r, at) => (at === i ? { ...r, [name]: e.target.value } : r)))
-            }
+            onChange={(e) => set({ [name]: e.target.value })}
           />
         );
         return (
@@ -58,7 +62,13 @@ export function ContactRows({
             {field('name', 120)}
             {field('job', 80)}
             {field('email', 254, 'email')}
-            {field('phone', 20, 'tel')}
+            <PhoneField
+              label={t.phone}
+              value={row.phone}
+              country={row.phone_country ?? country()}
+              error={errors[`contacts.${String(i)}.phone`]}
+              onChange={(next) => set({ phone: next.phone, phone_country: next.country })}
+            />
             <div className="sm:col-span-2">
               <IconButton
                 icon={Trash2}

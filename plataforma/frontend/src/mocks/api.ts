@@ -69,6 +69,7 @@ export interface Topic {
   id: string;
   unit: string;
   title: string;
+  path?: string;
   course_id: string | null;
   course: string | null;
   counts: Partial<Record<Level, number>>;

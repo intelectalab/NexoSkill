@@ -41,7 +41,7 @@ final readonly class ManageRewards
             'admin' => $this->person->isAdministrator(),
             'courses' => (object) $titles,
             'without_level' => $this->bank->withoutLevel($this->reach()),
-            'topics' => array_values(array_map(fn (array $t): array => ['id' => $t['id'], 'unit' => $t['unit'], 'title' => $t['title'], 'course' => $titles[$t['course_id']] ?? null, 'counts' => (object) $t['counts']], $topics)),
+            'topics' => array_values(array_map(fn (array $t): array => ['id' => $t['id'], 'unit' => $t['unit'], 'title' => $t['title'], 'path' => $t['path'], 'course' => $titles[$t['course_id']] ?? null, 'counts' => (object) $t['counts']], $topics)),
             'challenges' => array_values(array_map(fn (array $c): array => [...array_diff_key($c, ['author' => 1]), 'mine' => $this->canChange($c['author']), 'won' => (int) ($won[$c['badge']['id']] ?? 0)], $challenges)),
             'badges' => array_values($badges->map(fn (stdClass $b): array => [
                 'id' => $b->id, 'name' => $b->name, 'description' => $b->description, 'drawing' => $b->drawing, 'color' => $b->color, 'rule' => $b->rule, 'goal' => $b->goal, 'course_id' => $b->course_id, 'course' => $titles[$b->course_id] ?? null,
@@ -60,7 +60,7 @@ final readonly class ManageRewards
         // Un tema de un curso ajeno que ya estaba, puesto por otra persona, se conserva
         $kept = $id === null ? [] : DB::table('challenge_skills')->where('challenge_id', $id)->pluck('skill_id')->all();
         if (array_diff($data['topic_ids'], array_keys($topics), $kept) !== []) {
-            throw ValidationException::withMessages(['topic_ids' => 'Uno de esos temas ya no tiene preguntas. Elige otro.']);
+            throw ValidationException::withMessages(['topic_ids' => 'Una de esas categorías ya no tiene preguntas. Elige otra.']);
         }
         if ($before?->status === 'PUBLISHED') {
             $this->mustHaveEnough($data['topic_ids'], $data['level'], $data['questions'], 'questions');
@@ -160,9 +160,9 @@ final readonly class ManageRewards
         $has = ChallengeList::available($this->bank->topics(null), $topicIds, $level);
         if ($has < $wanted) {
             throw ValidationException::withMessages([$field => match ($has) {
-                0 => "No hay preguntas del nivel $level para practicar en esos temas.",
-                1 => "Solo hay 1 pregunta del nivel $level para practicar en esos temas, y el reto pide $wanted.",
-                default => "Solo hay $has preguntas del nivel $level para practicar en esos temas, y el reto pide $wanted.",
+                0 => "No hay preguntas del nivel $level para practicar en esas categorías.",
+                1 => "Solo hay 1 pregunta del nivel $level para practicar en esas categorías, y el reto pide $wanted.",
+                default => "Solo hay $has preguntas del nivel $level para practicar en esas categorías, y el reto pide $wanted.",
             }]);
         }
     }

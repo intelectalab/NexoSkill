@@ -262,6 +262,10 @@ it('dice en frases cómo queda y qué falta corregir', () => {
   expect(summary(quiz, always)).toBe(
     'Está siempre abierto. Cada alumno tiene 1 h 30 min. Un solo intento. 5 preguntas, 10 puntos. Cada error resta 25 % de su valor.',
   );
+  // Con una condición ya no está siempre abierto
+  expect(summary(quiz, always, ['Se abre al terminar «Guía 1»'])).toMatch(
+    /^Se abre al terminar «Guía 1»\. Cada alumno/,
+  );
   expect(warnings(quiz, always)).toEqual({ fix: [], review: [] });
   expect(warnings(quiz, { opens_at: at(10), closes_at: at(11) }).fix[0]).toContain(
     'solo está abierto 1 h',
@@ -321,6 +325,41 @@ it('arma preguntas al azar con las que hay por nivel', async () => {
   await userEvent.selectOptions(screen.getByLabelText('Nivel'), 'Nivel 2 (hay 9)');
   expect(now.picks).toEqual([{ topic: 't', subs: true, level: 2, count: 5, points: 1 }]);
   expect(screen.getByText(/5 preguntas, 5 puntos/)).toBeTruthy();
+});
+
+it('separa las categorías del curso y las del banco general, y pide los números de lo que se va a sacar', async () => {
+  const topic = (id: string, title: string, course: boolean) => ({
+    id,
+    parent: null,
+    depth: 0,
+    unit: title,
+    title,
+    course,
+    counts: { 0: 3 },
+  });
+  routes = {
+    'GET /courses/c/exam-topics': data([topic('a', 'Ondas', true), topic('b', 'Física', false)]),
+  };
+  const show = (behaviour: QuizSettings['behaviour'], pick: string) => (
+    <QuizFields
+      courseId="c"
+      value={{
+        ...emptyQuiz,
+        behaviour,
+        picks: [{ topic: pick, level: null, count: 2, points: 1 }],
+      }}
+      onChange={() => undefined}
+      errors={{}}
+      window={{ opens_at: null, closes_at: null }}
+    />
+  );
+  const view = render(show('DEFERRED', 'a'));
+  const own = await screen.findByRole('group', { name: 'De este curso' });
+  expect(within(own).getAllByRole('option')).toHaveLength(1);
+  expect(screen.getByRole('group', { name: 'Del banco general' })).toHaveTextContent('Física (3)');
+  // Una que aquí no tiene nada que sirva lo dice
+  view.rerender(show('IMMEDIATE', 'z'));
+  expect(await screen.findByText(/no tiene preguntas que sirvan aquí/)).toBeVisible();
 });
 
 const board = (): ExamState => ({

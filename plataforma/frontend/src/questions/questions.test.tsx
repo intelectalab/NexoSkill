@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { PLAIN, TemplateContext } from '../template';
@@ -7,6 +8,7 @@ import { ChildContext } from '../theme/child';
 import { Activity } from './Activity';
 import type { ActivityState, Board, Played, Prompt, Result } from './api';
 import { BankView } from './BankView';
+import { categoryPath } from './categories';
 import type { Image } from './images';
 import { groups, kinds } from './kinds';
 import { Player } from './Player';
@@ -948,7 +950,11 @@ it('subir una imagen pide su licencia y su fuente, y muestra lo que falta', asyn
     screen.getByLabelText('Elegir imagen', { selector: 'input' }),
     new File(['x'], 'a.png', { type: 'image/png' }),
   );
+  await user.click(screen.getByLabelText('Qué se ve'));
+  await user.tab();
+  expect(screen.getByText('Escribe qué se ve en la imagen.')).toBeInTheDocument();
   await user.type(screen.getByLabelText('Qué se ve'), 'Un corazón');
+  expect(screen.queryByText('Escribe qué se ve en la imagen.')).toBeNull();
   await user.type(screen.getByLabelText('Autor'), 'Rosa');
   await user.selectOptions(screen.getByLabelText('Licencia'), 'CC_BY');
   await press('Guardar y usar')(user);
@@ -1481,11 +1487,13 @@ const taken = (number: number, over: object = {}) => ({
       { text: 'Mal', right: false },
     ],
   },
+  id: `n${String(number)}`,
   preview: null,
   ...over,
 });
 const found = (over: object = {}) => ({
   saved: false,
+  published: true,
   ready: [],
   errors: [],
   repeated: 0,
@@ -1910,6 +1918,121 @@ it('la actividad se arma con preguntas publicadas y sin repetir', async () => {
     { id: 'q2', kind: 'single', stem: 'Pregunta q2' },
   ]);
   expect(calls.some((c) => c.url.includes('status=PUBLISHED'))).toBe(true);
+});
+
+it('lo que se trae desde el selector queda elegido, y al deshacerlo sale y dice cuántas se quedaron', async () => {
+  const user = userEvent.setup();
+  routes = {
+    'GET /courses/c/bank': () => json({ data: { id: 'b', course_id: 'c', topics: [topic] } }),
+    'GET /banks/b/questions': () => page(row('q1')),
+    'GET /banks/b/readings': () => json({ data: [] }),
+    'DELETE /banks/b/imports/i1': () => json({ data: { gone: 1, kept: 1 } }),
+    'POST /banks/b/import': (body) => {
+      const save = (body as FormData).get('save') === '1';
+      return json({
+        data: found({
+          saved: save,
+          import: save ? 'i1' : null,
+          new_topics: ['Lengua'],
+          ready: [taken(1), taken(2, { kind: 'memory_pairs' })],
+        }),
+      });
+    },
+  };
+  const onSubmit = vi.fn();
+  let now: Picked[] = [];
+  function Form() {
+    const [picked, setPicked] = useState<Picked[]>([]);
+    now = picked;
+    return (
+      <form onSubmit={onSubmit}>
+        <QuestionPicker courseId="c" games={false} picked={picked} onChange={setPicked} />
+      </form>
+    );
+  }
+  render(<Form />);
+  await user.click(await screen.findByRole('button', { name: 'Traer preguntas' }));
+  // Empieza donde se suben los archivos; escribirlas pide lo mismo que un archivo
+  expect(await screen.findByRole('tab', { name: 'Subir archivos' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await user.click(screen.getByRole('tab', { name: 'Escribir o pegar' }));
+  await user.click(screen.getByLabelText('Preguntas'));
+  await user.paste('¿Una?\n* Sí\n- No');
+  const name = await screen.findByLabelText('Nombre de «Lengua»');
+  await user.clear(name);
+  await user.type(name, 'Lenguaje');
+  expect(screen.getByRole('checkbox', { name: /Publicarlas al guardar/ })).toBeChecked();
+  const save = screen.getByRole('button', { name: 'Guardar las 2 listas' });
+  await vi.waitFor(() => expect(save).toBeEnabled());
+  await user.click(save);
+
+  // Vuelve sola, con la que sirve ya elegida
+  expect(await screen.findByText(/Quedaron elegidas 1 de 2/)).toBeInTheDocument();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(now.map((q) => q.id)).toEqual(['n1']);
+  expect(
+    imports()
+      .find((b) => b.get('save') === '1')
+      ?.get('places'),
+  ).toBe('{"Lengua":{"title":"Lenguaje"}}');
+  await user.click(screen.getByRole('button', { name: 'Deshacer' }));
+  await user.click(screen.getByRole('button', { name: 'Sí, deshacer' }));
+  expect(
+    await screen.findByText('Se quitó 1 pregunta. 1 ya está en uso y se quedó.'),
+  ).toBeInTheDocument();
+  expect(now).toEqual([]);
+  expect(onSubmit).not.toHaveBeenCalled();
+});
+
+it('sin exportar en el plan, el botón dice el motivo antes', async () => {
+  routes = {
+    'GET /bank': () =>
+      json({ data: { id: 'b', course_id: null, topics: [topic], can_export: false } }),
+    'GET /banks/b/questions': () => page(row('q1')),
+  };
+  render(<BankView />);
+  expect(await screen.findByRole('button', { name: 'Exportar' })).toBeDisabled();
+  expect(screen.getByText('Tu plan no incluye exportar el banco.')).toBeInTheDocument();
+});
+
+it('se descarga en Excel, que llega en base64', async () => {
+  const user = userEvent.setup();
+  const saved: Blob[] = [];
+  URL.createObjectURL = (blob) => {
+    saved.push(blob as Blob);
+    return 'blob:excel';
+  };
+  routes = {
+    'GET /bank': () => json({ data: { id: 'b', course_id: null, topics: [topic] } }),
+    'GET /banks/b/questions': () => page(row('q1')),
+    'GET /banks/b/export': () =>
+      json({
+        data: {
+          name: 'preguntas.xlsx',
+          text: btoa('PK\u00ff'),
+          base64: true,
+          count: 1,
+          left_out: {},
+        },
+      }),
+  };
+  render(<BankView />);
+  await user.click(await screen.findByRole('button', { name: 'Exportar' }));
+  await user.selectOptions(screen.getByLabelText('Formato'), 'xlsx');
+  await user.click(screen.getByRole('button', { name: 'Descargar' }));
+  await screen.findByText('Se descargó 1 pregunta.');
+  expect(calls.some((c) => c.url.includes('format=xlsx'))).toBe(true);
+  expect(saved[0]?.size).toBe(3);
+});
+
+it('el camino de una categoría se dice una sola vez', () => {
+  expect(categoryPath({ unit: 'Física', title: 'Física' })).toBe('Física');
+  expect(categoryPath({ unit: 'Física', title: 'Ondas' })).toBe('Física › Ondas');
+  expect(categoryPath({ path: 'Física › Mecánica › Ondas', unit: 'Física', title: 'Ondas' })).toBe(
+    'Física › Mecánica › Ondas',
+  );
 });
 
 it('un PDF dice cuánto cuesta antes de leerlo con IA, y lo leído se revisa como cualquier archivo', async () => {

@@ -46,6 +46,8 @@ final readonly class PlanStore
                 $this->db()->table('plans')->insert([...$row, 'id' => $id, 'code' => 'PLAN_'.Str::upper(Str::random(8)), 'audience' => 'INSTITUTION', 'position' => 1 + (int) $this->db()->table('plans')->max('position')]);
             } else {
                 $this->db()->table('plans')->where('id', $id)->update($row) === 1 || abort(404);
+                // Sus interesados lo ven con el nombre nuevo
+                $this->db()->table('platform_leads')->where('plan_id', $id)->update(['plan' => $data['name']]);
             }
             $this->db()->table('plan_limits')->upsert(array_map(fn (string $key, ?int $value): array => ['plan_id' => $id, 'key' => $key, 'value' => $value], array_keys($data['limits']), $data['limits']), ['plan_id', 'key'], ['value']);
         });

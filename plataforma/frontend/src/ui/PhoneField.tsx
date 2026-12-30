@@ -1,6 +1,6 @@
 import { useId } from 'react';
 
-import { countries } from '../countries';
+import { countries, country as usual } from '../countries';
 
 /** Un teléfono con su país. Sin el país nadie puede escribirle por WhatsApp, y con el equivocado le llega a otra persona. */
 export function PhoneField({
@@ -13,6 +13,7 @@ export function PhoneField({
 }: {
   label: string;
   value: string;
+  /** Vacío: uno de antes, que no dice de qué país es. No se le inventa: se elige, o se escribe otro. */
   country: string;
   error?: string | undefined;
   autoComplete?: string;
@@ -34,6 +35,7 @@ export function PhoneField({
             onChange={(e) => onChange({ phone: value, country: e.target.value })}
             className="bg-surface border-muted min-h-12 w-36 shrink-0 rounded-xl max-sm:w-28 border px-2"
           >
+            {country === '' && <option value="">País</option>}
             {Object.entries(countries).map(([code, [name, prefix]]) => (
               <option key={code} value={code}>
                 +{prefix} {name}
@@ -49,7 +51,7 @@ export function PhoneField({
           value={value}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
-          onChange={(e) => onChange({ phone: e.target.value, country })}
+          onChange={(e) => onChange({ phone: e.target.value, country: country || usual() })}
           className={`bg-surface min-h-12 w-full min-w-0 rounded-xl border px-4 ${error ? 'border-bad' : 'border-muted'}`}
         />
       </div>

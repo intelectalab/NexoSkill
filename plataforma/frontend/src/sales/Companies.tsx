@@ -3,6 +3,7 @@ import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
+import { phoneCountry } from '../countries';
 import { day, plainDay } from '../dates';
 import { Tag } from '../participation/common';
 import { Pager } from '../support/Tabs';
@@ -15,6 +16,7 @@ import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
+import { PhoneField } from '../ui/PhoneField';
 import { Select } from '../ui/Select';
 import { TextArea } from '../ui/TextArea';
 import { useLoad } from '../ui/useLoad';
@@ -33,7 +35,7 @@ import {
 } from './api';
 import { EnrollWorkers } from './EnrollWorkers';
 import { texts as moduleTexts } from './moduleTexts';
-import { byHand, methods, texts } from './texts';
+import { byHandHere, methods, texts } from './texts';
 
 const t = texts.company;
 const m = moduleTexts.company;
@@ -601,16 +603,18 @@ function Edit({
     tax_id: company?.tax_id ?? '',
     email: company?.email ?? '',
     phone: company?.phone ?? '',
+    phone_country: phoneCountry(company?.phone, company?.phone_full),
     contacts: (company?.contacts ?? []).map((c) => ({
       name: c.name,
       job: c.job ?? '',
       email: c.email ?? '',
       phone: c.phone ?? '',
+      phone_country: phoneCountry(c.phone, c.phone_full),
     })),
   });
   const form = useSubmit(async () => onDone(await companies.save(company?.id ?? null, draft)));
   const field = (
-    name: Exclude<keyof CompanyInput, 'contacts'>,
+    name: 'name' | 'tax_id' | 'email',
     label: string,
     maxLength: number,
     more = {},
@@ -632,7 +636,15 @@ function Edit({
         {field('name', t.name, 160)}
         {field('tax_id', t.taxId, 14, { inputMode: 'numeric' })}
         {field('email', t.email, 254, { type: 'email' })}
-        {field('phone', t.phone, 20, { type: 'tel' })}
+        <PhoneField
+          label={t.phone}
+          value={draft.phone}
+          country={draft.phone_country}
+          error={form.fields.phone}
+          onChange={(next) =>
+            setDraft((now) => ({ ...now, phone: next.phone, phone_country: next.country }))
+          }
+        />
         <ContactRows
           title={t.contacts}
           detail={t.contactsDetail}
@@ -687,7 +699,7 @@ function Settle({
           <>
             <Select
               label={texts.method}
-              options={{ '': texts.chooseMethod, ...byHand }}
+              options={{ '': texts.chooseMethod, ...byHandHere() }}
               value={method}
               error={form.fields.method}
               onChange={(e) => setMethod(e.target.value)}

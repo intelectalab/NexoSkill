@@ -19,6 +19,7 @@ import { TextEditor } from '../../ui/TextEditor';
 import { CertificateSettings } from '../../certificates/CourseCertificate';
 import { useMay } from '../../permissions';
 import { courses, type ItemType, type LinkShow } from '../api';
+import { isSeen } from '../Content';
 import { LinkCard } from '../LinkCard';
 import { PracticeFields } from '../PracticeFields';
 import { SlidesField } from '../SlidesField';
@@ -36,13 +37,24 @@ interface Props {
   /** Se está creando, no cambiando. */
   fresh: boolean;
   values: Values;
+  /** Lo que se pide antes de abrirlo, en frases. */
+  opens?: string[];
   /** Con una función cuando llega algo tarde, como un archivo: lo escrito entretanto no se pierde. */
   onChange: (change: (now: Values) => Partial<Values>) => void;
   errors: Record<string, string>;
 }
 
 /** Lo propio de cada tipo. Lo que tienen todos va a la derecha. */
-export function OwnFields({ courseId, type, kinder, fresh, values: v, onChange, errors }: Props) {
+export function OwnFields({
+  courseId,
+  type,
+  kinder,
+  fresh,
+  values: v,
+  opens,
+  onChange,
+  errors,
+}: Props) {
   const may = useMay('certificates.manage');
   const set = (next: Partial<Values>) => onChange(() => next);
   const details = (label: string, hint: string, maxLength = 5000) => (
@@ -56,19 +68,33 @@ export function OwnFields({ courseId, type, kinder, fresh, values: v, onChange, 
       error={errors.text}
     />
   );
+  const shows = (
+    <Select
+      label={t.show}
+      options={
+        // Salir del curso ya no se ofrece: queda donde se eligió antes
+        v.show === 'SAME' ? t.shows : Object.fromEntries(Object.entries(t.shows).slice(0, 3))
+      }
+      value={v.show}
+      onChange={(e) => set({ show: e.target.value as LinkShow })}
+    />
+  );
   switch (type) {
     case 'LABEL':
     case 'TEXT':
       return (
-        <TextEditor
-          size="full"
-          label={t.text}
-          rows={type === 'TEXT' ? 16 : 6}
-          maxLength={20000}
-          value={v.text}
-          onChange={(text) => set({ text })}
-          error={errors.text}
-        />
+        <>
+          <TextEditor
+            size="full"
+            label={t.text}
+            rows={type === 'TEXT' ? 16 : 6}
+            maxLength={20000}
+            value={v.text}
+            onChange={(text) => set({ text })}
+            error={errors.text}
+          />
+          {type === 'TEXT' && !kinder && shows}
+        </>
       );
     case 'LINK':
       return (
@@ -76,16 +102,7 @@ export function OwnFields({ courseId, type, kinder, fresh, values: v, onChange, 
           <LinkAddress courseId={courseId} v={v} onChange={onChange} error={errors.url} />
           {details(t.about, t.linkAbout)}
           <div className="grid gap-1">
-            <Select
-              label={t.show}
-              options={
-                v.show === 'SAME'
-                  ? t.shows
-                  : Object.fromEntries(Object.entries(t.shows).slice(0, 3))
-              }
-              value={v.show}
-              onChange={(e) => set({ show: e.target.value as LinkShow })}
-            />
+            {shows}
             {v.show !== 'TAB' && v.show !== 'SAME' && v.preview?.frames === false && (
               <p className="text-warn">{t.showRefused}</p>
             )}
@@ -113,6 +130,7 @@ export function OwnFields({ courseId, type, kinder, fresh, values: v, onChange, 
             />
           </div>
           {details(t.about, t.fileAbout)}
+          {v.file && isSeen(v.file) && !kinder && shows}
           <Check checked={v.download} onChange={(e) => set({ download: e.target.checked })}>
             {t.download}
           </Check>
@@ -203,6 +221,7 @@ export function OwnFields({ courseId, type, kinder, fresh, values: v, onChange, 
           value={v.quiz}
           onChange={(quiz) => set({ quiz })}
           window={v.rule}
+          opens={opens}
           errors={errors}
         />
       );

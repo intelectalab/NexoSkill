@@ -181,3 +181,11 @@ it('nadie más las ve, y lo contratado no se borra', function (): void {
         expect(fn () => DB::transaction($write))->toThrow(QueryException::class, 'permission denied');
     }
 });
+
+it('el teléfono de una empresa y de sus contactos guarda su país, y se conserva al cambiar otra cosa', function (): void {
+    $data = ['name' => 'Minera Sur', 'phone' => '+34 612 345 678', 'contacts' => [['name' => 'Iván', 'phone' => '300 123 4567', 'phone_country' => 'CO'], ['name' => 'Luz', 'phone' => '987654321']]];
+    $saved = $this->school->call('POST', '/sales/companies', $data)->assertCreated()->assertJsonPath('data.phone_full', '34612345678')->assertJsonPath('data.contacts.0.phone_full', '573001234567')->assertJsonPath('data.contacts.1.phone_full', '51987654321')->json('data');
+    app(TenantContext::class)->runForTenant($this->school->tenant, fn () => app(TenantContext::class)->elevate(fn () => DB::table('sales_companies_contacts')->where('company_id', $saved['id'])->where('name', 'Luz')->update(['phone_full' => null])));
+    $again = ['name' => 'Minera del Sur', 'phone' => $saved['phone'], 'contacts' => array_map(fn (array $c): array => ['name' => $c['name'], 'phone' => $c['phone']], $saved['contacts'])];
+    $this->school->call('PUT', "/sales/companies/{$saved['id']}", $again)->assertOk()->assertJsonPath('data.phone_full', '34612345678')->assertJsonPath('data.contacts.0.phone_full', '573001234567')->assertJsonPath('data.contacts.1.phone_full', null);
+});

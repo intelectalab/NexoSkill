@@ -4,12 +4,18 @@
  */
 export type Tree =
   | { type: 'number' | 'name'; text: string }
-  | { type: 'group' | 'root' | 'abs' | 'minus' | 'plusMinus'; of: Tree }
+  | {
+      type: 'group' | 'root' | 'abs' | 'floor' | 'ceil' | 'factorial' | 'minus' | 'plusMinus';
+      of: Tree;
+    }
   | { type: 'call'; name: string; of: Tree }
-  | { type: 'fraction' | 'power'; of: Tree; by: Tree }
+  | { type: 'fraction' | 'power' | 'comb' | 'mod'; of: Tree; by: Tree }
   | { type: 'join'; sign: string; of: Tree; by: Tree };
 
 const FUNCTIONS = 'asin acos atan sqrt sin sen cos tan log exp abs ln'.split(' ');
+/** Solo cuentan si las sigue un paréntesis: «mod» suelto es m·o·d. Las dos últimas llevan dos datos: mod(7, 3) */
+const CALLED = 'asinh acosh atanh sinh senh cosh tanh floor ceil factorial mod comb'.split(' ');
+const PAIRED = ['mod', 'comb'];
 const SYMBOLS: Record<string, string> = {
   '²': '^2',
   '³': '^3',
@@ -26,10 +32,21 @@ function tokens(text: string): string[] | null {
   const clean = text.replace(/\*\*|[²³·×÷−π√]/g, (s) => SYMBOLS[s] ?? s);
   const out: string[] = [];
   const token = /\s*(\d+(?:[.,]\d+)?|[A-Za-z]'{1,3}|r\d(?!\d)|[A-Za-z]+|[-+*/^()±])/y;
-  while (token.lastIndex < clean.trimEnd().length) {
-    const found = token.exec(clean)?.[1];
+  // Entre los dos datos de una función la coma separa: no es la de un decimal
+  const inPair = /\s*(\d+(?:\.\d+)?|r\d(?!\d)|[A-Za-z]+|[-+*/^()±,])/y;
+  const pairs: boolean[] = [];
+  let from = 0;
+  while (from < clean.trimEnd().length) {
+    const reader = pairs.at(-1) ? inPair : token;
+    reader.lastIndex = from;
+    const found = reader.exec(clean)?.[1];
     if (found === undefined) return null;
-    const read = /^[A-Za-z]{2,}$/.test(found) ? words(found) : [found];
+    from = reader.lastIndex;
+    if (found === '(') pairs.push(PAIRED.includes(out.at(-1) ?? ''));
+    if (found === ')') pairs.pop();
+    const read = /^[A-Za-z]{2,}$/.test(found)
+      ? words(found, /^\s*\(/.test(clean.slice(from)))
+      : [found];
     // Cuatro letras sueltas seguidas son una palabra, como «área» o «integral», y no un producto
     if (read.filter((word) => /^[A-Za-z]$/.test(word)).length > 3) return null;
     out.push(...read);
@@ -38,10 +55,13 @@ function tokens(text: string): string[] | null {
 }
 
 /** «xsin» es x por sin. */
-function words(text: string): string[] {
+function words(text: string, isCalled: boolean): string[] {
   const out: string[] = [];
   for (let rest = text; rest !== '';) {
-    const known = [...FUNCTIONS, 'pi'].find((k) => rest.startsWith(k)) ?? rest.charAt(0);
+    const known =
+      (isCalled ? CALLED.find((k) => rest === k) : undefined) ??
+      [...FUNCTIONS, 'pi'].find((k) => rest.startsWith(k)) ??
+      rest.charAt(0);
     out.push(known);
     rest = rest.slice(known.length);
   }
@@ -68,7 +88,7 @@ export function readFormula(text: string): Tree | null {
   };
   const term = (): Tree => {
     let tree = signed();
-    for (let sign = next(); sign !== undefined && !'+-±)^'.includes(sign); sign = next()) {
+    for (let sign = next(); sign !== undefined && !'+-±)^,'.includes(sign); sign = next()) {
       if (sign === '/') {
         at++;
         tree = { type: 'fraction', of: bare(tree), by: bare(signed()) };
@@ -96,13 +116,20 @@ export function readFormula(text: string): Tree | null {
   };
   const atom = (): Tree => {
     const token = list[at++];
-    if (token === undefined || /^[-+*/^)±]$/.test(token)) throw new Error();
+    if (token === undefined || /^[-+*/^)±,]$/.test(token)) throw new Error();
     if (token === '(') return { type: 'group', of: closed() };
     if (/^\d/.test(token)) return { type: 'number', text: token };
-    if (!FUNCTIONS.includes(token))
+    if (![...FUNCTIONS, ...CALLED].includes(token))
       return { type: 'name', text: token === 'pi' ? 'π' : token.replace(/'/g, '′') };
     if (list[at++] !== '(') throw new Error();
+    if (token === 'mod' || token === 'comb') {
+      const first = sum();
+      if (list[at++] !== ',') throw new Error();
+      return { type: token, of: first, by: closed() };
+    }
     const of = closed();
+    if (token === 'floor' || token === 'ceil' || token === 'factorial') return { type: token, of };
+    if (token === 'senh') return { type: 'call', name: 'sinh', of };
     if (token === 'sqrt') return { type: 'root', of };
     if (token === 'abs') return { type: 'abs', of };
     if (token === 'exp') return { type: 'power', of: { type: 'name', text: 'e' }, by: of };

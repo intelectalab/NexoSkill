@@ -64,6 +64,11 @@ export function TeamTasks() {
       ))}
     </ul>
   );
+  const add = (
+    <Button disabled={clients === null} onClick={() => setAdding(true)}>
+      {t.add}
+    </Button>
+  );
   return (
     <section className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
@@ -71,9 +76,7 @@ export function TeamTasks() {
           <PageTitle>{t.title}</PageTitle>
           <PageNote>{t.about}</PageNote>
         </div>
-        <Button disabled={clients === null} onClick={() => setAdding(true)}>
-          {t.add}
-        </Button>
+        {add}
       </header>
       <div role="group" aria-label={t.show} className="flex flex-wrap gap-2">
         {(Object.keys(kinds) as (keyof typeof kinds)[]).map((k) => (
@@ -103,7 +106,7 @@ export function TeamTasks() {
           ];
           return (
             <>
-              {open.length === 0 && <Empty>{t.none}</Empty>}
+              {open.length === 0 && <Empty action={add}>{t.none}</Empty>}
               {groups
                 .filter(([, tasks]) => tasks.length > 0)
                 .map(([name, tasks]) => (

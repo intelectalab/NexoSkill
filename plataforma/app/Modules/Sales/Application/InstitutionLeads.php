@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Modules\Sales\Application;
 
+use App\Modules\Files\Application\Contracts\TextFiles;
+use App\Modules\Identity\Application\Contracts\AuditTrail;
 use App\Modules\Identity\Application\Contracts\OwnFields;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Modules\Sales\Domain\Events\LeadNeedsStaff;
 use App\Modules\Tenancy\Application\Contracts\LocalMoney;
+use App\Modules\Tenancy\Application\Contracts\MailBrand;
 use App\Shared\Leads\LeadSide;
 use App\Shared\Outbox\Outbox;
 use App\Shared\Tenancy\TenantContext;
@@ -19,7 +22,7 @@ use stdClass;
 /** Los prospectos de una institución. NexoSkill no los ve. */
 final readonly class InstitutionLeads implements LeadSide
 {
-    public function __construct(private TenantContext $context, private StudentDirectory $people, private Outbox $outbox, private OwnFields $fields) {}
+    public function __construct(private TenantContext $context, private StudentDirectory $people, private Outbox $outbox, private OwnFields $fields, private TextFiles $files, private AuditTrail $audit) {}
 
     public function db(): Connection
     {
@@ -84,10 +87,29 @@ final readonly class InstitutionLeads implements LeadSide
             ->orderBy('title')->limit(1000)->get()->map(fn (stdClass $p): array => ['id' => $p->id, 'title' => $p->title, 'bundle' => $p->bundle])->all());
     }
 
-    /** Publicidad: con el logo de la institución, su formato y cómo darse de baja. */
     public function advertise(string $email, string $subject, string $body, string $leave): void
     {
         $this->send($email, $subject, $body, ['leave' => $leave]);
+    }
+
+    public function share(array $images): void
+    {
+        $this->files->share($images);
+    }
+
+    public function home(): string
+    {
+        return MailBrand::now()->home;
+    }
+
+    public function leaving(): string
+    {
+        return 'leads.leave';
+    }
+
+    public function campaignSent(string $id, string $name, int $count): void
+    {
+        $this->audit->note('sale.campaign_sent', 'campaign', $id, ['name' => $name, 'count' => (string) $count]);
     }
 
     public function mail(string $email, string $subject, string $body): void

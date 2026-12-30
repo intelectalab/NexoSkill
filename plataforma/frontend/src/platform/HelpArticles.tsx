@@ -35,6 +35,9 @@ export function HelpArticles() {
   const [data, error, set] = useLoad(api.help, 'help');
   const [who, setWho] = useState<Role | ''>('');
   const [open, setOpen] = useState<HelpArticle | null>(null);
+  const add = (
+    <Button onClick={() => setOpen({ ...blank, roles: [who || 'STUDENT'] })}>{t.add}</Button>
+  );
   return (
     <main className="page-frame grid grid-cols-[minmax(0,1fr)] gap-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
@@ -42,7 +45,7 @@ export function HelpArticles() {
           <PageTitle>{t.title}</PageTitle>
           <PageNote>{t.about}</PageNote>
         </div>
-        <Button onClick={() => setOpen({ ...blank, roles: [who || 'STUDENT'] })}>{t.add}</Button>
+        {add}
       </header>
       <div className="max-w-xs">
         <Select
@@ -56,7 +59,7 @@ export function HelpArticles() {
         {(all) => {
           const list = all.filter((a) => who === '' || a.roles.includes(who));
           return list.length === 0 ? (
-            <Empty>{t.none}</Empty>
+            <Empty action={add}>{t.none}</Empty>
           ) : (
             <ul className="sheet divide-line divide-y">
               {list.map((a) => (

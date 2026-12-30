@@ -1,5 +1,5 @@
 import { ExternalLink } from 'lucide-react';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
@@ -8,21 +8,30 @@ import { texts } from './texts';
 
 const t = texts.learn;
 
-/** Un enlace, como lo decidió el docente. Si el sitio no se deja mostrar aquí, siempre queda cómo abrirlo aparte. */
+/**
+ * Un enlace, un archivo o un texto, como lo decidió el docente. Si un sitio no se deja mostrar aquí, siempre queda cómo
+ * abrirlo aparte.
+ */
 export function LinkOpener({
   url,
   title,
   show,
-  refused,
+  refused = false,
+  children,
 }: {
   url: string;
   title: string;
   show: LinkShow;
   /** El sitio prohíbe que se le muestre dentro de otra página. */
-  refused: boolean;
+  refused?: boolean;
+  /** Lo que se ve, si no es otro sitio. */
+  children?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const inside = (show === 'PAGE' || show === 'WINDOW') && !refused && url.startsWith('https://');
+  const inside =
+    (show === 'PAGE' || show === 'WINDOW') &&
+    !refused &&
+    (children !== undefined || url.startsWith('https://'));
   const apart = (
     <a
       href={url}
@@ -45,7 +54,9 @@ export function LinkOpener({
     />
   );
   if (inside && show === 'PAGE')
-    return (
+    return children !== undefined ? (
+      children
+    ) : (
       <div className="grid w-full justify-items-start gap-1">
         {frame('h-[70dvh]')}
         {apart}
@@ -57,10 +68,12 @@ export function LinkOpener({
         <Button onClick={() => setOpen(true)}>{t.openWindow}</Button>
         {open && (
           <Dialog title={title} size="wide" onClose={() => setOpen(false)}>
-            <div className="grid justify-items-start gap-1">
-              {frame('h-[70dvh]')}
-              {apart}
-            </div>
+            {children ?? (
+              <div className="grid justify-items-start gap-1">
+                {frame('h-[70dvh]')}
+                {apart}
+              </div>
+            )}
           </Dialog>
         )}
       </>
@@ -74,7 +87,8 @@ export function LinkOpener({
         rel="noopener noreferrer"
         className="bg-brand text-on-brand flex min-h-12 items-center gap-2 rounded-full px-6 font-semibold no-underline"
       >
-        {here ? t.openHere : t.openLink} <ExternalLink aria-hidden="true" className="size-5" />
+        {here ? t.openHere : children === undefined ? t.openLink : t.openApart}{' '}
+        <ExternalLink aria-hidden="true" className="size-5" />
       </a>
       <p className="text-muted text-[0.9375rem]">{here ? t.linkHere : t.linkNote}</p>
     </>

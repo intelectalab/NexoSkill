@@ -13,6 +13,9 @@ use App\Modules\Questions\Domain\Units;
 /** Un número con su unidad: se escribe, se elige de una lista, o no lleva. */
 trait Amounts
 {
+    /** El margen es un porcentaje del resultado. Con «absolute», una cantidad en la unidad del docente. */
+    private const array USUAL_MARGIN = ['tolerance_type' => 'percent'];
+
     /** @return array<string, list<string>> */
     private static function amountRules(string $at = ''): array
     {
@@ -21,7 +24,8 @@ trait Amounts
             "{$at}unit" => ['nullable', 'string', 'max:30'],
             "{$at}others" => ['nullable', 'array', 'list', 'max:5'],
             "{$at}others.*" => ['required', 'string', 'max:30'],
-            "{$at}tolerance" => ['nullable', 'numeric', 'between:0,50'],
+            "{$at}tolerance" => ['nullable', 'numeric', 'between:0,1000000000'],
+            "{$at}tolerance_type" => ['nullable', 'in:absolute,percent'],
         ];
     }
 
@@ -32,13 +36,14 @@ trait Amounts
             "{$at}formula.*" => 'Escribe cómo se calcula, o el número.',
             "{$at}unit.*" => 'La unidad admite hasta 30 letras.',
             "{$at}others.*" => 'Escribe la unidad, de hasta 30 letras. Admite hasta 5.',
-            "{$at}tolerance.*" => 'Un porcentaje de 0 a 50.',
+            "{$at}tolerance.*" => 'Escribe el margen con un número, sin signo menos.',
+            "{$at}tolerance_type.*" => 'Elige cómo se mide el margen.',
         ];
     }
 
     /**
      * @param  array<string, mixed>  $clean
-     * @return array{prompt: array<string, mixed>, secret: array{formula: string, unit: string, others: list<string>, tolerance: float}}
+     * @return array{prompt: array<string, mixed>, secret: array{formula: string, unit: string, others: list<string>, tolerance: float, tolerance_type?: string}}
      */
     private static function amount(array $clean, Ids $ids, string $at = ''): array
     {
@@ -53,11 +58,13 @@ trait Amounts
         self::distinct([$unit, ...$others], "{$at}others", 'Hay una unidad repetida.');
         $chips = array_map(fn (string $u): array => ['id' => $ids->next(), 'text' => $u], $others === [] ? [] : [$unit, ...$others]);
 
+        $margin = self::margin($clean, $at);
+
         return [
             'prompt' => ['unit' => $unit === '' ? 'none' : ($others === [] ? 'write' : 'choose'), 'units' => array_column(Ids::scrambled($chips), 'text')],
             'secret' => ['formula' => trim($clean['formula']), 'unit' => $unit,
                 // En el orden del docente: en el prompt van mezcladas con la correcta
-                'others' => $others, 'tolerance' => (float) ($clean['tolerance'] ?? 0)],
+                'others' => $others, ...$margin],
         ];
     }
 
@@ -68,7 +75,43 @@ trait Amounts
     private static function amountForm(array $secret): array
     {
         return ['formula' => $secret['formula'], 'unit' => $secret['unit'], 'others' => $secret['others'],
-            'tolerance' => $secret['tolerance'] == 0.0 ? '' : $secret['tolerance']];
+            ...self::marginForm($secret)];
+    }
+
+    /**
+     * @param  array<string, mixed>  $clean
+     * @return array{tolerance: float, tolerance_type?: string}
+     */
+    private static function margin(array $clean, string $at = ''): array
+    {
+        $tolerance = (float) ($clean['tolerance'] ?? 0);
+        $own = self::changed($clean, self::USUAL_MARGIN);
+        if ($own === [] && $tolerance > 50) {
+            self::fail("{$at}tolerance", 'Un porcentaje de 0 a 50.');
+        }
+
+        return $own === [] ? ['tolerance' => $tolerance] : ['tolerance' => $tolerance, 'tolerance_type' => 'absolute'];
+    }
+
+    /**
+     * @param  array<string, mixed>  $secret
+     * @return array<string, mixed>
+     */
+    private static function marginForm(array $secret): array
+    {
+        return ['tolerance' => $secret['tolerance'] == 0.0 ? '' : $secret['tolerance'], ...array_intersect_key($secret, self::USUAL_MARGIN)];
+    }
+
+    /**
+     * Cuánto se puede alejar del resultado. Lo último es solo el redondeo de la máquina.
+     *
+     * @param  array<string, mixed>  $secret
+     */
+    private static function allowed(float $expected, array $secret): float
+    {
+        $size = abs($expected);
+
+        return ($secret['tolerance_type'] ?? '') === 'absolute' ? $secret['tolerance'] + $size * 1e-9 + 1e-12 : $size * ($secret['tolerance'] / 100 + 1e-9) + 1e-12;
     }
 
     /**
@@ -118,7 +161,7 @@ trait Amounts
             return false;
         }
 
-        return array_any(self::amountsIn($secret['unit'], $given), fn (float $value): bool => abs($value - $expected) <= abs($expected) * ($secret['tolerance'] / 100 + 1e-9) + 1e-12);
+        return array_any(self::amountsIn($secret['unit'], $given), fn (float $value): bool => abs($value - $expected) <= self::allowed($expected, $secret));
     }
 
     /**

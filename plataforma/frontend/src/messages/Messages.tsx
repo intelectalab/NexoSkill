@@ -34,23 +34,24 @@ function All({ role }: { role: Role }) {
   const writes = useMay('messages.send');
   const [list, error] = useLoad((signal) => messages.list(signal), 'all');
   const [writing, setWriting] = useState(false);
+  const add = writes && (
+    <Button onClick={() => setWriting(true)}>
+      <PenLine aria-hidden="true" className="-ml-1 inline size-5" /> {t.create}
+    </Button>
+  );
   return (
     <section className="grid gap-6">
       <header className="grid gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <MenuTitle>{t.title}</MenuTitle>
-          {writes && (
-            <Button onClick={() => setWriting(true)}>
-              <PenLine aria-hidden="true" className="-ml-1 inline size-5" /> {t.create}
-            </Button>
-          )}
+          {add}
         </div>
         <p className="text-muted text-lg">{t.about[role]}</p>
       </header>
       <Loaded value={list} error={error}>
         {(all) =>
           all.length === 0 ? (
-            <Empty>{t.empty}</Empty>
+            <Empty action={add}>{t.empty}</Empty>
           ) : (
             <ul className="sheet divide-line divide-y">
               {all.map((m) => (

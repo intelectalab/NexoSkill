@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { plainDay, when } from '../dates';
 import { asApiError } from '../http';
@@ -17,6 +17,7 @@ import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import type { CrmSetup, LeadChange, LeadsApi, NoteKind, OpenLead } from './api';
 import { DataForm } from './DataForm';
+import { type Aim, FirstSteps } from './FirstSteps';
 import { Form } from './Form';
 import { Lost } from './Lost';
 import { NextTag, titleOf, underOf } from './look';
@@ -44,6 +45,7 @@ export function LeadCard({
   setup,
   whose,
   makeClient,
+  first = false,
   onChanged,
   onClose,
 }: {
@@ -52,6 +54,8 @@ export function LeadCard({
   setup: CrmSetup;
   whose: Whose;
   makeClient: MakeClient | null;
+  /** Es el primero que se registra: se señala qué datos mueven el tablero. */
+  first?: boolean;
   onChanged: () => void;
   onClose: () => void;
 }) {
@@ -74,6 +78,13 @@ export function LeadCard({
     }
   };
   const done = () => setDoing(null);
+  const [guiding, setGuiding] = useState(first);
+  const [aim, setAim] = useState<{ what: Aim } | null>(null);
+  const page = useRef<HTMLDivElement>(null);
+  // Cada vez que se toca, también si ya se estaba en esa pestaña
+  useEffect(() => {
+    if (aim) page.current?.querySelector<HTMLElement>(`[data-aim="${aim.what}"] input`)?.focus();
+  }, [aim]);
   const chat = lead?.phone && !lead.no_contact ? whatsappUrl(lead.phone_full ?? lead.phone) : null;
   const stage = setup.stages.find((s) => s.id === lead?.stage_id);
   const closed = stage?.kind === 'WON' || stage?.kind === 'LOST';
@@ -101,7 +112,7 @@ export function LeadCard({
     <Dialog title={lead ? titleOf(lead, whose) : texts.title} size="side" onClose={onClose}>
       <Loaded value={lead} error={error}>
         {(shown) => (
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+          <div ref={page} className="grid grid-cols-[minmax(0,1fr)] gap-5">
             <p className="text-muted -mt-3 break-words">
               {[
                 underOf(shown, whose),
@@ -161,6 +172,17 @@ export function LeadCard({
               )}
             </div>
             <About lead={shown} whose={whose} path={api.path} won={stage?.kind === 'WON'} />
+            {guiding && (
+              <FirstSteps
+                lead={shown}
+                onAim={(what) => {
+                  if (what === 'next') return setDoing('next');
+                  setTab(what === 'amount' ? 'data' : 'activity');
+                  setAim({ what });
+                }}
+                onClose={() => setGuiding(false)}
+              />
+            )}
             {problem && <Notice>{problem}</Notice>}
             <Tabs
               label={titleOf(shown, whose)}
@@ -171,7 +193,7 @@ export function LeadCard({
             />
             {tab === 'activity' && (
               <>
-                <div className="grid gap-4 sm:grid-cols-3">
+                <div data-saved className="grid gap-4 sm:grid-cols-3">
                   <Select
                     label={t.stage}
                     options={Object.fromEntries(setup.stages.map((s) => [s.id, s.name]))}
@@ -193,16 +215,18 @@ export function LeadCard({
                     value={shown.owner_id ?? ''}
                     onChange={(e) => void change({ owner_id: e.target.value || null })}
                   />
-                  <Field
-                    key={shown.close_on}
-                    label={t.closeOn}
-                    type="date"
-                    defaultValue={shown.close_on ?? ''}
-                    onBlur={(e) => {
-                      if (e.target.value !== (shown.close_on ?? ''))
-                        void change({ close_on: e.target.value });
-                    }}
-                  />
+                  <div data-aim="close">
+                    <Field
+                      key={shown.close_on}
+                      label={t.closeOn}
+                      type="date"
+                      defaultValue={shown.close_on ?? ''}
+                      onBlur={(e) => {
+                        if (e.target.value !== (shown.close_on ?? ''))
+                          void change({ close_on: e.target.value });
+                      }}
+                    />
+                  </div>
                 </div>
                 {!closed && (
                   <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -241,7 +265,7 @@ export function LeadCard({
             )}
             {tab === 'contacts' && (
               <Contacts
-                parts={whose !== 'platform'}
+                parts
                 items={shown.contacts}
                 save={(row, draft) => api.put(id, 'contacts', row, draft)}
                 drop={(row) => api.drop(id, 'contacts', row)}

@@ -115,7 +115,7 @@ export const texts = {
     noChallenges: 'Todavía no hay retos.',
     noBadges: 'Todavía no hay insignias.',
     noTopics:
-      'Para crear un reto hace falta un tema con preguntas publicadas que se corrijan solas. Agrégalas en el banco de preguntas.',
+      'Para crear un reto hace falta una categoría con preguntas publicadas que se corrijan solas. Agrégalas en el banco de preguntas.',
     draft: 'Borrador',
     paused: 'En pausa',
     few: 'Faltan preguntas',
@@ -137,9 +137,9 @@ export const texts = {
   form: {
     name: 'Nombre',
     description: 'Descripción (opcional)',
-    topics: 'Temas, hasta 4',
-    search: 'Buscar tema',
-    noResults: 'Ningún tema coincide.',
+    topics: 'Categorías, hasta 4',
+    search: 'Buscar categoría',
+    noResults: 'Ninguna categoría coincide.',
     level: 'Nivel',
     questions: 'Preguntas',
     questionsHint: 'De 3 a 20.',

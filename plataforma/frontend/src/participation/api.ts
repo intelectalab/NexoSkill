@@ -321,6 +321,8 @@ export interface VideoState {
   no_skip: boolean;
   captions?: string | null;
   min?: number | null;
+  /** Si pide una nota: con cuánto se completa y su mejor resultado, de 0 a 100. */
+  pass?: { needed: number; got: number | null } | null;
   open: boolean;
   last: number;
   max: number;
@@ -360,6 +362,7 @@ export const readList = <T>(kind: 'survey' | 'glossary', course: string, file: F
 };
 
 export const video = {
+  again: (room: Room) => send<VideoState>('POST', `${room}/again`),
   progress: (room: Room, second: number, ended: boolean) =>
     send<{ done: boolean }>('PUT', `${room}/progress`, { second, ended }),
   answer: (room: Room, pause: string, key: string, response: unknown) =>

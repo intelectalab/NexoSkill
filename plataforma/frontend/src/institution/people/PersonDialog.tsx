@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { phoneCountry } from '../../countries';
 import { useMay } from '../../permissions';
 import { Button } from '../../ui/Button';
 import { Dialog } from '../../ui/Dialog';
@@ -48,6 +49,7 @@ export function PersonDialog({
     code: initial.code ?? '',
     birth_date: initial.birth_date ?? '',
     phone: initial.phone ?? '',
+    phone_country: phoneCountry(initial.phone, initial.phone_full),
     document_type: initial.document_type ?? 'DNI',
     document_number: initial.document_number ?? '',
     own: initial.own,

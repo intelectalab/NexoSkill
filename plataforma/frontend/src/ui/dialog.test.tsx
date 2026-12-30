@@ -62,6 +62,26 @@ it('con algo escrito pregunta antes de descartar', async () => {
   expect(onClose).toHaveBeenCalledOnce();
 });
 
+it('lo que se guarda al elegirlo no se pregunta al cerrar', async () => {
+  const onClose = vi.fn();
+  render(
+    <Dialog title="Ficha" onClose={onClose}>
+      <div data-saved>
+        <label>
+          Etapa
+          <select>
+            <option>Nuevo</option>
+            <option>Contactado</option>
+          </select>
+        </label>
+      </div>
+    </Dialog>,
+  );
+  await userEvent.selectOptions(screen.getByLabelText('Etapa'), 'Contactado');
+  await userEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+  expect(onClose).toHaveBeenCalledOnce();
+});
+
 it('un botón apagado dice por qué, y al tocar el motivo se llega al campo que falta', async () => {
   const page = (level: string) => (
     <form>

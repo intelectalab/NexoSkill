@@ -275,7 +275,7 @@ function Questions({
   onWritten: () => void;
 }) {
   const { ai = false } = useContext(TemplateContext);
-  const [written, setWritten] = useState(0);
+  const [written, setWritten] = useState<{ all: number; drafts: number } | null>(null);
   const [page, setPage] = useState<QuestionPage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [asking, setAsking] = useState<Asking | null>(choosing ? { kind: 'gallery' } : null);
@@ -352,7 +352,12 @@ function Questions({
             <Upload aria-hidden="true" className="-ml-1 inline size-5" /> {texts.import.open}
           </Button>
           {(page?.meta.total ?? 0) > 0 && (
-            <Button look="plain" onClick={() => setExporting(true)}>
+            <Button
+              look="plain"
+              disabled={bank.can_export === false}
+              reason={bank.can_export === false && texts.export.notInPlan}
+              onClick={() => setExporting(true)}
+            >
               <Download aria-hidden="true" className="-ml-1 inline size-5" /> {texts.export.open}
             </Button>
           )}
@@ -363,9 +368,9 @@ function Questions({
           )}
         </PageActions>
       )}
-      {written > 0 && (
+      {written && (
         <p role="status" className="bg-ok-soft rounded-xl p-4">
-          {aiTexts.write.done(written)}
+          {aiTexts.write.done(written.all, written.drafts)}
         </p>
       )}
       <div className="grid grid-cols-2 items-end gap-3 lg:grid-cols-[2fr_1fr_1fr_1fr] max-lg:[&>:first-child]:col-span-2">
@@ -550,7 +555,10 @@ function Questions({
           onClose={() => setAsking(null)}
           onSaved={(saved) => {
             setAsking(null);
-            setWritten(saved.length);
+            setWritten({
+              all: saved.length,
+              drafts: saved.filter((q) => q.published === false).length,
+            });
             onWritten();
             change({});
             reload();

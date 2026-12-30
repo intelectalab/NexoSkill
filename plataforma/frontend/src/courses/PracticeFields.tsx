@@ -1,5 +1,6 @@
 import { texts as questions } from '../questions/texts';
 import type { Level } from '../questions/api';
+import { categoryPath } from '../questions/categories';
 import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
 import { useLoad } from '../ui/useLoad';
@@ -13,7 +14,7 @@ export interface PracticeChoice {
   level: Level | null;
 }
 
-/** De qué tema y en qué nivel. Solo salen los que hoy tienen preguntas. */
+/** De qué categoría y en qué nivel. Solo salen las que hoy tienen preguntas. */
 export function PracticeFields({
   courseId,
   value,
@@ -46,7 +47,7 @@ export function PracticeFields({
         label={t.topic}
         options={{
           '': t.choose,
-          ...Object.fromEntries(topics.map((x) => [x.id, `${x.title} · ${x.unit}`])),
+          ...Object.fromEntries(topics.map((x) => [x.id, categoryPath(x)])),
         }}
         value={value.topic}
         onChange={(e) => {

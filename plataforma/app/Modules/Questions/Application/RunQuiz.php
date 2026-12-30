@@ -133,7 +133,7 @@ final readonly class RunQuiz
                 }
             }
             $picks = $config['picks'] ?? [];
-            $hands = $this->pool->hand($courseId, $picks, array_keys($points));
+            $hands = $this->pool->hand($courseId, $picks, array_keys($points), games: ($config['behaviour'] ?? '') === 'IMMEDIATE');
             foreach ($hands as $k => $hand) {
                 if (count($hand) < $picks[$k]['count']) {
                     self::refuse('NOT_ENOUGH_QUESTIONS', 'Este examen se quedó sin preguntas suficientes. Avísale a tu docente.');

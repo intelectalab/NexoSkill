@@ -81,6 +81,7 @@ export const texts = {
     detail: 'Cuántos terminaron cada cosa, en el orden del curso. Toca una para ver quiénes.',
     unpublished: 'Publica el curso para ver su informe.',
     noStudents: 'Este curso todavía no tiene alumnos.',
+    noneLikeThat: 'Ningún alumno con lo que elegiste.',
     noItems: 'Este curso todavía no tiene contenido.',
     done: (n: number, total: number) => `${String(n)} de ${String(total)}`,
     drop: (n: number) =>
@@ -169,6 +170,7 @@ export const texts = {
     groups: 'Una sección al lado de otra',
     students: 'Alumnos',
     progress: 'Avance',
+    days: 'Días en terminar',
     file: 'secciones-del-curso.csv',
     groupHead: [
       'Sección',
@@ -178,6 +180,7 @@ export const texts = {
       'Aprobaron',
       'Con nota',
       'Con certificado',
+      'Días en terminar',
     ],
   },
   rhythm: {
@@ -185,6 +188,11 @@ export const texts = {
     period: 'Periodo',
     periods: { '30': 'Últimos 30 días', '90': 'Últimos 90 días', '180': 'Últimos 6 meses' },
     finished: 'Actividades terminadas',
+    took: (n: number) =>
+      n === 1
+        ? 'La mitad de quienes terminaron el curso lo hizo en un día.'
+        : `La mitad de quienes terminaron el curso tardó ${String(n)} días o menos.`,
+    unfinished: 'Todavía nadie terminó el curso.',
     visits: 'A qué hora entran los alumnos',
   },
   compare: {
@@ -204,6 +212,10 @@ export const texts = {
     passing: 'Aprobaron',
     mean: 'Promedio',
     certified: 'Certificados',
+    days: 'Días en terminar',
+    choose: (name: string) => `Elegir ${name}`,
+    only: (n: number) => `Comparar solo estos ${String(n)}`,
+    every: 'Ver todos los cursos',
     none: 'Ningún curso con lo que elegiste.',
     total: (n: number) => (n === 1 ? '1 curso' : `${String(n)} cursos`),
     file: 'cursos.csv',

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Shared\Leads;
 
 use App\Shared\Desk\TicketFlow;
+use App\Shared\Money\Country;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -47,10 +48,11 @@ final readonly class LeadBook
             'others' => $this->side->own() === null ? [] : $this->wished()->limit(100)->pluck('interest')->all(),
             'products' => $this->side->products(),
             'fields' => $this->side->own()?->all('LEAD') ?? [],
-            'campaigns' => $this->side->country() === null ? [] : $this->query()->whereNotNull('l.utm_campaign')->groupByRaw('lower(l.utm_campaign)')->orderByRaw('max(l.created_at) desc')->limit(100)->selectRaw('min(l.utm_campaign) AS campaign')->pluck('campaign')->all(),
+            'campaigns' => $this->query()->whereNotNull('l.utm_campaign')->groupByRaw('lower(l.utm_campaign)')->orderByRaw('max(l.created_at) desc')->limit(100)->selectRaw('min(l.utm_campaign) AS campaign')->pluck('campaign')->all(),
             'country' => $this->side->country(),
+            'countries' => $this->countries(),
             // Sin su país no se les puede escribir por WhatsApp
-            'unsure_phones' => $this->side->country() === null ? 0 : $this->unsure()->count(),
+            'unsure_phones' => $this->unsure()->count(),
             'tags' => $this->query()->selectRaw('DISTINCT unnest(l.tags) AS tag')->orderBy('tag')->limit(200)->pluck('tag')->all(),
             'views' => $this->views(),
             'summary' => $this->summary(),
@@ -115,8 +117,24 @@ final readonly class LeadBook
             'months' => array_values($months->map(fn (int|string $m): array => ['month' => $m === '' ? null : (string) $m, 'open' => (string) ($open[$m]->open ?? '0'), 'likely' => (string) ($open[$m]->likely ?? '0'), 'count' => (int) ($open[$m]->n ?? 0), 'won' => (string) ($won[$m] ?? '0')])->all()),
             'stages' => array_values(array_map(fn (stdClass $s): array => ['id' => $s->id, 'name' => $s->name, 'days' => isset($times[$s->id]) ? (float) $times[$s->id] : null], array_filter($this->stages->all(), fn (stdClass $s): bool => ! in_array($s->kind, ['WON', 'LOST'], true)))),
             'others' => $this->side->own() === null ? [] : array_values($this->wished()->limit(15)->get()->map(fn (stdClass $o): array => ['name' => $o->interest, 'count' => (int) $o->n])->all()),
+            'campaigns' => $this->campaigns($request),
             'sources' => array_values($closed->sortByDesc('won')->map(fn (stdClass $r): array => ['source' => $r->source, 'closed' => (int) $r->n, 'won' => (int) $r->won])->all()),
         ];
+    }
+
+    /**
+     * Qué trajo cada campaña en el último año: cuántos escribieron y cuántos terminaron comprando. En NexoSkill, también cuántas
+     * instituciones ya tienen su aula.
+     *
+     * @return list<array{name: string, count: int, won: int, clients: int|null}>
+     */
+    private function campaigns(Request $request): array
+    {
+        $platform = $this->side->tenantId() === null;
+        $found = $this->filtered($request)->select([])->whereNotNull('l.utm_campaign')->where('l.created_at', '>=', now()->subYear())->groupByRaw('lower(l.utm_campaign)')
+            ->selectRaw("min(l.utm_campaign) AS name, count(*) AS n, count(*) FILTER (WHERE s.kind = 'WON') AS won, ".($platform ? 'count(DISTINCT l.client_id)' : 'null::int').' AS clients')->orderByDesc('n')->orderBy('name')->limit(30)->get();
+
+        return array_values($found->map(fn (stdClass $c): array => ['name' => $c->name, 'count' => (int) $c->n, 'won' => (int) $c->won, 'clients' => $c->clients === null ? null : (int) $c->clients])->all());
     }
 
     /** @return array<string, mixed> la ficha, con su actividad de lo último a lo primero */
@@ -130,8 +148,8 @@ final readonly class LeadBook
             'message' => $lead->message, 'origin' => $lead->origin ?? null, 'ruc' => $lead->ruc, 'city' => $lead->city, 'uses_now' => $lead->uses_now, 'consented' => $lead->consented_at !== null, 'lost_reason' => $lead->lost_reason,
             'notes' => $of('notes')->orderByDesc('x.created_at')->limit(200)->get()->map(fn (stdClass $n): array => ['id' => $n->id, 'kind' => $n->kind, 'minutes' => $n->minutes, 'author' => $n->author, 'body' => $n->body, 'at' => $n->created_at])->all(),
             'tasks' => $of('tasks')->orderByRaw('x.done_at DESC NULLS FIRST, x.due_on, x.due_time NULLS LAST')->limit(200)->get()->map(self::task(...))->all(),
-            'contacts' => $of('contacts')->orderBy('x.name')->get(['x.id', 'x.name', 'x.job', 'x.email', 'x.phone', ...($this->side->country() === null ? [] : ['x.part'])])->all(),
-            'company' => $lead->company ?? null, 'campaign' => array_filter(['source' => $lead->utm_source ?? null, 'medium' => $lead->utm_medium ?? null, 'campaign' => $lead->utm_campaign ?? null, 'content' => $lead->utm_content ?? null, 'term' => $lead->utm_term ?? null]) ?: null,
+            'contacts' => $of('contacts')->orderBy('x.name')->get(['x.id', 'x.name', 'x.job', 'x.email', 'x.phone', 'x.part', 'x.phone_full'])->all(),
+            'campaign' => array_filter(['source' => $lead->utm_source ?? null, 'medium' => $lead->utm_medium ?? null, 'campaign' => $lead->utm_campaign ?? null, 'content' => $lead->utm_content ?? null, 'term' => $lead->utm_term ?? null]) ?: null,
             'proposals' => $of('proposals')->orderByDesc('x.sent_on')->get(['x.id', 'x.title', 'x.amount', 'x.sent_on', 'x.valid_until', 'x.status', 'x.note'])->all(),
             'twins' => $this->twins($lead->email, $lead->phone, $lead->ruc, $id),
         ];
@@ -191,7 +209,7 @@ final readonly class LeadBook
     {
         return [
             'owner' => ['nullable', 'string', 'regex:/^(me|none|[0-9a-f-]{36})$/D'], 'stage' => ['nullable', 'uuid'], 'kind' => ['nullable', Rule::in(array_keys(self::KINDS))], 'source' => ['nullable', Rule::in(array_keys(self::SOURCES))],
-            'plan' => ['nullable', 'string', 'max:160'], 'tag' => ['nullable', 'string', 'max:30'], 'when' => ['nullable', Rule::in(self::WHEN)], 'q' => ['nullable', 'string', 'max:100'], 'campaign' => ['nullable', 'string', 'max:150'], 'job' => ['nullable', 'string', 'max:80'], 'own' => ['nullable', 'array', 'max:20'], 'own.*' => ['nullable', 'string', 'max:100'],
+            'plan' => ['nullable', 'string', 'max:160'], 'tag' => ['nullable', 'string', 'max:30'], 'when' => ['nullable', Rule::in(self::WHEN)], 'q' => ['nullable', 'string', 'max:100'], 'campaign' => ['nullable', 'string', 'max:150'], 'country' => ['nullable', Rule::in(Country::codes())], 'job' => ['nullable', 'string', 'max:80'], 'own' => ['nullable', 'array', 'max:20'], 'own.*' => ['nullable', 'string', 'max:100'],
         ];
     }
 
@@ -229,11 +247,10 @@ final readonly class LeadBook
             is_string($value) && trim($value) !== '' && Str::isUuid($field) && $query->whereExists(fn (Builder $v) => $v->from('own_values as v')->whereColumn('v.lead_id', 'l.id')->where('v.field_id', $field)->whereLike('v.value', '%'.addcslashes(trim($value), '%_\\').'%'));
         }
 
-        if (! $platform) {
-            $query->when($is('campaign') !== '', fn (Builder $q) => $q->whereRaw('lower(l.utm_campaign) = lower(?)', [$is('campaign')]))
-                // «gerente» encuentra a «Gerente de planta»: es el cargo de cualquiera de sus contactos
-                ->when($is('job') !== '', fn (Builder $q) => $q->whereExists(fn (Builder $c) => $c->from('sales_leads_contacts as j')->whereColumn('j.lead_id', 'l.id')->where('j.job', 'ilike', '%'.addcslashes($is('job'), '%_\\').'%')));
-        }
+        $query->when($is('campaign') !== '', fn (Builder $q) => $q->whereRaw('lower(l.utm_campaign) = lower(?)', [$is('campaign')]))
+            ->when($is('country') !== '', fn (Builder $q) => $q->whereRaw('l.phone_full ~ ?', [Country::pattern($is('country'))]))
+            // «gerente» encuentra a «Gerente de planta»: es el cargo de cualquiera de sus contactos
+            ->when($is('job') !== '', fn (Builder $q) => $q->whereExists(fn (Builder $c) => $c->from("{$this->side->table()}_contacts as j")->whereColumn('j.lead_id', 'l.id')->where('j.job', 'ilike', '%'.addcslashes($is('job'), '%_\\').'%')));
 
         return $query->when($is('stage') !== '', fn (Builder $q) => $q->where('l.stage_id', $is('stage')))
             ->when($platform && $is('kind') !== '', fn (Builder $q) => $q->where('l.kind', $is('kind')))
@@ -242,6 +259,15 @@ final readonly class LeadBook
             ->when($is('plan') !== '', fn (Builder $q) => $q->whereRaw($platform ? 'l.plan = ?' : 'lower(l.interest) = lower(?)', [$is('plan')]))
             ->when($is('tag') !== '', fn (Builder $q) => $q->whereRaw('? = ANY (l.tags)', [$is('tag')]))
             ->when($search !== '%%', fn (Builder $q) => $q->where(fn (Builder $w) => $w->where('l.name', 'ilike', $search)->orWhere('l.email', 'ilike', $search)->orWhere('l.phone', 'like', $search)->orWhere('l.interest', 'ilike', $search)->orWhere('l.ruc', 'like', $search)->when(! $platform, fn (Builder $c) => $c->orWhere('l.company', 'ilike', $search))));
+    }
+
+    /** @return list<string> de qué países son los teléfonos que hay */
+    private function countries(): array
+    {
+        // Con cuatro cifras basta para saberlo
+        $starts = $this->query()->whereNotNull('l.phone_full')->selectRaw('DISTINCT left(l.phone_full, 4) AS start')->pluck('start')->all();
+
+        return array_values(array_unique(array_filter(array_map(fn (mixed $start): ?string => Country::of((string) $start), $starts))));
     }
 
     /** Los que tienen teléfono y no se sabe de qué país es. */
@@ -317,8 +343,8 @@ final readonly class LeadBook
         $own = $this->side->own()?->of('LEAD', array_values($rows->pluck('id')->all())) ?? [];
 
         return array_values($rows->map(fn (stdClass $l): array => [
-            'first_name' => $l->first_name ?? $l->name, 'last_name' => $l->last_name ?? null, 'product' => $l->course_id ?? $l->bundle_id ?? null, 'own' => (object) ($own[$l->id] ?? []),
-            'id' => $l->id, 'name' => $l->name, 'email' => $l->email, 'phone' => $l->phone, 'phone_full' => $l->phone_full ?? null, 'interest' => $l->interest, 'size' => $l->size, 'source' => $l->source, 'kind' => $l->kind ?? null,
+            'first_name' => $l->first_name ?? $l->name, 'last_name' => $l->last_name ?? null, 'product' => $l->course_id ?? $l->bundle_id ?? $l->plan_id ?? null, 'own' => (object) ($own[$l->id] ?? []),
+            'id' => $l->id, 'name' => $l->name, 'email' => $l->email, 'phone' => $l->phone, 'phone_full' => $l->phone_full ?? null, 'interest' => $l->interest, 'company' => $l->company ?? null, 'size' => $l->size, 'source' => $l->source, 'kind' => $l->kind ?? null,
             'stage_id' => $l->stage_id, 'owner_id' => $l->owner_id, 'owner' => $l->owner_id === null ? null : ($staff[$l->owner_id] ?? 'Ya no atiende'), 'amount' => $l->amount, 'close_on' => $l->close_on, 'plan' => $l->plan,
             'tags' => TicketFlow::words($l->tags), 'no_contact' => $l->no_contact, 'client_id' => $l->client_id ?? null, 'trial_until' => $l->trial_until ?? null, 'at' => $l->created_at, 'last_at' => $l->last_at,
             'next' => $l->next_id === null ? null : ['id' => $l->next_id, 'kind' => $l->next_kind, 'title' => $l->next_title, 'on' => $l->next_on, 'time' => $l->next_time === null ? null : substr($l->next_time, 0, 5)],

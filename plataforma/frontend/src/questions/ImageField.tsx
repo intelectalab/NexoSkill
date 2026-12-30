@@ -354,6 +354,8 @@ export function Library({
 function FreeForm({ onTaken }: { onTaken: (image: LibraryImage) => void }) {
   const [picked, setPicked] = useState<FreeImage | null>(null);
   const [alt, setAlt] = useState('');
+  /** Salió del campo sin escribir qué se ve: se le avisa ahí mismo. */
+  const [passed, setPassed] = useState(false);
   const form = useSubmit(async () => {
     if (picked) onTaken(await images.takeFree(picked.key, alt));
   });
@@ -367,8 +369,10 @@ function FreeForm({ onTaken }: { onTaken: (image: LibraryImage) => void }) {
             hint={t.altHint}
             value={alt}
             maxLength={300}
+            required
             onChange={(e) => setAlt(e.target.value)}
-            error={form.fields.alt}
+            onBlur={() => setPassed(true)}
+            error={passed && alt.trim() === '' ? t.noAlt : form.fields.alt}
           />
           {form.message && <Notice>{form.fields.image ?? form.message}</Notice>}
           <Button
@@ -400,6 +404,7 @@ function AboutForm({
 }) {
   const [file, setFile] = useState<File | null>(first);
   const [cut, setCut] = useState(false);
+  const [passed, setPassed] = useState(false);
   const [about, setAbout] = useState<ImageData>({
     alt: editing?.alt ?? '',
     author: editing?.author ?? '',
@@ -464,8 +469,10 @@ function AboutForm({
         hint={t.altHint}
         value={about.alt}
         maxLength={300}
+        required
         onChange={(event) => set({ alt: event.target.value })}
-        error={e.alt}
+        onBlur={() => setPassed(true)}
+        error={passed && about.alt.trim() === '' ? t.noAlt : e.alt}
       />
       {editing?.free ? (
         <p className="text-muted">{t.freeOwner}</p>

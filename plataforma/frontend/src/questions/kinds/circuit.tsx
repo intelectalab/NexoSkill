@@ -11,6 +11,7 @@ import { Select } from '../../ui/Select';
 import { texts } from '../texts';
 import { AmountInput, type AmountPrompt, type Given } from './amount';
 import { CircuitDrawing, type Drawn, type ElementType, type Point } from './CircuitDrawing';
+import { marginField, MarginMore, type MarginType } from './choices';
 import { define, numberOrEmpty, removeAt, replaceAt, under } from './define';
 import { moved, Rows } from './rows';
 import { fixed, VariablesForm, type Varied } from './variables';
@@ -35,6 +36,7 @@ interface Part {
   unit: string;
   show_unit: boolean;
   tolerance: number | '';
+  tolerance_type?: MarginType;
   points: number | '';
 }
 interface Content extends Varied {
@@ -352,18 +354,7 @@ function PartForm({
           onChange={(e) => onChange({ points: numberOrEmpty(e.target.value) })}
           error={errors.points}
         />
-        {!isWave && (
-          <Field
-            label={texts.amount.tolerance}
-            type="number"
-            step="any"
-            min={0}
-            max={50}
-            value={value.tolerance}
-            onChange={(e) => onChange({ tolerance: numberOrEmpty(e.target.value) })}
-            error={errors.tolerance}
-          />
-        )}
+        {!isWave && marginField(value, onChange, errors.tolerance, texts.amount.toleranceHint)}
         {value.ask === 'own' && (
           <Field
             label={texts.amount.unit}
@@ -382,6 +373,13 @@ function PartForm({
         >
           {t.askUnit}
         </Check>
+      )}
+      {!isWave && (
+        <MarginMore
+          value={value.tolerance_type}
+          onChange={(tolerance_type) => onChange({ tolerance_type })}
+          error={errors.tolerance_type}
+        />
       )}
     </>
   );

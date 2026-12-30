@@ -14,7 +14,7 @@ import { useSubmit } from '../ui/useSubmit';
 import { eachPart, money, type SaleOrder, sales } from './api';
 import { texts as moduleTexts } from './moduleTexts';
 import { PlanTable } from './PlanTable';
-import { byHand, texts as t } from './texts';
+import { byHandHere, texts as t } from './texts';
 
 /** Una venta que se cobró fuera de la plataforma. */
 export function Register({
@@ -162,7 +162,7 @@ export function Register({
         )}
         <Select
           label={t.method}
-          options={{ '': t.chooseMethod, ...byHand }}
+          options={{ '': t.chooseMethod, ...byHandHere() }}
           value={draft.method}
           error={form.fields.method}
           onChange={(e) => change({ method: e.target.value })}

@@ -37,7 +37,10 @@ export interface FollowUp {
 }
 export interface CourseReport {
   published: boolean;
+  /** Todos los del curso. `students`: los que se miran. */
+  enrolled: number;
   students: number;
+  groups: Group[];
   items: {
     id: string;
     title: string;
@@ -67,9 +70,16 @@ export interface CompletionGrid {
   }[];
 }
 
-/** Qué parte se mira: una sección de alumnos y unas fechas. Vacío: todo. */
-export interface Scope {
+/** De quiénes: una sección, o los datos propios de la institución (id del dato → lo elegido). Vacío: todos. */
+export interface Whose {
   group: string;
+  own: Record<string, string>;
+}
+export const EVERYONE: Whose = { group: '', own: {} };
+export const isEveryone = ({ group, own }: Whose) =>
+  group === '' && !Object.values(own).some(Boolean);
+/** Y en qué fechas. */
+export interface Scope extends Whose {
   from: string;
   to: string;
 }
@@ -117,12 +127,15 @@ export interface GradesReport {
   students: number;
   progress: number;
   certified: number;
+  /** En cuántos días lo termina el alumno del medio. Null: nadie todavía. */
+  days: number | null;
   /** Null: el curso no califica nada. */
   grades: GradesSummary | null;
   groups: (Group & {
     students: number;
     progress: number;
     certified: number;
+    days: number | null;
     mean: string | null;
     graded: number;
     passing: number;
@@ -142,6 +155,7 @@ export interface ComparedCourse {
   graded: number;
   passing: number;
   certified: number;
+  days: number | null;
 }
 
 type Data<T> = { data: T };
@@ -149,7 +163,11 @@ const data = <T>({ data: value }: Data<T>) => value;
 
 /** Solo lo que se eligió. */
 const query = (values: object) => {
-  const chosen = Object.entries(values).filter(([, v]) => v !== '') as [string, string][];
+  const { own = {}, ...plain } = values as { own?: Whose['own'] };
+  const chosen = [
+    ...Object.entries(plain),
+    ...Object.entries(own).map(([id, v]) => [`own[${id}]`, v]),
+  ].filter(([, v]) => v !== '') as [string, string][];
   return chosen.length === 0 ? '' : `?${new URLSearchParams(chosen).toString()}`;
 };
 
@@ -164,10 +182,10 @@ export const reports = {
       `/courses/${id}/report/questions/${question}${query(scope)}`,
       { signal },
     ).then(data),
-  grades: (id: string, group: string, days: number, signal: AbortSignal) =>
+  grades: (id: string, scope: Whose | Scope, days: number, signal: AbortSignal) =>
     request<Data<GradesReport>>(
       'GET',
-      `/courses/${id}/report/grades${query({ group, days: String(days) })}`,
+      `/courses/${id}/report/grades${query({ ...scope, days: String(days) })}`,
       { signal },
     ).then(data),
   courses: (scope: { from: string; to: string }, signal: AbortSignal) =>
@@ -180,21 +198,11 @@ export const reports = {
     page: number,
     signal: AbortSignal,
     student = '',
-    own: Record<string, string> = {},
+    whose: Whose = EVERYONE,
   ) =>
     request<Data<FollowUp>>(
       'GET',
-      `/follow-up?${new URLSearchParams({
-        ...(course && { course }),
-        ...(student && { student }),
-        filter,
-        page: String(page),
-        ...Object.fromEntries(
-          Object.entries(own)
-            .filter(([, v]) => v)
-            .map(([id, v]) => [`own[${id}]`, v]),
-        ),
-      }).toString()}`,
+      `/follow-up${query({ course, student, filter, page: String(page), ...whose })}`,
       { signal },
     ).then(data),
   remindAll: (course: string, filter: Filter) =>
@@ -207,14 +215,18 @@ export const reports = {
       `/follow-up/people?${new URLSearchParams({ q }).toString()}`,
       { signal },
     ).then(data),
-  course: (id: string, signal: AbortSignal) =>
-    request<Data<CourseReport>>('GET', `/courses/${id}/report`, { signal }).then(data),
-  grid: (id: string, signal: AbortSignal) =>
-    request<Data<CompletionGrid>>('GET', `/courses/${id}/report/grid`, { signal }).then(data),
-  item: (course: string, item: string, signal: AbortSignal) =>
+  course: (id: string, whose: Whose, signal: AbortSignal) =>
+    request<Data<CourseReport>>('GET', `/courses/${id}/report${query(whose)}`, {
+      signal,
+    }).then(data),
+  grid: (id: string, whose: Whose, signal: AbortSignal) =>
+    request<Data<CompletionGrid>>('GET', `/courses/${id}/report/grid${query(whose)}`, {
+      signal,
+    }).then(data),
+  item: (course: string, item: string, whose: Whose, signal: AbortSignal) =>
     request<Data<{ done: string[]; missing: string[] }>>(
       'GET',
-      `/courses/${course}/report/${item}`,
+      `/courses/${course}/report/${item}${query(whose)}`,
       { signal },
     ).then(data),
 };

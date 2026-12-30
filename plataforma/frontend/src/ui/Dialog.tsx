@@ -84,7 +84,8 @@ export function Dialog({
       }}
       onInput={(event) => {
         const field = event.target as HTMLInputElement;
-        if (mine(field) && !FREE.includes(field.type))
+        // Lo que se guarda al elegirlo (`data-saved`) no se pierde al cerrar
+        if (mine(field) && !FREE.includes(field.type) && !field.closest('[data-saved]'))
           written.current.set(field.closest('form'), ++strokes.current);
       }}
       onPointerDown={(event) => {

@@ -954,7 +954,9 @@
    "items": [
     "-a + b*i",
     "-a - b*i"
-   ]
+   ],
+   "ordered": false,
+   "repeats": false
   }
  },
  "interval": {

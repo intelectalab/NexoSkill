@@ -121,6 +121,11 @@ function List({
   };
   const edits = useMay('exams.manage');
   const canCreate = data.topics.length > 0;
+  const add = canCreate && edits && (
+    <Button onClick={onCreate}>
+      <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {t.create}
+    </Button>
+  );
   return (
     <>
       <header className="flex flex-wrap items-start justify-between gap-4">
@@ -128,15 +133,11 @@ function List({
           <h2 className="text-2xl font-bold">{t.title}</h2>
           <p className="text-muted max-w-[60ch]">{canCreate ? t.about : t.noTopics}</p>
         </div>
-        {canCreate && edits && (
-          <Button onClick={onCreate}>
-            <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {t.create}
-          </Button>
-        )}
+        {add}
       </header>
       {problem && <Notice>{problem}</Notice>}
       {data.mocks.length === 0 ? (
-        canCreate && <Empty>{t.empty}</Empty>
+        canCreate && <Empty action={add}>{t.empty}</Empty>
       ) : (
         <ul className="grid gap-4 lg:grid-cols-2">
           {data.mocks.map((m) => {

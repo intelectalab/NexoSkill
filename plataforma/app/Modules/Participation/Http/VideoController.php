@@ -26,6 +26,11 @@ final readonly class VideoController
         return new JsonResponse(['data' => ['done' => $this->video->advance($this->rooms->enter($course, $item, 'VIDEO'), $request->integer('second'), $request->boolean('ended'))]]);
     }
 
+    public function again(string $course, string $item): JsonResponse
+    {
+        return new JsonResponse(['data' => $this->video->again($this->rooms->enter($course, $item, 'VIDEO'))]);
+    }
+
     public function answer(Request $request, string $course, string $item, string $pause): JsonResponse
     {
         $request->validate(['key' => ['required', 'uuid'], 'response' => ['present', 'nullable', 'array']]);

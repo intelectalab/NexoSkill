@@ -91,13 +91,19 @@ export function toInput(type: ItemType, v: Values): ItemInput {
       input.show = v.show;
       input.preview = v.preview ?? null;
       break;
+    case 'TEXT':
+      input.show = v.show;
+      break;
     case 'CERTIFICATE':
       input.certificate_id = v.certificate;
       break;
     case 'DOCUMENT':
     case 'AUDIO':
       if (v.file) input.file_id = v.file.id;
-      if (type === 'DOCUMENT') input.download = v.download;
+      if (type === 'DOCUMENT') {
+        input.download = v.download;
+        input.show = v.show;
+      }
       break;
     case 'FOLDER':
       input.file_ids = v.folder.map((f) => f.id);

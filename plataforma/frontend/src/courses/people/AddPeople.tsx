@@ -55,7 +55,8 @@ export function AddPeople({
     <Dialog title={t.add} onClose={onClose}>
       <div className="grid gap-5">
         {roles.length > 1 && (
-          <div className="grid gap-1">
+          // Con qué papel y desde cuándo no se pierden: se usan al agregar a cada persona
+          <div data-saved className="grid gap-1">
             <Select
               label={t.role}
               options={Object.fromEntries(roles.map((r) => [r, say(t.roles[r])]))}
@@ -97,7 +98,9 @@ export function AddPeople({
         </p>
         {role === 'STUDENT' && (
           <More wrong={Boolean(wrong.starts_on ?? wrong.ends_on ?? wrong.list)}>
-            <PeriodFields value={period} onChange={setPeriod} errors={wrong} />
+            <div data-saved className="grid gap-5">
+              <PeriodFields value={period} onChange={setPeriod} errors={wrong} />
+            </div>
             <TextArea
               label={texts.people.paste}
               rows={4}

@@ -84,3 +84,20 @@ it('una academia no exige la fecha de nacimiento; un colegio, sí; y con fecha m
     $this->school->call('PUT', '/people-rules', ['asks_birth_date' => true])->assertOk()->assertJsonPath('asks_birth_date', true);
     $this->school->call('POST', '/people', [...$new, 'email' => 'otra@ejemplo.test'])->assertJsonValidationErrorFor('birth_date');
 });
+
+it('el teléfono guarda su país, al de antes no se le inventa, y la lista se ordena por documento y teléfono', function (): void {
+    $new = fn (string $name, array $more) => $this->school->call('POST', '/people', ['role' => 'TEACHER', 'first_name' => $name, 'last_name' => 'Díaz', 'email' => mb_strtolower($name).'@ejemplo.test', ...$more])->assertCreated()->json('data');
+    $rosa = $new('Rosa', ['phone' => '11 2345 6789', 'phone_country' => 'AR', 'document_type' => 'DNI', 'document_number' => '40000002']);
+    $ivan = $new('Ivan', ['phone' => '987654321', 'document_type' => 'DNI', 'document_number' => '40000001']);
+    expect($rosa['phone_full'])->toBe('541123456789')->and($ivan['phone_full'])->toBe('51987654321');
+    School::asSystem(fn ($db) => $db->table('users')->where('id', $ivan['id'])->update(['phone_full' => null]));
+    $edit = fn (array $p, array $more) => $this->school->call('PUT', "/people/{$p['id']}", ['first_name' => 'Otro', 'last_name' => 'Díaz', 'email' => $p['email'], ...$more]);
+    $edit($ivan, ['phone' => '987654321', 'phone_country' => ''])->assertOk()->assertJsonPath('data.phone_full', null);
+    $edit($ivan, ['phone' => '987654321', 'phone_country' => 'PE'])->assertJsonPath('data.phone_full', '51987654321');
+    // Lo que el formulario no manda se queda como estaba
+    $edit($rosa, [])->assertOk()->assertJsonPath('data.phone_full', '541123456789');
+    $edit($rosa, ['phone' => ''])->assertJsonPath('data.phone_full', null);
+    expect(array_slice(array_column(($this->people)('?sort=document'), 'id'), 0, 2))->toBe([$ivan['id'], $rosa['id']])
+        ->and(($this->people)('?sort=document&down=1')[0]['id'])->toBe($rosa['id'])
+        ->and(($this->people)('?sort=phone')[0]['id'])->toBe($ivan['id']);
+});

@@ -16,6 +16,10 @@ export const categoryOptions = (
     ]),
   );
 
+/** «Matemática › Álgebra», una sola vez: en una de las primeras, `unit` es su mismo nombre. */
+export const categoryPath = ({ path, unit, title }: Pick<Topic, 'path' | 'unit' | 'title'>) =>
+  path ?? (unit === title || unit === '' ? title : `${unit} › ${title}`);
+
 /** Esta y todas las que tiene dentro. */
 export const branchOf = (topics: Pick<Topic, 'id' | 'parent'>[], id: string): string[] => {
   const inside = [id];

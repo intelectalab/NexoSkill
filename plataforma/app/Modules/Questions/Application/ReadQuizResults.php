@@ -36,17 +36,17 @@ final readonly class ReadQuizResults implements QuizResults
         // Estos muestran sobre la marcha si acertó: no sirven para evaluar
         $wrong = array_keys(array_filter($usable, fn (array $q): bool => KindCatalog::get($q['kind']) instanceof Game));
 
-        return $wrong === [] ? null : ['questions' => $wrong, 'message' => 'Los juegos y los casos por pasos dicen al momento si acertó. Quítalos, o elige «Al comprobar cada una» en «Cuándo se corrige».'];
+        return $wrong === [] ? null : ['questions' => $wrong, 'message' => 'Los juegos y los casos por pasos dicen al momento si acertó. Quítalos, o en «Sabe cómo le fue» elige «Pregunta por pregunta, sin cambiarla después».'];
     }
 
-    public function topics(string $courseId): array
+    public function topics(string $courseId, bool $games = false): array
     {
-        return $this->pool->topics($courseId);
+        return $this->pool->topics($courseId, $games);
     }
 
-    public function shortage(string $courseId, array $picks, array $fixed): ?string
+    public function shortage(string $courseId, array $picks, array $fixed, bool $games = false): ?string
     {
-        return $this->pool->shortage($courseId, $picks, $fixed);
+        return $this->pool->shortage($courseId, $picks, $fixed, $games);
     }
 
     public function hashCode(string $code): string

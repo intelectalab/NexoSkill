@@ -190,7 +190,10 @@ it('al llegar a cero el reloj entrega solo', async () => {
 it('crear un reto avisa si faltan preguntas de ese nivel', async () => {
   routes = { 'GET /rewards/manage': data(managed()), 'POST /challenges': data(managed()) };
   render(<Manage tab="challenges" />);
-  await userEvent.click(await screen.findByRole('button', { name: 'Crear reto' }));
+  // Vacío, el botón está también donde irá la lista
+  await userEvent.click(
+    (await screen.findAllByRole('button', { name: 'Crear reto' }))[0] as HTMLElement,
+  );
   await userEvent.type(screen.getByLabelText('Nombre'), 'Capitales');
   await userEvent.click(screen.getByRole('checkbox', { name: /Capitales/ }));
   expect(screen.getByText(/^Hay 3 preguntas de ese nivel y el reto pide 5/)).toBeVisible();
@@ -255,7 +258,9 @@ it('el docente publica lo suyo y solo mira lo ajeno', async () => {
 it('en un curso no se ofrecen los niveles, y terminarlo no pide cuántos', async () => {
   routes = { 'GET /rewards/manage': data(managed()), 'POST /badges': data(managed()) };
   render(<Manage tab="badges" />);
-  await userEvent.click(await screen.findByRole('button', { name: 'Crear insignia' }));
+  await userEvent.click(
+    (await screen.findAllByRole('button', { name: 'Crear insignia' }))[0] as HTMLElement,
+  );
   const rule = screen.getByLabelText('Se gana por');
   expect(within(rule).queryByRole('option', { name: /Niveles/ })).toBeNull();
   await userEvent.selectOptions(rule, 'COURSES');

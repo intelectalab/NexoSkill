@@ -7,6 +7,7 @@ namespace App\Modules\Questions\Application\Import;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Questions\Application\Banks;
 use App\Modules\Questions\Application\Judge;
+use App\Modules\Questions\Application\ProveWritten;
 use App\Modules\Questions\Application\QuestionImages;
 use App\Modules\Questions\Application\QuestionStore;
 use App\Modules\Questions\Domain\FormulaText;
@@ -106,7 +107,7 @@ final readonly class ImportQuestions
         }
         $places = [];
         $known = $this->known($bankId, $found);
-        $ready = $errors = $new = $repeats = $prints = $done = [];
+        $ready = $errors = $new = $repeats = $prints = $done = $live = [];
         $replaced = 0;
 
         foreach ($found as $one) {
@@ -185,6 +186,10 @@ final readonly class ImportQuestions
                 $saved = $this->questions->save($bankId, $replaces ? $before['id'] : null, [...$data, 'figures' => $figures, 'topic_id' => $topicId, 'level' => $one->level ?? $wanted->level], explained: false);
                 $replaces || DB::table('questions')->where('id', $saved)->update(['import_id' => $importId]);
                 $done[] = $saved;
+                // Una fórmula de la IA se revisa otra vez antes de que la vea un alumno
+                if ($wanted->byAi ? ! in_array($data['kind'], ProveWritten::KINDS, true) : $wanted->publish) {
+                    $live[] = $saved;
+                }
                 if ($wanted->byAi) {
                     DB::table('questions')->where('id', $saved)->update(['origin' => 'AI', 'reviewed_by' => $this->person->id(), 'reviewed_at' => now()]);
                 }
@@ -199,8 +204,8 @@ final readonly class ImportQuestions
         }
 
         // Las de la IA las acaba de leer, con su respuesta, quien las guarda
-        if ($done !== [] && ($wanted->publish || $wanted->byAi)) {
-            $this->questions->publishMany($done);
+        if ($live !== []) {
+            $this->questions->publishMany($live);
         }
         // Las que reemplazan a otra no son de esta importación: no hay nada que deshacer
         if ($importId !== null && DB::table('questions')->where('import_id', $importId)->doesntExist()) {
@@ -214,7 +219,7 @@ final readonly class ImportQuestions
             ]);
         }
 
-        return ['saved' => $wanted->save, 'import' => $importId, 'published' => $done !== [] && ($wanted->publish || $wanted->byAi), 'ready' => $ready, 'errors' => $errors, 'repeated' => count($repeats), 'repeats' => $repeats, 'replaced' => $replaced, 'new_topics' => $new, 'images' => count($prints),
+        return ['saved' => $wanted->save, 'import' => $importId, 'published' => $live !== [], 'ready' => $ready, 'errors' => $errors, 'repeated' => count($repeats), 'repeats' => $repeats, 'replaced' => $replaced, 'new_topics' => $new, 'images' => count($prints),
             'people' => array_any($found, fn (Found $f): bool => in_array(PeopleList::NOTE, $f->notes, true))];
     }
 
@@ -293,6 +298,12 @@ final readonly class ImportQuestions
             'short_text' => [$line(implode(' o ', $content['accepted']), true)],
             'numeric' => [$line($content['value'].(($content['tolerance'] ?? '') === '' ? '' : " ± {$content['tolerance']}"), true)],
             'quantity' => [$line(trim("{$content['formula']} {$content['unit']}"), true)],
+            'symbolic', 'letter_formula' => [$line($content['expected'], true)],
+            'integral' => [$line("{$content['expected']} + C", true)],
+            'value_set' => [$line(implode(' ; ', $content['items']), true)],
+            'interval' => [$line((($content['with_low'] ?? false) ? '[' : '(')."{$content['low']}, {$content['high']}".(($content['with_high'] ?? false) ? ']' : ')'), true)],
+            'matrix' => array_map(fn (array $row): array => $line(implode(' , ', $row), true), $content['operation'] === 'own' ? $content['result'] : []),
+            'multi_stage' => array_map(fn (array $s): array => $line("{$s['text']} → {$s['formula']}", true), $content['stages']),
             'match' => array_map(fn (array $p): array => [...$line($p['left']), 'to' => $p['right']], $content['pairs']),
             'order' => array_map(fn (string $text): array => $line($text), $content['items']),
             'drag_words' => [$line($content['text'])],

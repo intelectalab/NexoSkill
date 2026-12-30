@@ -209,6 +209,11 @@ export const texts = {
     failed: 'No se pudo cargar el video. Revisa tu conexión y vuelve a intentar.',
     retry: 'Volver a intentar',
     min: (percent: number) => `Se completa al ver el ${String(percent)} %.`,
+    pass: (percent: number) =>
+      `Se completa con ${String(Math.ceil(percent))}\u00a0% en sus preguntas.`,
+    short: (got: number, needed: number) =>
+      `Sacaste ${String(Math.round(got))}\u00a0% y se pide ${String(Math.ceil(needed))}\u00a0%.`,
+    retake: 'Responder otra vez',
     question: 'Pregunta',
     note: 'Para fijarse',
     pauses: 'Pausas del video',

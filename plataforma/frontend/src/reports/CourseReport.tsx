@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import { PageTitle } from '../ui/PageTitle';
 import { courses } from '../courses/api';
+import { api } from '../institution/api';
 import { Tag } from '../participation/common';
 import { useSay } from '../template';
 import { Button } from '../ui/Button';
@@ -12,7 +13,7 @@ import { Loaded } from '../ui/Loaded';
 import { Select } from '../ui/Select';
 import { Tabs } from '../ui/Tabs';
 import { useLoad } from '../ui/useLoad';
-import { type CourseReport as Data, reports } from './api';
+import { type CourseReport as Data, EVERYONE, reports, type Whose } from './api';
 import { FollowUp } from './FollowUp';
 import { Failed } from './Failed';
 import { Grid } from './Grid';
@@ -20,36 +21,55 @@ import { Marks } from './Marks';
 import { Level, Names } from './parts';
 import { Rhythm } from './Rhythm';
 import { texts } from './texts';
+import { WhoseTools } from './Whose';
 
 const t = texts.report;
 
 /** La pestaña «Informes» de un curso. */
 export function CourseReport({ courseId }: { courseId: string }) {
-  const [data, error] = useLoad((signal) => reports.course(courseId, signal), courseId);
+  const [whose, setWhose] = useState(EVERYONE);
+  const [data, error] = useLoad(
+    (signal) => reports.course(courseId, whose, signal),
+    courseId + JSON.stringify(whose),
+  );
+  // Si no se pueden leer, el informe se ve igual
+  const [asks] = useLoad((signal) => api.ownFields('people', signal), 'datos');
   const [view, setView] = useState<keyof typeof texts.views>('reach');
+  const say = useSay();
   return (
     <Loaded value={data} error={error}>
       {(report) =>
         !report.published ? (
           <p className="text-muted text-lg">{t.unpublished}</p>
-        ) : report.students === 0 ? (
+        ) : report.enrolled === 0 ? (
           <p className="text-muted text-lg">{t.noStudents}</p>
         ) : (
           <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
             <Tabs label={t.views} names={texts.views} now={view} onPick={setView} />
-            {view === 'failed' ? (
-              <Failed courseId={courseId} />
+            {/* Se elige una vez y vale para todo el informe */}
+            <div className="tools empty:hidden">
+              <WhoseTools
+                groups={report.groups}
+                fields={asks?.data ?? []}
+                value={whose}
+                onChange={setWhose}
+              />
+            </div>
+            {report.students === 0 ? (
+              <Empty>{say(t.noneLikeThat)}</Empty>
+            ) : view === 'failed' ? (
+              <Failed courseId={courseId} whose={whose} />
             ) : view === 'marks' ? (
-              <Marks courseId={courseId} />
+              <Marks courseId={courseId} whose={whose} />
             ) : (
               <div className="grid grid-cols-[minmax(0,1fr)] gap-10">
-                <Reach courseId={courseId} report={report} />
-                {report.items.length > 0 && <Grid courseId={courseId} />}
+                <Reach courseId={courseId} report={report} whose={whose} />
+                {report.items.length > 0 && <Grid courseId={courseId} whose={whose} />}
                 <section className="grid gap-4">
                   <h2 className="text-2xl font-bold">{t.people}</h2>
-                  <FollowUp courseId={courseId} />
+                  <FollowUp courseId={courseId} only={whose} />
                 </section>
-                {report.items.length > 0 && <Rhythm courseId={courseId} />}
+                {report.items.length > 0 && <Rhythm courseId={courseId} whose={whose} />}
               </div>
             )}
           </div>
@@ -102,7 +122,7 @@ const sheet = (report: Data) =>
     ]),
   ]);
 
-function Reach({ courseId, report }: { courseId: string; report: Data }) {
+function Reach({ courseId, report, whose }: { courseId: string; report: Data; whose: Whose }) {
   const [open, setOpen] = useState<{ id: string; title: string } | null>(null);
   return (
     <section className="grid gap-4">
@@ -146,23 +166,25 @@ function Reach({ courseId, report }: { courseId: string; report: Data }) {
           ))}
         </ol>
       )}
-      {open && <Who courseId={courseId} {...open} onClose={() => setOpen(null)} />}
+      {open && <Who courseId={courseId} whose={whose} {...open} onClose={() => setOpen(null)} />}
     </section>
   );
 }
 
 function Who({
   courseId,
+  whose,
   id,
   title,
   onClose,
 }: {
   courseId: string;
+  whose: Whose;
   id: string;
   title: string;
   onClose: () => void;
 }) {
-  const [who, error] = useLoad((signal) => reports.item(courseId, id, signal), id);
+  const [who, error] = useLoad((signal) => reports.item(courseId, id, whose, signal), id);
   return (
     <Dialog title={title} onClose={onClose}>
       <div className="grid gap-6">

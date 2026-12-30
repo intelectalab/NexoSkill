@@ -392,6 +392,18 @@ it('se lleva las preguntas a Moodle y a Aiken, y dice las que no caben', functio
     $this->school->call('GET', "/banks/{$this->bank}/export?format=pdf")->assertJsonValidationErrors(['format']);
 });
 
+it('un margen en porcentaje llega a Moodle como cantidad, y un conjunto de valores va y vuelve por Excel', function (): void {
+    $topic = $this->school->call('POST', "/banks/{$this->bank}/topics", ['unit' => 'U', 'title' => 'T'])->json('topic_id');
+    $add = fn (string $kind, string $stem, array $content) => $this->school->call('POST', "/banks/{$this->bank}/questions", [...question($topic, $kind), 'stem' => $stem, 'content' => $content])->assertCreated();
+    $add('numeric', '¿Cuánto mide?', ['value' => '200', 'tolerance' => '1', 'tolerance_type' => 'percent']);
+    $add('numeric', '¿Cuánto pesa?', ['value' => '200', 'tolerance' => '1']);
+    $add('value_set', '¿Cuáles son las raíces?', ['variables' => [], 'rules' => '', 'items' => ['2', '-3'], 'repeats' => false]);
+    $text = $this->school->call('GET', "/banks/{$this->bank}/export?format=xml")->assertOk()->json('data.text');
+    expect($text)->toContain('<text>200</text><tolerance>2</tolerance>')->toContain('<text>200</text><tolerance>1</tolerance>');
+    // En el Excel tampoco se queda fuera: sin repetidos, esa casilla da igual
+    expect($this->school->call('GET', "/banks/{$this->bank}/export?format=xlsx")->assertOk()->json('data.left_out'))->not->toHaveKey('value_set');
+});
+
 it('no guarda una lista de alumnos con notas', function (): void {
     expect(($this->file)("Apellidos y nombres;Nota\nAna Ruiz;15", 'notas.csv')->json('errors.file.0'))->toContain('lista de alumnos o de notas');
 });

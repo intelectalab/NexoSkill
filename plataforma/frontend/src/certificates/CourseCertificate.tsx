@@ -2,6 +2,7 @@ import { Empty } from '../ui/Empty';
 import { useContext, useState } from 'react';
 
 import { day } from '../dates';
+import { GradeInput } from '../grades/GradeInput';
 import { asApiError } from '../http';
 import { Tag } from '../participation/common';
 import { useMay } from '../permissions';
@@ -266,6 +267,7 @@ function Form({
     name: data.gives.length === 0 ? t.first : '',
     is_enabled: data.gives.length > 0,
     needs_pass: data.gives.length === 0,
+    pass_grade: null,
     hours: null,
     valid_months: null,
     signer_name: null,
@@ -281,6 +283,7 @@ function Form({
     name: s.name,
     template_id: s.is_enabled ? (s.template_id ?? data.templates[0]?.id ?? '') : '',
     needs_pass: s.needs_pass,
+    pass_grade: s.pass_grade ?? '',
     hours: String(s.hours ?? ''),
     valid_months: String(s.valid_months ?? ''),
     signer_name: s.signer_name ?? '',
@@ -351,9 +354,21 @@ function Form({
                   checked={values.needs_pass}
                   onChange={(e) => set({ needs_pass: e.target.checked })}
                 >
-                  {t.pass(data.pass)}
+                  {t.pass}
                 </Check>
                 <p className="text-muted">{t.passHint}</p>
+                {values.needs_pass && (
+                  <div className="mt-3 grid gap-1">
+                    <GradeInput
+                      label={t.passGrade}
+                      scale={data.scale}
+                      value={values.pass_grade}
+                      onChange={(pass_grade) => set({ pass_grade })}
+                      error={form.fields.pass_grade}
+                    />
+                    <p className="text-muted">{t.passEmpty(data.pass)}</p>
+                  </div>
+                )}
               </div>
             )}
             <div className="grid gap-5 sm:grid-cols-2">

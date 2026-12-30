@@ -180,3 +180,41 @@ it('convierte una fórmula del editor visual para quien prefiere escribir como t
 it('una pregunta no guarda en sus fórmulas nada que se pueda ejecutar o abrir', function (string $latex): void {
     ($this->create)('symbolic', ['stem' => "Mira \\($latex\\)"])->assertJsonValidationErrors('stem');
 })->with(['\href{javascript:alert(1)}{x}', '\input{/etc/passwd}', '\htmlData{a=b}{x}']);
+
+it('«tal cual» pide la forma, y lo que vale lo mismo escrito de otra manera recibe un aviso', function (string $kind, array $content, string $text, string $state, string $formula): void {
+    ($this->up)();
+    $asked = [...question($this->topic, $kind), 'content' => [...sampleContent($kind), 'variables' => [], ...$content]];
+    $seen = $this->school->call('POST', '/questions/preview', [...$asked, 'seed' => 7, 'response' => ['text' => $text]])->assertOk()->assertJsonPath('data.result.state', $state)->json('data.result');
+    if ($state !== 'CORRECT') {
+        expect($seen)->not->toHaveKey('solution')->and(implode($seen['feedback']))->toContain($state === 'RETRY' && $formula !== '' ? 'Vale lo mismo' : '');
+    } else {
+        expect($seen['solution']['formula'])->toBe($formula);
+    }
+})->with([
+    'simplifica 2/4, sin simplificar' => ['symbolic', ['expected' => '1/2', 'criterion' => 'exact'], '2/4', 'RETRY', '1/2'],
+    'simplifica 2/4' => ['symbolic', ['expected' => '1/2', 'criterion' => 'exact'], '\(\frac{1}{2}\)', 'CORRECT', '1/2'],
+    'por omisión valen las dos' => ['symbolic', ['expected' => '1/2'], '2/4', 'CORRECT', '1/2'],
+    'factoriza' => ['symbolic', ['expected' => '2(x+1)(x-1)', 'criterion' => 'exact'], '(x-1)*2*(x+1)', 'CORRECT', '2(x+1)(x-1)'],
+    'factoriza, sin factorizar' => ['symbolic', ['expected' => '2(x+1)(x-1)', 'criterion' => 'exact'], '2x^2 - 2', 'RETRY', 'x'],
+    'factoriza, mal' => ['symbolic', ['expected' => '(x+1)(x-1)', 'criterion' => 'exact'], '(x+1)(x-2)', 'RETRY', ''],
+    'con la constante' => ['symbolic', ['expected' => 'x^3/3', 'constant' => true, 'criterion' => 'exact'], 'C + x^3/3', 'CORRECT', 'x^3/3 + C'],
+    'con letras' => ['letter_formula', ['expected' => 'P*L/4', 'criterion' => 'exact'], '0.25*P*L', 'RETRY', 'x'],
+    'con números complejos' => ['symbolic', ['expected' => '2i', 'complex' => true], '(1+i)^2', 'CORRECT', '2*i'],
+    'fasores' => ['letter_formula', ['expected' => 'R + j*w*L', 'complex' => true, 'wrong' => [['formula' => 'R + w*L', 'message' => 'Falta la j.']]], 'w L i + R', 'CORRECT', 'R + j*w*L'],
+    'funciones nuevas' => ['symbolic', ['expected' => 'sinh(x)'], '\(\frac{e^x-e^{-x}}{2}\)', 'CORRECT', 'sinh(x)'],
+]);
+
+it('sin marcarlo, la i es una letra que la pregunta no usa', function (): void {
+    ($this->up)();
+    $this->school->call('POST', '/questions/preview', [...question($this->topic, 'symbolic'), 'seed' => 7, 'response' => ['text' => 'x + i']])->assertUnprocessable();
+});
+
+it('el alumno recibe el criterio y dónde escribir, y nunca la respuesta', function (): void {
+    ($this->up)();
+    $content = [...sampleContent('symbolic'), 'variables' => [], 'expected' => '(x+1)(x-7)', 'criterion' => 'exact', 'field' => 'plain'];
+    $id = ($this->create)('symbolic', ['content' => $content])->assertCreated()->json('data.id');
+    [$course, $item] = activity($this->school, [$id], $this->ana);
+    ($this->as)('ana@ejemplo.test');
+    $prompt = $this->school->call('GET', "/learn/courses/$course/items/$item")->assertOk()->json('data.content.activity.questions.0.prompt');
+    expect($prompt)->toMatchArray(['letters' => ['x'], 'criterion' => 'exact', 'field' => 'plain'])->and(json_encode($prompt))->not->toContain('x-7');
+});

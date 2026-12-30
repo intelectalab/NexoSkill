@@ -1,4 +1,5 @@
 import { request } from '../http';
+import type { ShownScale } from '../grades/api';
 import type { Scene } from '../questions/board/draft';
 
 export type State = 'VALID' | 'EXPIRED' | 'REVOKED';
@@ -46,6 +47,8 @@ export interface CertificateSettings {
   given: number;
   is_enabled: boolean;
   needs_pass: boolean;
+  /** Su propia nota mínima, como se escribe en la escala del curso. Null: la de aprobar. */
+  pass_grade: string | null;
   hours: number | null;
   valid_months: number | null;
   signer_name: string | null;
@@ -86,6 +89,7 @@ export interface CourseCertificates {
   gives: CertificateSettings[];
   /** Con cuánto se aprueba, o null si el curso no tiene nada con nota. */
   pass: string | null;
+  scale: ShownScale;
   issued: (Certificate & {
     id: string;
     student_id: string;

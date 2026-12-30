@@ -23,6 +23,8 @@ export function Compare() {
   const [data, error] = useLoad((signal) => reports.courses(scope, signal), JSON.stringify(scope));
   const [teacher, setTeacher] = useState('');
   const [category, setCategory] = useState('');
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [narrow, setNarrow] = useState(false);
   const say = useSay();
   return (
     <Loaded value={data} error={error}>
@@ -31,7 +33,8 @@ export function Compare() {
         const list = courses.filter(
           (c) =>
             (teacher === '' || c.teachers.includes(teacher)) &&
-            (category === '' || c.category === category),
+            (category === '' || c.category === category) &&
+            (!narrow || chosen.includes(c.id)),
         );
         const head = [
           t.course,
@@ -43,6 +46,7 @@ export function Compare() {
           t.passing,
           t.mean,
           t.certified,
+          t.days,
         ];
         const rows = list.map((c) => [
           c.title,
@@ -54,6 +58,7 @@ export function Compare() {
           texts.report.done(c.passing, c.graded),
           c.mean ?? '',
           String(c.certified),
+          String(c.days ?? ''),
         ]);
         return (
           <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
@@ -100,9 +105,35 @@ export function Compare() {
                   <p role="status" className="font-semibold">
                     {t.total(list.length)}
                   </p>
-                  <Button look="plain" onClick={() => download(t.file, csv([head, ...rows]))}>
-                    {texts.report.download}
-                  </Button>
+                  <div className="flex flex-wrap gap-2.5">
+                    {narrow ? (
+                      <Button
+                        look="plain"
+                        onClick={() => {
+                          setNarrow(false);
+                          setChosen([]);
+                        }}
+                      >
+                        {t.every}
+                      </Button>
+                    ) : (
+                      chosen.length > 1 && (
+                        <Button
+                          onClick={() => {
+                            // Los elegidos se ven todos, aunque otro filtro los quitara
+                            setTeacher('');
+                            setCategory('');
+                            setNarrow(true);
+                          }}
+                        >
+                          {t.only(chosen.length)}
+                        </Button>
+                      )
+                    )}
+                    <Button look="plain" onClick={() => download(t.file, csv([head, ...rows]))}>
+                      {texts.report.download}
+                    </Button>
+                  </div>
                 </div>
                 <div
                   role="region"
@@ -128,7 +159,24 @@ export function Compare() {
                       {list.map((c) => (
                         <tr key={c.id}>
                           <th scope="row" className={`${cell} min-w-48 font-semibold break-words`}>
-                            <Link to={`/cursos/${c.id}`}>{c.title}</Link>
+                            <span className="flex items-start gap-3">
+                              {!narrow && courses.length > 2 && (
+                                <input
+                                  type="checkbox"
+                                  aria-label={t.choose(c.title)}
+                                  checked={chosen.includes(c.id)}
+                                  onChange={() =>
+                                    setChosen(
+                                      chosen.includes(c.id)
+                                        ? chosen.filter((id) => id !== c.id)
+                                        : [...chosen, c.id],
+                                    )
+                                  }
+                                  className="accent-brand size-6 shrink-0"
+                                />
+                              )}
+                              <Link to={`/cursos/${c.id}`}>{c.title}</Link>
+                            </span>
                           </th>
                           <td className={`${cell} min-w-36 break-words`}>{names(c) || '—'}</td>
                           <td className={`${cell} break-words`}>{c.category ?? '—'}</td>
@@ -146,6 +194,7 @@ export function Compare() {
                           <td className={cell}>
                             <Part n={c.certified} of={c.students} />
                           </td>
+                          <td className={cell}>{c.days ?? '—'}</td>
                         </tr>
                       ))}
                     </tbody>

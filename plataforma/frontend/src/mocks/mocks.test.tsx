@@ -262,7 +262,10 @@ it('el docente crea uno desde una plantilla, ve cómo quedará y lo publica', as
         : json({ data: managed({ mocks: [saved] }) }, 201),
   };
   render(<Manage course="h" />);
-  await userEvent.click(await screen.findByRole('button', { name: 'Crear simulacro' }));
+  // Vacío, el botón está también donde irá la lista
+  await userEvent.click(
+    (await screen.findAllByRole('button', { name: 'Crear simulacro' }))[0] as HTMLElement,
+  );
   await userEvent.click(button(/Simulacro rápido/));
   expect(screen.getByText('10 preguntas · 15 minutos · máximo 10 puntos')).toBeTruthy();
   const minutes = screen.getByLabelText('Minutos');

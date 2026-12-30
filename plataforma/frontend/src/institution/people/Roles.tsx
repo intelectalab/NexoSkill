@@ -16,30 +16,11 @@ import { useLoad } from '../../ui/useLoad';
 import { useSubmit } from '../../ui/useSubmit';
 import { texts as common } from '../texts';
 import { type PermissionInfo, type RoleInfo, type RolesPage, roles } from './rolesApi';
+import { byGroup, forKind } from './roleSummary';
 import { texts } from './rolesTexts';
 
 const t = texts.roles;
 type Kind = 'TEACHER' | 'COORDINATOR';
-
-const forKind = (all: PermissionInfo[], kind: string) =>
-  kind === 'COORDINATOR'
-    ? all
-    : kind === 'TEACHER'
-      ? all.filter((p) => !p.only_administrators)
-      : [];
-
-/** «Cursos 7 de 9 · Ventas 0 de 1»: dónde está recortado. */
-const byGroup = (options: PermissionInfo[], role: RoleInfo) =>
-  [...new Set(options.map((p) => p.group))]
-    .map((group) => {
-      const all = options.filter((p) => p.group === group);
-      return t.group(
-        group,
-        all.filter((p) => role.permissions.includes(p.code)).length,
-        all.length,
-      );
-    })
-    .join(' · ');
 
 export function Roles() {
   const [page, error, setPage] = useLoad((signal) => roles.list(signal), 'roles');

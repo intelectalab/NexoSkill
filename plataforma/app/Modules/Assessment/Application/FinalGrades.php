@@ -5,18 +5,19 @@ declare(strict_types=1);
 namespace App\Modules\Assessment\Application;
 
 use App\Modules\Assessment\Application\Contracts\CourseResults;
+use App\Modules\Assessment\Domain\GradingScale;
 use App\Modules\Questions\Application\Contracts\QuizResults;
 use Illuminate\Support\Facades\DB;
 
 final readonly class FinalGrades implements CourseResults
 {
-    public function __construct(private Gradebook $book, private QuizResults $quizzes) {}
+    public function __construct(private Gradebook $book, private QuizResults $quizzes, private Scales $scales) {}
 
     public function finals(string $courseId, array $studentIds, bool $closing = false): array
     {
         $rules = $this->book->rules($courseId);
         if ($rules === null || $rules['items'] === [] || $studentIds === []) {
-            return array_fill_keys($studentIds, ['shown' => null, 'passes' => false, 'waiting' => 0]);
+            return array_fill_keys($studentIds, ['shown' => null, 'percent' => null, 'passes' => false, 'waiting' => 0]);
         }
         if ($closing) {
             $rules['zero'] = true;
@@ -24,7 +25,7 @@ final readonly class FinalGrades implements CourseResults
         $finals = [];
         foreach ($this->book->cells($courseId, $rules, $studentIds) as $student => $cells) {
             $percent = $this->book->final($rules, $cells)['percent'];
-            $finals[$student] = ['shown' => $percent === null ? null : $rules['scale']->show($percent), 'passes' => $percent !== null && $rules['scale']->passes($percent),
+            $finals[$student] = ['shown' => $percent === null ? null : $rules['scale']->show($percent), 'percent' => $percent, 'passes' => $percent !== null && $rules['scale']->passes($percent),
                 'waiting' => count(array_filter($cells, fn (array $c): bool => $c['state'] === 'REVIEW'))];
         }
 
@@ -89,11 +90,36 @@ final readonly class FinalGrades implements CourseResults
         return (float) ($this->book->rules($courseId)['scale']->passPercent ?? 60.0);
     }
 
+    public function scale(string $courseId): array
+    {
+        $scale = $this->scaleOf($courseId);
+
+        return ['letters' => array_column($scale->bands, 'label'), 'max' => $scale->max, 'pass' => $scale->show($scale->passPercent)];
+    }
+
+    public function floor(string $courseId, string $grade): float
+    {
+        return $this->scaleOf($courseId)->floor($grade);
+    }
+
+    public function shown(string $courseId, float $percent, bool $typed = false): string
+    {
+        $scale = $this->scaleOf($courseId);
+
+        return $typed ? $scale->input($percent) : $scale->show($percent);
+    }
+
     public function passMark(string $courseId): ?string
     {
         $rules = $this->book->rules($courseId);
 
         return $rules === null || $rules['items'] === [] ? null : $rules['scale']->show($rules['scale']->passPercent);
+    }
+
+    /** Sin publicar todavía no hay reglas: vale la de la institución. */
+    private function scaleOf(string $courseId): GradingScale
+    {
+        return $this->book->rules($courseId)['scale'] ?? $this->scales->get(null);
     }
 
     public function ungraded(array $courseIds): array

@@ -13,6 +13,7 @@ import { Confirm } from '../ui/Confirm';
 import { Field } from '../ui/Field';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
+import { Select } from '../ui/Select';
 import { TextArea } from '../ui/TextArea';
 import { TextEditor } from '../ui/TextEditor';
 import { useLoad } from '../ui/useLoad';
@@ -29,6 +30,7 @@ export function Posts() {
   const [editing, setEditing] = useState<string | null>(null);
   const post = posts?.find((p) => p.id === editing) ?? null;
   useOpening(true, () => setEditing('new'));
+  const add = <Button onClick={() => setEditing('new')}>{t.write}</Button>;
   return (
     <main className="page-frame grid gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -36,12 +38,15 @@ export function Posts() {
           <PageTitle>{t.title}</PageTitle>
           <PageNote>{t.detail}</PageNote>
         </div>
-        {editing === null && <Button onClick={() => setEditing('new')}>{t.write}</Button>}
+        {editing === null && add}
       </div>
       {editing !== null ? (
         <Editor
           key={editing}
           post={post}
+          categories={[...new Set((posts ?? []).map((p) => p.category))].sort((a, b) =>
+            a.localeCompare(b, 'es'),
+          )}
           onSaved={(list, id) => {
             setPosts(list);
             setEditing(id);
@@ -52,7 +57,7 @@ export function Posts() {
         <Loaded value={posts} error={error}>
           {(list) =>
             list.length === 0 ? (
-              <Empty>{t.empty}</Empty>
+              <Empty action={add}>{t.empty}</Empty>
             ) : (
               <ul className="grid gap-4">
                 {list.map((item) => (
@@ -108,10 +113,13 @@ const stateOf = (post: Post) =>
 
 function Editor({
   post,
+  categories,
   onSaved,
   onBack,
 }: {
   post: Post | null;
+  /** Las que ya usa algún artículo. */
+  categories: string[];
   onSaved: (list: Post[], id: string | null) => void;
   onBack: () => void;
 }) {
@@ -119,10 +127,12 @@ function Editor({
     title: post?.title ?? '',
     slug: post?.slug ?? '',
     summary: post?.summary ?? '',
-    category: post?.category ?? t.firstCategory,
+    category: post?.category ?? categories[0] ?? t.firstCategory,
     body: post?.body ?? '',
     at: toLocal(post?.published_at ?? null),
   });
+  /** Se está escribiendo una que todavía no está en la lista. */
+  const [isNew, setIsNew] = useState(false);
   const [saved, setSaved] = useState(false);
   const [removing, setRemoving] = useState(false);
   const change = (next: Partial<typeof draft>) => {
@@ -140,6 +150,7 @@ function Editor({
     });
     change({ at: toLocal(published_at) });
     setSaved(true);
+    setIsNew(false);
     onSaved(data, id);
   };
   const publish = useSubmit(() => save(fromLocal(draft.at) ?? new Date().toISOString()));
@@ -182,7 +193,24 @@ function Editor({
               maxLength={200}
               {...field('summary')}
             />
-            <Field label={t.category} maxLength={40} {...field('category')} />
+            <Select
+              label={t.category}
+              options={{
+                ...Object.fromEntries(
+                  (categories.length > 0 ? categories : [t.firstCategory]).map((c) => [c, c]),
+                ),
+                '': t.newCategory,
+              }}
+              value={isNew ? '' : draft.category}
+              error={isNew ? undefined : fields.category}
+              onChange={(e) => {
+                setIsNew(e.target.value === '');
+                change({ category: e.target.value });
+              }}
+            />
+            {isNew && (
+              <Field label={t.categoryName} maxLength={40} autoFocus {...field('category')} />
+            )}
             <TextEditor
               size="full"
               label={t.body}

@@ -6,6 +6,7 @@ namespace App\Modules\Sales\Http;
 
 use App\Modules\Sales\Application\OnlinePayments;
 use App\Modules\Sales\Application\Orders;
+use App\Modules\Sales\Application\PayMethods;
 use App\Modules\Sales\Application\Plans;
 use App\Modules\Sales\Application\Subscriptions;
 use App\Modules\Tenancy\Application\Contracts\LocalMoney;
@@ -18,8 +19,6 @@ use Illuminate\Validation\ValidationException;
 /** Los planes por mes que arma la institución, y quién está suscrito. */
 final readonly class PlanController
 {
-    private const array METHODS = ['YAPE', 'PLIN', 'TRANSFER', 'DEPOSIT', 'CASH', 'CARD'];
-
     private const array TEXTS = ['title.*' => 'Escribe un nombre, en hasta 120 letras.', 'summary.*' => 'Admite hasta 500 letras.', 'price.*' => 'Escribe el precio en números, por ejemplo 59.90.', 'included.*' => 'De 1 a 30 cursos, o todos.', 'courses.*' => 'Elige al menos un curso.',
         'student_id.*' => 'Elige a quien se suscribe.', 'method.*' => 'Elige cómo pagó.', 'reference.*' => 'Admite hasta 40 letras y números.'];
 
@@ -50,7 +49,7 @@ final readonly class PlanController
     /** Alguien que pagó en la institución su primer mes. */
     public function register(Request $request, string $plan): JsonResponse
     {
-        $request->validate(['student_id' => ['required', 'uuid'], 'method' => ['required', Rule::in(self::METHODS)], 'reference' => ['nullable', 'string', 'max:40']], self::TEXTS);
+        $request->validate(['student_id' => ['required', 'uuid'], 'method' => ['required', Rule::in(PayMethods::all())], 'reference' => ['nullable', 'string', 'max:40']], self::TEXTS);
         $this->orders->registerPlan($request->string('student_id')->value(), $plan, $request->string('method')->value(), $request->string('reference')->squish()->value() ?: null);
 
         return $this->index()->setStatusCode(201);

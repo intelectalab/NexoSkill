@@ -609,8 +609,11 @@ final readonly class Orders
 
         $today = $this->calendar->today();
         $charging = DB::table('online_payments')->whereIn('order_id', array_column($rows, 'id'))->where('status', 'SENT')->pluck('order_id')->flip();
+        // Con qué cuenta se cobró: ahí se busca un pago o se devuelve el dinero. Pudo cambiar después
+        $keys = $names ? DB::table('online_payments')->whereIn('order_id', array_filter([...array_column($rows, 'id'), ...array_column($rows, 'paid_with')]))->whereIn('status', ['SENT', 'PAID'])->pluck('public_key', 'order_id') : collect();
 
-        return array_map(function (stdClass $o) use ($items, $people, $names, $today, $charging, $opens, $with): array {
+        return array_map(function (stdClass $o) use ($items, $people, $names, $today, $charging, $opens, $with, $keys): array {
+            $key = $keys[$o->id] ?? $keys[$o->paid_with ?? ''] ?? null;
             $p = $people[$o->student_id] ?? null;
 
             return [
@@ -620,7 +623,7 @@ final readonly class Orders
                 'together' => ($rest = $with->get($o->id)?->where('status', $o->status)) === null || $rest->isEmpty() ? null : ['parts' => $rest->count() + 1, 'total' => Money::text(Money::cents((string) $o->total) + $rest->sum(fn (stdClass $r): int => Money::cents((string) $r->total)))],
                 'checking' => $o->status === 'PENDING' && $charging->has($o->id),
                 'items' => array_map(fn (stdClass $i): array => ['course_id' => $i->course_id, 'title' => $i->title, 'price' => $i->price], array_values(($items->get($o->id) ?? collect())->all())),
-                ...($names ? ['who' => $p === null ? '' : "{$p['first_name']} {$p['last_name']}"] : []),
+                ...($names ? ['gateway' => $key === null ? null : (str_starts_with((string) $key, 'MP-') ? 'MERCADOPAGO' : 'CULQI'), 'who' => $p === null ? '' : "{$p['first_name']} {$p['last_name']}"] : []),
             ];
         }, $rows);
     }

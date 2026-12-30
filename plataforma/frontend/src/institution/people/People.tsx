@@ -1,7 +1,7 @@
 import { ArrowUp } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { type CSSProperties, useEffect, useState } from 'react';
 
-import { day } from '../../dates';
+import { day, plainDay } from '../../dates';
 
 import { PageActions, PageTitle } from '../../ui/PageTitle';
 import { asApiError } from '../../http';
@@ -10,6 +10,7 @@ import { useOpening } from '../../router';
 import { useFeature, useSay } from '../../template';
 import { Button } from '../../ui/Button';
 import { Check } from '../../ui/Check';
+import { Columns } from '../../ui/Columns';
 import { Field } from '../../ui/Field';
 import { Avatar } from '../../ui/Avatar';
 import { Notice } from '../../ui/Notice';
@@ -17,12 +18,14 @@ import { Status, type Tone } from '../../ui/Status';
 import { tabLook, tabRow } from '../../ui/tab';
 import { csv, download } from '../../ui/csv';
 import { Select } from '../../ui/Select';
+import { ownColumn, ownColumnId, useColumns } from '../../ui/useColumns';
 import { useLoad } from '../../ui/useLoad';
 import { useSubmit } from '../../ui/useSubmit';
 import {
   type AccessKey,
   api,
   type Me,
+  type OwnField,
   type PeopleFilter,
   type Person,
   type PersonPage,
@@ -55,9 +58,25 @@ const NONE: PeopleFilter = {
   sort: 'name',
   down: false,
 };
-/** Las columnas de la lista. La primera ocupa más; en el teléfono todo va en renglones. */
-const columns =
-  'lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1.1fr)_minmax(0,2fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_minmax(0,1.3fr)]';
+type Column = Exclude<keyof typeof t.columns, 'name'>;
+/** Cuánto ocupa cada una al lado de las demás; el nombre va siempre. En el teléfono todo va en renglones. */
+const WIDTH: Record<Column, number> = {
+  role: 1.1,
+  access: 2,
+  document: 1.1,
+  phone: 1.1,
+  seen: 1.1,
+  since: 1.1,
+  status: 1.3,
+};
+const SORTS: Partial<Record<string, PeopleFilter['sort']>> = {
+  document: 'document',
+  phone: 'phone',
+  seen: 'seen',
+  since: 'since',
+  status: 'status',
+};
+const row = 'lg:grid-cols-(--columns) lg:min-w-(--least)';
 const short = (at: string) =>
   new Date(at).toLocaleDateString('es-PE', { day: 'numeric', month: 'short', year: 'numeric' });
 const access = (p: Person) => [p.code, p.email].filter(Boolean).join(' · ');
@@ -141,6 +160,24 @@ export function People({
     filter.role_id !== '' || filter.since !== '' || Object.values(filter.own).some(Boolean);
   const narrowed = more || filter.q !== '' || filter.status !== '' || filter.seen !== '';
   const fields = asks?.data ?? [];
+  const [chosen, setChosen] = useColumns('nexoskill.personas.columnas', Object.keys(WIDTH));
+  const options: [string, string][] = [
+    ...(Object.keys(WIDTH) as Column[]).map((k): [string, string] => [k, t.columns[k]]),
+    ...fields.map((f): [string, string] => [ownColumn(f.id), f.name]),
+  ];
+  const shown = options.filter(([k]) => chosen.includes(k));
+  const look = {
+    '--columns': [
+      'minmax(0,2.2fr)',
+      // Un número de teléfono partido en dos no se puede leer
+      ...shown.map(
+        ([k]) =>
+          `minmax(${k === 'phone' ? '7.5rem' : '0px'},${String(WIDTH[k as Column] ?? 1.1)}fr)`,
+      ),
+    ].join(' '),
+    // Con muchas, la lista se desplaza en vez de apretarlas
+    '--least': `${String(12 + shown.length * 6.5)}rem`,
+  } as CSSProperties;
 
   const save = useSubmit(async () => {
     const { signal } = new AbortController();
@@ -332,6 +369,9 @@ export function People({
             </Button>
           )}
           {list !== null && list.meta.total > 0 && (
+            <Columns options={options} chosen={chosen} onChange={setChosen} />
+          )}
+          {list !== null && list.meta.total > 0 && (
             <Button look="plain" disabled={save.busy} onClick={save.run}>
               {save.busy ? t.downloading : t.download}
             </Button>
@@ -341,17 +381,12 @@ export function People({
       {save.message && <Notice>{save.message}</Notice>}
 
       {list !== null && list.data.length > 0 && (
-        <div className="sheet">
+        <div className="sheet lg:overflow-x-auto" style={look}>
           <div
-            className={`text-muted border-line hidden items-center gap-4 border-b px-6 py-1 text-[0.9375rem] lg:grid ${columns}`}
+            className={`text-muted border-line hidden items-center gap-4 border-b px-3 py-1 text-[0.9375rem] lg:grid ${row}`}
           >
             {heading('name', t.columns.name)}
-            {heading(null, t.columns.role)}
-            {heading(null, t.columns.access)}
-            {heading(null, t.columns.document)}
-            {heading(null, t.columns.phone)}
-            {heading('seen', t.columns.seen)}
-            {heading('status', t.columns.status)}
+            {shown.map(([k, name]) => heading(SORTS[k] ?? null, name))}
           </div>
           <ul className="divide-line divide-y">
             {list.data.map((person) => (
@@ -360,7 +395,7 @@ export function People({
                   type="button"
                   aria-label={`${t.open} a ${person.first_name} ${person.last_name}`}
                   onClick={() => setOpen({ kind: 'person', person })}
-                  className={`hover:bg-soft grid w-full items-center gap-x-4 gap-y-1 px-3 py-3 text-left ${columns}`}
+                  className={`hover:bg-soft grid w-full items-center gap-x-4 gap-y-1 px-3 py-3 text-left ${row}`}
                 >
                   <span className="flex min-w-0 items-center gap-3">
                     <Avatar first={person.first_name} last={person.last_name} />
@@ -375,21 +410,9 @@ export function People({
                       )}
                     </span>
                   </span>
-                  <span className="break-words">{say(person.role_name)}</span>
-                  <span className="text-muted break-all">{access(person)}</span>
-                  <span className={person.document_number ? '' : 'text-muted max-lg:hidden'}>
-                    {person.document_number ?? '—'}
-                  </span>
-                  <span className={person.phone ? '' : 'text-muted max-lg:hidden'}>
-                    {person.phone ?? '—'}
-                  </span>
-                  <span className="text-muted">
-                    <span className="lg:hidden">{t.columns.seen}: </span>
-                    {person.last_seen_at ? short(person.last_seen_at) : t.never}
-                  </span>
-                  <span>
-                    <StatusBadge person={person} />
-                  </span>
+                  {shown.map(([k, name]) => (
+                    <Cell key={k} column={k} name={name} person={person} fields={fields} />
+                  ))}
                 </button>
               </li>
             ))}
@@ -464,6 +487,56 @@ export function People({
       )}
     </section>
   );
+}
+
+function Cell({
+  column,
+  name,
+  person,
+  fields,
+}: {
+  column: string;
+  name: string;
+  person: Person;
+  fields: OwnField[];
+}) {
+  const say = useSay();
+  // En el teléfono no hay encabezados: cada fecha y cada dato propio dicen qué son
+  const named = (value: string) => (
+    <span className="text-muted break-words">
+      <span className="lg:hidden">{name}: </span>
+      {value}
+    </span>
+  );
+  const plain = (value: string | null) => (
+    <span className={value ? 'break-words' : 'text-muted max-lg:hidden'}>{value ?? '—'}</span>
+  );
+  const own = ownColumnId(column);
+  if (own !== null) {
+    const value = person.own[own];
+    if (!value) return plain(null);
+    return named(fields.find((f) => f.id === own)?.kind === 'DATE' ? plainDay(value) : value);
+  }
+  switch (column as Column) {
+    case 'role':
+      return <span className="break-words">{say(person.role_name)}</span>;
+    case 'access':
+      return <span className="text-muted break-all">{access(person)}</span>;
+    case 'document':
+      return plain(person.document_number);
+    case 'phone':
+      return plain(person.phone);
+    case 'seen':
+      return named(person.last_seen_at ? short(person.last_seen_at) : t.never);
+    case 'since':
+      return named(short(person.created_at));
+    case 'status':
+      return (
+        <span>
+          <StatusBadge person={person} />
+        </span>
+      );
+  }
 }
 
 function StatusBadge({ person }: { person: Person }) {

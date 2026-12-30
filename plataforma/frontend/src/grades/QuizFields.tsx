@@ -51,13 +51,15 @@ interface Props {
   onChange: (next: QuizSettings) => void;
   errors: Record<string, string>;
   window: Window;
+  /** Lo que se pide antes de abrirlo, ya dicho en frases. */
+  opens?: string[] | undefined;
 }
 
 /** Lo que está dentro de «Más opciones»: si algo de ahí falla, se abre solo. */
 const hidden =
   /^graded\.(per_page|behaviour|expired|grace|delay|wrong_penalty|bands|code|networks|max_exits|weight)/;
 
-export function QuizFields({ courseId, value, onChange, errors, window }: Props) {
+export function QuizFields({ courseId, value, onChange, errors, window, opens }: Props) {
   const say = useSay();
   const set = (next: Partial<QuizSettings>) => onChange({ ...value, ...next });
   // Un número que se puede dejar escribir a medias
@@ -124,6 +126,7 @@ export function QuizFields({ courseId, value, onChange, errors, window }: Props)
       {value.questions.length > 0 && (
         <fieldset className="grid gap-3">
           <legend className="mb-2 font-semibold">{q.points}</legend>
+          <p className="text-muted">{q.pointsHint}</p>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {value.questions.map((x, i) => (
               <Field
@@ -191,6 +194,7 @@ export function QuizFields({ courseId, value, onChange, errors, window }: Props)
         </fieldset>
         <Check checked={value.shuffle} onChange={(e) => set({ shuffle: e.target.checked })}>
           {say(q.shuffle)}
+          <span className="text-muted block">{q.shuffleHint}</span>
         </Check>
         <Select
           label={t.behaviour}
@@ -239,7 +243,7 @@ export function QuizFields({ courseId, value, onChange, errors, window }: Props)
       </More>
       <section className="bg-soft grid gap-2 rounded-2xl p-5" aria-label={t.summary}>
         <p className="font-semibold">{t.summary}</p>
-        <p>{say(summary(value, window))}</p>
+        <p>{say(summary(value, window, opens))}</p>
         {fix.map((text) => (
           <p key={text} className="text-bad">
             <b>{t.fix}</b> {text}
@@ -284,7 +288,13 @@ function Picks({ courseId, value, set, errors }: PartProps & { courseId: string 
 }
 
 function Pick({ courseId, at, value, set, errors }: PartProps & { courseId: string; at: number }) {
-  const [topics] = useLoad((signal) => exam.topics(courseId, signal), courseId);
+  const say = useSay();
+  // Con la corrección al momento también salen juegos: los números son los de lo que se va a sacar
+  const games = value.behaviour === 'IMMEDIATE';
+  const [topics] = useLoad(
+    (signal) => exam.topics(courseId, games, signal),
+    `${courseId}:${String(games)}`,
+  );
   const pick = value.picks[at];
   if (pick === undefined) return null;
   const change = (next: Partial<typeof pick>) =>
@@ -302,6 +312,15 @@ function Pick({ courseId, at, value, set, errors }: PartProps & { courseId: stri
   const counts = pick.topic === '' ? {} : countsOf(pick.topic, subs);
   const levels = Object.entries(counts).filter(([level]) => level !== '0');
   const all = Object.values(counts).reduce((n, x) => n + x, 0);
+  const named = (from: typeof list) =>
+    categoryOptions(
+      from.map((x) => ({
+        ...x,
+        all: Object.values(countsOf(x.id, true)).reduce((n, m) => n + m, 0),
+      })),
+    );
+  const [own, general] = [list.filter((x) => x.course), list.filter((x) => !x.course)];
+  const here = list.find((x) => x.id === pick.topic);
   const error = (name: string) => errors[`graded.picks.${String(at)}.${name}`];
   if (topics?.length === 0) return <p>{t.noTopics}</p>;
   return (
@@ -311,12 +330,10 @@ function Pick({ courseId, at, value, set, errors }: PartProps & { courseId: stri
         // Sin cargar todavía, el número cambia de nombre al llegar la lista
         options={{
           '': topics === null ? texts.loading : t.noTopic,
-          ...categoryOptions(
-            list.map((x) => ({
-              ...x,
-              all: Object.values(countsOf(x.id, true)).reduce((n, m) => n + m, 0),
-            })),
-          ),
+          // Con las de un solo banco no hay nada que separar
+          ...(own.length > 0 && general.length > 0
+            ? { [say(t.ofCourse)]: named(own), [t.general]: named(general) }
+            : named(list)),
         }}
         value={pick.topic}
         onChange={(e) => change({ topic: e.target.value, level: null })}
@@ -350,6 +367,7 @@ function Pick({ courseId, at, value, set, errors }: PartProps & { courseId: stri
         )}
         <Field
           label={t.count}
+          hint={say(t.countHint)}
           type="number"
           min={1}
           max={100}
@@ -359,6 +377,7 @@ function Pick({ courseId, at, value, set, errors }: PartProps & { courseId: stri
         />
         <Field
           label={t.each}
+          hint={t.eachHint}
           type="number"
           min={0.25}
           max={100}
@@ -368,14 +387,12 @@ function Pick({ courseId, at, value, set, errors }: PartProps & { courseId: stri
           error={error('points')}
         />
       </div>
-      {pick.topic !== '' && Number(pick.count) > 0 && (
+      {topics !== null && pick.topic !== '' && here === undefined && (
+        <p className="text-warn font-semibold">{t.gone}</p>
+      )}
+      {here !== undefined && Number(pick.count) > 0 && (
         <p className={Number(pick.count) > all ? 'text-warn font-semibold' : 'text-muted'}>
-          {t.pickSum(
-            Number(pick.count),
-            list.find((x) => x.id === pick.topic)?.title ?? '',
-            Number(pick.count) * Number(pick.points),
-            all,
-          )}
+          {t.pickSum(Number(pick.count), here.title, Number(pick.count) * Number(pick.points), all)}
         </p>
       )}
     </>

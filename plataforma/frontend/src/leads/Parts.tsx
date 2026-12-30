@@ -2,6 +2,7 @@ import { Empty } from '../ui/Empty';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 
+import { phoneCountry } from '../countries';
 import { dayOf, plainDay, shortDay } from '../dates';
 import { Tag } from '../participation/common';
 import { Button } from '../ui/Button';
@@ -9,6 +10,7 @@ import { Check } from '../ui/Check';
 import { Confirm } from '../ui/Confirm';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
+import { PhoneField } from '../ui/PhoneField';
 import { RichText } from '../ui/RichText';
 import { Select } from '../ui/Select';
 import { TextEditor } from '../ui/TextEditor';
@@ -82,7 +84,10 @@ export function Rows<T extends { id: string }>({
   );
 }
 
-export type ContactDraft = Record<'name' | 'job' | 'email' | 'phone', string> & { part?: string };
+export type ContactDraft = Record<'name' | 'job' | 'email' | 'phone', string> & {
+  part?: string;
+  phone_country?: string;
+};
 /** De quién son los contactos: de un prospecto o de un cliente. */
 interface ContactBook<T> {
   save: (id: string | null, draft: ContactDraft) => Promise<T>;
@@ -108,7 +113,11 @@ export function Contacts<T>({ items, ...book }: ContactBook<T> & { items: Contac
           </p>
           <p className="text-muted flex flex-wrap gap-x-4 break-all">
             {c.email && <a href={`mailto:${c.email}`}>{c.email}</a>}
-            {c.phone && <a href={`tel:${c.phone.replace(/[^\d+]/g, '')}`}>{c.phone}</a>}
+            {c.phone && (
+              <a href={`tel:${c.phone_full ? `+${c.phone_full}` : c.phone.replace(/[^\d+]/g, '')}`}>
+                {c.phone}
+              </a>
+            )}
           </p>
         </>
       )}
@@ -130,13 +139,16 @@ function ContactForm<T>({
     job: contact?.job ?? '',
     email: contact?.email ?? '',
     phone: contact?.phone ?? '',
-    ...(parts && { part: contact?.part ?? '' }),
+    ...(parts && {
+      part: contact?.part ?? '',
+      phone_country: phoneCountry(contact?.phone, contact?.phone_full),
+    }),
   });
   const form = useSubmit(async () => {
     onSaved(await save(contact?.id ?? null, draft));
     onClose();
   });
-  const field = (name: Exclude<keyof typeof draft, 'part'>) => ({
+  const field = (name: Exclude<keyof typeof draft, 'part' | 'phone_country'>) => ({
     value: draft[name],
     error: form.fields[name],
     onChange: (e: { target: { value: string } }) =>
@@ -147,7 +159,19 @@ function ContactForm<T>({
       <Field label={t.name} maxLength={120} autoFocus {...field('name')} />
       <Field label={t.optional(t.contacts.job)} maxLength={80} {...field('job')} />
       <Field label={t.optional(t.email)} type="email" maxLength={254} {...field('email')} />
-      <Field label={t.optional(t.phone)} type="tel" maxLength={20} {...field('phone')} />
+      {parts ? (
+        <PhoneField
+          label={t.optional(t.phone)}
+          value={draft.phone}
+          country={draft.phone_country ?? ''}
+          error={form.fields.phone}
+          onChange={(next) =>
+            setDraft((now) => ({ ...now, phone: next.phone, phone_country: next.country }))
+          }
+        />
+      ) : (
+        <Field label={t.optional(t.phone)} type="tel" maxLength={20} {...field('phone')} />
+      )}
       {parts && (
         <Select
           label={t.contacts.part}

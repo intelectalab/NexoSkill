@@ -14,7 +14,7 @@ interface PracticeBank
      * Los temas con algo que practicar: los de esos cursos y los del banco general.
      *
      * @param  list<string>  $courseIds
-     * @return array<string, array{id: string, unit: string, title: string, course_id: string|null, brought_by: list<string>, before: list<string>, levels: list<int>}> en el orden del docente
+     * @return array<string, array{id: string, unit: string, title: string, path: string, course_id: string|null, brought_by: list<string>, before: list<string>, levels: list<int>}> en el orden del docente
      */
     public function topics(array $courseIds): array;
 

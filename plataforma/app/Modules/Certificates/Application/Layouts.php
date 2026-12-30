@@ -75,6 +75,29 @@ final readonly class Layouts implements ImageUse
             || DB::table('certificates')->whereRaw('layout_json::text like ?', ["%$imageId%"])->exists()) ? 'un certificado' : null;
     }
 
+    /**
+     * La hoja que llegó de otra institución, sin las imágenes que aquí no están.
+     *
+     * @return array{string, int} la hoja, y cuántas se quitaron
+     */
+    public function carried(string $json): array
+    {
+        $layout = self::read($json);
+        // La que no está en la biblioteca vuelve sin enlace
+        $seen = $this->scenes->linked(['hoja' => $layout], open: true)['hoja'];
+        $lost = fn (mixed $part): bool => is_array($part) && is_array($part['image'] ?? null) && ($part['image']['url'] ?? null) === null;
+        /** @var list<array<string, mixed>> $elements */
+        $elements = $layout['elements'] ?? [];
+        $kept = array_values(array_filter($elements, fn (int $i): bool => ! $lost($seen['elements'][$i] ?? null), ARRAY_FILTER_USE_KEY));
+        $count = count($elements) - count($kept);
+        if ($lost($seen)) {
+            $layout['image'] = null;
+            $count++;
+        }
+
+        return [json_encode([...$layout, 'elements' => $kept], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), $count];
+    }
+
     /** @return array<string, mixed> */
     private static function read(string $json): array
     {

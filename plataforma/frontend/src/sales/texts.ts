@@ -1,13 +1,25 @@
+import { country } from '../countries';
 import type { ByHand, Filter, Method, OrderStatus, Overdue, SubscriptionStatus } from './api';
 
-export const remote = {
+/** Yape y Plin solo existen en el Perú. Un pago ya registrado muestra siempre su medio, con `methods`. */
+const inPeru = () => country() === 'PE';
+const remote = {
   YAPE: 'Yape',
   PLIN: 'Plin',
   TRANSFER: 'Transferencia',
   DEPOSIT: 'Depósito',
 } as const;
-export const byHand: Record<ByHand, string> = { ...remote, CASH: 'Efectivo', CARD: 'Tarjeta' };
+const byHand: Record<ByHand, string> = { ...remote, CASH: 'Efectivo', CARD: 'Tarjeta' };
 export const methods: Record<Method, string> = { ...byHand, ONLINE: 'Pago en línea' };
+
+const here = (all: Record<string, string>): Record<string, string> =>
+  inPeru()
+    ? all
+    : Object.fromEntries(Object.entries(all).filter(([m]) => m !== 'YAPE' && m !== 'PLIN'));
+/** Con qué se puede avisar un pago, según el país de la institución. */
+export const remoteHere = () => here(remote);
+/** Con qué puede registrar un pago la institución, según su país. */
+export const byHandHere = () => here(byHand);
 
 /** Estas, y la de un mes (monthlyTexts), se abren cargando la página entera: solo ellas dejan entrar al formulario de Culqi (docker/prod/Caddyfile). */
 export const payPath = (order: string, parts = 1) =>
@@ -281,8 +293,8 @@ export const texts = {
   annulPlan: 'Se anula la compra entera, con todas sus cuotas.',
   annulPaid:
     'Sale del curso y su avance se guarda. Devolver el dinero lo haces tú, por fuera de la plataforma.',
-  annulOnline:
-    'Sale del curso y su avance se guarda. Se pagó en línea: devuelve el dinero desde tu CulqiPanel.',
+  annulOnline: (gateway: string) =>
+    `Sale del curso y su avance se guarda. Se pagó en línea: devuelve el dinero desde ${gateway}.`,
   annulOpen: 'Quien compró recibirá el motivo. Podrá pedir el curso otra vez.',
   annulYes: 'Anular orden',
   why: 'Motivo',
@@ -308,10 +320,13 @@ export const texts = {
   registerYes: 'Registrar venta',
   registered: (who: string, course: string) => `Listo. ${who} ya está en «${course}».`,
   howToPay: 'Cómo te pagan',
-  howToPayHint:
-    'Lo lee quien compra. Escribe tu número de Yape o Plin, o tu cuenta, y a nombre de quién está.',
+  howToPayHint: () =>
+    `Lo lee quien compra. Escribe ${inPeru() ? 'tu número de Yape o Plin, o tu cuenta' : 'tu cuenta'}, y a nombre de quién está.`,
   howToPayField: 'Instrucciones para pagar',
-  howToPayPlaceholder: 'Yape al 999 888 777, a nombre de Academia Los Olivos.',
+  howToPayPlaceholder: () =>
+    inPeru()
+      ? 'Yape al 999 888 777, a nombre de Academia Los Olivos.'
+      : 'Transferencia a la cuenta 123 456 789, a nombre de Academia Los Olivos.',
   save: 'Guardar',
   saved: 'Guardado.',
   overdue: 'Si una cuota vence y no la pagan',
@@ -460,8 +475,11 @@ export const texts = {
     buyYes: 'Crear mi orden',
   },
   checking: 'Pago en línea por comprobar',
-  checkingHelp:
-    'Se cortó la respuesta de un pago en línea. La plataforma lo averigua sola cada 5 minutos. Si sigue así después de 15, busca el pago en tu CulqiPanel antes de confirmar o anular.',
+  checkingHelp: (gateway: string) =>
+    `Se cortó la respuesta de un pago en línea. La plataforma lo averigua sola cada 5 minutos. Si sigue así después de 15, busca el pago en ${gateway} antes de confirmar o anular.`,
+  /** Dónde se busca un pago o se devuelve, según con qué se cobró. */
+  gatewayPlace: (gateway: string | null | undefined) =>
+    gateway === 'MERCADOPAGO' ? 'tu cuenta de Mercado Pago' : 'tu CulqiPanel',
   online: {
     title: 'Pago en línea',
     about:
@@ -583,7 +601,7 @@ export const texts = {
       CANCELLED: 'Anulada',
       REFUNDED: 'Anulada',
     } satisfies Record<OrderStatus, string>,
-    payOnline: 'Pagar con tarjeta o Yape',
+    payOnline: () => (inPeru() ? 'Pagar con tarjeta o Yape' : 'Pagar en línea'),
     payOnlineHint: 'Entras al curso en el momento.',
     otherWay: 'O paga de otra forma',
     checking: 'Comprobando tu pago',

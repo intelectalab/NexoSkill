@@ -53,6 +53,7 @@ export const texts = {
     questions: 'Preguntas del cuestionario',
     noGames: 'Los juegos y los casos por pasos no aparecen: dicen al momento si acertó.',
     points: 'Puntos por pregunta',
+    pointsHint: 'Las más difíciles pueden valer más.',
     pointsOf: (n: number) => `Pregunta ${String(n)}`,
     total: (n: number) => `Suman ${String(n)}. No importa el total: la nota sale en tu escala.`,
     minutes: 'Tiempo en minutos (opcional)',
@@ -68,6 +69,7 @@ export const texts = {
       FIRST: 'El primero',
     } satisfies Record<QuizSettings['policy'], string>,
     shuffle: 'Preguntas en orden al azar para cada alumno',
+    shuffleHint: 'Así es más difícil copiar de quien está al lado.',
     answers: 'Las respuestas correctas se muestran',
     answersHint: 'Si otros todavía lo van a rendir, espera a que cierre para que nadie las pase.',
     answersAre: {

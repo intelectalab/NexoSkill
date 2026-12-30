@@ -8,8 +8,9 @@ import { Dialog } from '../../ui/Dialog';
 import { Notice } from '../../ui/Notice';
 import { WithFormulas } from '../../ui/RichText';
 import { useSubmit } from '../../ui/useSubmit';
-import { type Exported, questions } from '../api';
+import { type Bank, type Exported, type ExportFormat, questions } from '../api';
 import { kinds } from '../kinds';
+import { takeOut } from '../takeOut';
 import { texts } from '../texts';
 import { examples } from './examples';
 
@@ -23,7 +24,7 @@ export function Guide({
   onWrite,
   onUpload,
 }: {
-  bank: string;
+  bank: Bank;
   onWrite: () => void;
   onUpload: () => void;
 }) {
@@ -112,7 +113,7 @@ export function Guide({
         </div>
       </section>
 
-      <Exports bank={bank} />
+      <Exports bank={bank.id} closed={bank.can_export === false} />
 
       {from !== null && (
         <Dialog title={t.from(sources[from].name)} onClose={() => setFrom(null)}>
@@ -165,28 +166,32 @@ export function Guide({
 }
 
 /** Lo que entra también puede salir. */
-function Exports({ bank }: { bank: string }) {
+function Exports({ bank, closed }: { bank: string; /** Su plan no lo trae. */ closed: boolean }) {
   const [done, setDone] = useState<Exported | null>(null);
-  const take = async (format: 'xml' | 'aiken') => {
+  const take = async (format: ExportFormat) => {
     setDone(null);
     const out = await questions.export(bank, format);
-    if (out.count > 0) download(out.name, out.text, format === 'xml' ? 'text/xml' : 'text/plain');
+    takeOut(out, format);
     setDone(out);
   };
   const xml = useSubmit(() => take('xml'));
+  const xlsx = useSubmit(() => take('xlsx'));
   const aiken = useSubmit(() => take('aiken'));
-  const busy = xml.busy || aiken.busy;
+  const busy = xml.busy || xlsx.busy || aiken.busy;
   const left = Object.entries(done?.left_out ?? {});
-  const problem = xml.message ?? aiken.message;
+  const problem = xml.message ?? xlsx.message ?? aiken.message;
   return (
     <section className={card}>
       <h2 className="text-xl font-bold">{t.exports}</h2>
-      <p>{t.exportsDetail}</p>
+      <p>{closed ? texts.export.notInPlan : t.exportsDetail}</p>
       <div className="flex flex-wrap gap-3">
-        <Button look="plain" disabled={busy} onClick={xml.run}>
+        <Button look="plain" disabled={busy || closed} onClick={xml.run}>
           {t.xml}
         </Button>
-        <Button look="plain" disabled={busy} onClick={aiken.run}>
+        <Button look="plain" disabled={busy || closed} onClick={xlsx.run}>
+          {t.xlsx}
+        </Button>
+        <Button look="plain" disabled={busy || closed} onClick={aiken.run}>
           {t.aiken}
         </Button>
       </div>

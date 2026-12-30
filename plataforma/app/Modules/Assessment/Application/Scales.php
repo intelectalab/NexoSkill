@@ -48,7 +48,7 @@ final readonly class Scales
             throw ValidationException::withMessages([$letters ? 'bands' : 'max' => $e->getMessage()]);
         }
         try {
-            $pass = self::passOf($scale, $data['pass']);
+            $pass = $scale->floor($data['pass']);
         } catch (InvalidArgumentException $e) {
             throw ValidationException::withMessages(['pass' => $e->getMessage()]);
         }
@@ -79,18 +79,6 @@ final readonly class Scales
             throw ValidationException::withMessages(['scale' => 'Es la escala de la institución. Elige otra antes de archivarla.']);
         }
         DB::table('grade_scales')->where('id', $id)->update(['archived_at' => now()]);
-    }
-
-    /** Se aprueba desde donde empieza esa letra, no desde su centro. */
-    private static function passOf(GradingScale $scale, string $input): float
-    {
-        foreach ($scale->bands as $band) {
-            if ($band['label'] === trim($input)) {
-                return $band['from'];
-            }
-        }
-
-        return $scale->toPercent($input);
     }
 
     private static function build(stdClass $s): GradingScale

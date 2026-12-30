@@ -20,6 +20,11 @@ const fileLink =
   'text-brand-ink hover:bg-soft inline-flex min-h-11 items-center gap-2 rounded-button px-3 font-semibold';
 
 const isPdf = (file: { mime: string }) => file.mime === 'application/pdf';
+const isPicture = (file: { mime: string }) => file.mime.startsWith('image/');
+/** Un archivo que se puede mostrar en la página, en una ventana o aparte. */
+export const isSeen = (file: { mime: string }) => isPdf(file) || isPicture(file);
+/** En la dirección: el elemento se abrió en su propia pestaña. */
+export const ALONE = 'aparte';
 
 const materials: ItemType[] = [
   'LABEL',
@@ -39,19 +44,25 @@ export function Content({
   page,
   setPage,
   zip,
+  apart,
 }: {
   item: OpenItem;
   page: number;
   setPage: (n: number) => void;
   /** De dónde se bajan juntos los archivos de una carpeta. */
   zip?: string;
+  /** La dirección de este elemento solo, para abrirlo en otra pestaña. */
+  apart?: string;
 }) {
   const { content } = item;
   /** Los que se marcaron para bajar juntos. Ninguno: todos. */
   const [marked, setMarked] = useState<string[]>([]);
   const [reading, setReading] = useState<{ name: string; read: string } | null>(null);
-  /** El PDF que se está mirando. Uno solo ya sale abierto. */
-  const [shown, setShown] = useState(content.file?.id ?? null);
+  /** De una carpeta, el PDF que se está mirando. */
+  const [shown, setShown] = useState<string | null>(null);
+  // En el jardín se escucha: todo queda a la vista. Y en la pestaña aparte ya no se abre nada más
+  const alone = new URLSearchParams(location.search).has(ALONE);
+  const show = item.level === 'KINDER' || alone ? 'PAGE' : (content.show ?? 'PAGE');
   const card = 'border-line bg-surface rounded-2xl border p-5 sm:p-8';
   const about = content.text ? <RichText text={content.text} /> : null;
   // En el jardín todavía no se lee: cada material se escucha
@@ -75,8 +86,8 @@ export function Content({
     case 'EXTERNAL':
     case 'CERTIFICATE':
       return null;
-    case 'TEXT':
-      return (
+    case 'TEXT': {
+      const text = (
         <div className="grid gap-3">
           {/* Una ficha o una guía también se llevan en papel o en PDF */}
           <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
@@ -94,6 +105,16 @@ export function Content({
           </div>
         </div>
       );
+      return show === 'PAGE' ? (
+        text
+      ) : (
+        <div className={`${card} grid justify-items-start gap-3`}>
+          <LinkOpener url={apart ?? ''} title={item.title} show={show}>
+            {text}
+          </LinkOpener>
+        </div>
+      );
+    }
     case 'LABEL':
       return (
         <div className={`${card} grid gap-3`}>
@@ -136,6 +157,15 @@ export function Content({
     case 'DOCUMENT':
     case 'FOLDER': {
       const list = content.file ? [content.file] : (content.files ?? []);
+      // Solo un archivo que el navegador sabe mostrar; una carpeta se mira uno por uno
+      const one = content.file;
+      const seen = !one?.view
+        ? null
+        : isPicture(one)
+          ? 'picture'
+          : isPdf(one) && showsPdf()
+            ? 'pdf'
+            : null;
       const together = zip !== undefined && content.download !== false && list.length > 1;
       return (
         <div className="grid gap-4">
@@ -183,7 +213,7 @@ export function Content({
                     <Eye aria-hidden="true" className="size-5" /> {t.view}
                   </button>
                 )}
-                {file.view && isPdf(file) && showsPdf() && shown !== file.id && (
+                {file.view && isPdf(file) && showsPdf() && !seen && shown !== file.id && (
                   <button
                     type="button"
                     aria-label={t.viewOne(file.name)}
@@ -193,7 +223,7 @@ export function Content({
                     <Eye aria-hidden="true" className="size-5" /> {t.view}
                   </button>
                 )}
-                {file.view && !(isPdf(file) && showsPdf()) && (
+                {file.view && !(isPdf(file) && showsPdf()) && !(seen && file.id === one?.id) && (
                   <a
                     href={file.view}
                     target="_blank"
@@ -217,8 +247,25 @@ export function Content({
               </li>
             ))}
           </ul>
-          {list
-            .filter((file) => file.id === shown && isPdf(file) && showsPdf())
+          {one?.view && seen && (
+            <div className="grid justify-items-start gap-2">
+              <LinkOpener url={one.view} title={one.name} show={show}>
+                {seen === 'pdf' ? (
+                  <div className="w-full">
+                    <PdfView name={one.name} link={one.view} />
+                  </div>
+                ) : (
+                  <img
+                    src={one.view}
+                    alt={item.title}
+                    className="border-line max-h-[80dvh] max-w-full rounded-xl border object-contain"
+                  />
+                )}
+              </LinkOpener>
+            </div>
+          )}
+          {(content.files ?? [])
+            .filter((file) => !one && file.id === shown && isPdf(file) && showsPdf())
             .map(
               (file) => file.view && <PdfView key={file.id} name={file.name} link={file.view} />,
             )}

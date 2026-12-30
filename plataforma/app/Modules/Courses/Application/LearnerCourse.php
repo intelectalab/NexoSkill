@@ -572,7 +572,7 @@ final readonly class LearnerCourse implements CourseItems
 
         $content = $item['content'];
         if ($item['type'] === ItemType::Activity->value) {
-            $content = ['activity' => self::withStars($this->runner->open($studentId, $courseId, $itemId, $content['question_ids']))];
+            $content = ['activity' => [...self::withStars($this->runner->open($studentId, $courseId, $itemId, $content['question_ids'])), 'needed' => $this->progress->needed($courseId, $itemId)]];
         }
         if (ItemType::from($item['type'])->isActivity()) {
             // Tienen su propia pantalla, que entrega solo lo que toca en cada momento. Al niño se le lee la consigna aquí mismo
@@ -617,7 +617,7 @@ final readonly class LearnerCourse implements CourseItems
     {
         [, , $item] = $this->solvable($studentId, $courseId, $itemId);
 
-        return $this->runner->again($studentId, $courseId, $itemId, $item['content']['question_ids']);
+        return [...$this->runner->again($studentId, $courseId, $itemId, $item['content']['question_ids']), 'needed' => $this->progress->needed($courseId, $itemId)];
     }
 
     /**

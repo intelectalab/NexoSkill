@@ -24,6 +24,27 @@ trait Common
     }
 
     /**
+     * Las opciones que el docente cambió. Lo que está como siempre no se guarda: así una pregunta de antes y una nueva sin
+     * tocar son la misma.
+     *
+     * @param  array<string, mixed>  $clean
+     * @param  array<string, string|bool>  $usual  cada opción y cómo está siempre
+     * @return array<string, string|bool>
+     */
+    private static function changed(array $clean, array $usual): array
+    {
+        $out = [];
+        foreach ($usual as $name => $value) {
+            $now = is_bool($value) ? (bool) ($clean[$name] ?? $value) : (string) ($clean[$name] ?? $value);
+            if ($now !== $value) {
+                $out[$name] = $now;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * Dos fichas iguales no se distinguen en pantalla.
      *
      * @param  list<string>  $texts

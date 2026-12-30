@@ -138,9 +138,20 @@ export function ItemSettings({
           rule.completion === 'MANUAL' ||
           rule.completion === 'PASS'
         }
-        wrong={Object.keys(errors).some((key) => /^rule\.(opens_at|after|conditions)/.test(key))}
+        wrong={Object.keys(errors).some((key) =>
+          /^rule\.(opens_at|after|conditions|completion)/.test(key),
+        )}
       >
-        {counts && <Completion type={type} values={v} set={set} onChange={onChange} />}
+        {counts && (
+          <Completion
+            type={type}
+            kinder={kinder}
+            values={v}
+            set={set}
+            onChange={onChange}
+            errors={errors}
+          />
+        )}
         <Field
           label={t.opensAt}
           hint={say(t.opensAtHint)}
@@ -183,13 +194,33 @@ export function ItemSettings({
   );
 }
 
+function MinPercent({ values: v, set }: { values: Values; set: (next: Partial<Rule>) => void }) {
+  return (
+    <Field
+      label={t.minPercent}
+      hint={t.minPercentHint}
+      inputMode="numeric"
+      maxLength={3}
+      value={v.rule.min_percent ?? ''}
+      onChange={(e) => {
+        const n = Number(e.target.value.replace(/\D/g, ''));
+        set({ min_percent: n === 0 ? null : Math.min(100, n) });
+      }}
+    />
+  );
+}
+
 function Completion({
   type,
+  kinder,
   values: v,
   set,
   onChange,
+  errors,
 }: {
   type: ItemType;
+  kinder: boolean;
+  errors: Record<string, string>;
   values: Values;
   set: (next: Partial<Rule>) => void;
   onChange: (next: Partial<Values>) => void;
@@ -211,28 +242,41 @@ function Completion({
   if (type === 'VIDEO') {
     const video = v.shared as SharedSettings['VIDEO'];
     const min = video.min ?? null;
+    const asks = video.pauses.some((p) => p.kind === 'QUESTION');
+    const passes = v.rule.completion === 'PASS';
     return (
-      <Select
-        label={t.completion}
-        options={{
-          '': t.wholeVideo,
-          ...Object.fromEntries(
-            [...new Set([50, 60, 70, 80, 90, ...(min === null ? [] : [min])])]
-              .sort((a, b) => a - b)
-              .map((n) => [n, t.minVideo(n)]),
-          ),
-        }}
-        value={min ?? ''}
-        onChange={(e) =>
-          onChange({
-            shared: { ...video, min: e.target.value === '' ? null : Number(e.target.value) },
-          })
-        }
-      />
+      <div className="grid gap-3">
+        <Select
+          label={t.completion}
+          error={errors['rule.completion']}
+          options={{
+            '': t.wholeVideo,
+            ...Object.fromEntries(
+              [...new Set([50, 60, 70, 80, 90, ...(min === null ? [] : [min])])]
+                .sort((a, b) => a - b)
+                .map((n) => [n, t.minVideo(n)]),
+            ),
+            // La nota sale de sus preguntas: sin ninguna no hay qué aprobar
+            ...((asks || passes) && { PASS: t.passesVideo }),
+          }}
+          value={passes ? 'PASS' : (min ?? '')}
+          onChange={(e) => {
+            const pass = e.target.value === 'PASS';
+            onChange({
+              rule: { ...v.rule, completion: pass ? 'PASS' : 'WATCH', min_percent: null },
+              shared: {
+                ...video,
+                min: pass || e.target.value === '' ? null : Number(e.target.value),
+              },
+            });
+          }}
+        />
+        {passes && <MinPercent values={v} set={set} />}
+      </div>
     );
   }
   const fixed = t.fixedCompletions[type];
-  if (['QUIZ', 'TASK', 'SCORM', 'EXTERNAL'].includes(type)) {
+  if (['QUIZ', 'TASK', 'SCORM', 'EXTERNAL'].includes(type) || (type === 'ACTIVITY' && !kinder)) {
     const passes = v.rule.completion === 'PASS';
     return (
       <div className="grid gap-3">
@@ -244,19 +288,7 @@ function Completion({
             set({ completion: e.target.value as Rule['completion'], min_percent: null })
           }
         />
-        {passes && (
-          <Field
-            label={t.minPercent}
-            hint={t.minPercentHint}
-            inputMode="numeric"
-            maxLength={3}
-            value={v.rule.min_percent ?? ''}
-            onChange={(e) => {
-              const n = Number(e.target.value.replace(/\D/g, ''));
-              set({ min_percent: n === 0 ? null : Math.min(100, n) });
-            }}
-          />
-        )}
+        {passes && <MinPercent values={v} set={set} />}
       </div>
     );
   }

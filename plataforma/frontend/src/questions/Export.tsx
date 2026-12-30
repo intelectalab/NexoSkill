@@ -1,13 +1,13 @@
 import { useState } from 'react';
 
 import { Button } from '../ui/Button';
-import { download } from '../ui/csv';
 import { Dialog } from '../ui/Dialog';
 import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
 import { useSubmit } from '../ui/useSubmit';
-import { type Exported, type Filter, questions } from './api';
+import { type Exported, type ExportFormat, type Filter, questions } from './api';
 import { kinds } from './kinds';
+import { takeOut } from './takeOut';
 import { texts } from './texts';
 
 const t = texts.export;
@@ -24,12 +24,11 @@ export function Export({
   count: number;
   onClose: () => void;
 }) {
-  const [format, setFormat] = useState<'xml' | 'aiken'>('xml');
+  const [format, setFormat] = useState<ExportFormat>('xml');
   const [done, setDone] = useState<Exported | null>(null);
   const form = useSubmit(async () => {
     const file = await questions.export(bank, format, filter);
-    if (file.count > 0)
-      download(file.name, file.text, format === 'xml' ? 'text/xml' : 'text/plain');
+    takeOut(file, format);
     setDone(file);
   });
   const left = Object.entries(done?.left_out ?? {});

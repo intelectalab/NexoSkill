@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Shared\Complaints\ComplaintLetter;
+use App\Shared\Leads\LeadLetter;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Auth;
@@ -188,5 +189,9 @@ it('el correo se lee bien', function (): void {
     $letter->assertHasSubject('Recibimos tu reclamación LR-2026-0001');
     $letter->assertSeeInHtml('21 de enero de 2027');
     $letter->assertSeeInText('Reclamo por: Curso de verano (S/ 120.50)');
+    // Con la cara de la institución, como los demás correos
+    $letter->assertSeeInHtml('#0b6f5a');
+    (new ComplaintLetter($sheet, 'Colegio', '#0b6f5a', logo: 'https://colegio.test/logo.png'))->assertSeeInHtml('https://colegio.test/logo.png');
+    (new LeadLetter('Hola', 'Empiezan pronto.', 'Colegio', 'Rosa', null, '#0b6f5a', 'https://colegio.test/logo.png'))->assertSeeInHtml('https://colegio.test/logo.png')->assertSeeInHtml('Empiezan pronto.');
     (new ComplaintLetter([...$sheet, 'answer' => '<b>Listo</b>'], 'Colegio', '#0b6f5a'))->assertSeeInHtml('&lt;b&gt;Listo&lt;/b&gt;', false);
 });

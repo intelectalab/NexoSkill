@@ -15,6 +15,7 @@ use App\Shared\Leads\AnswersLeads;
 use App\Shared\Leads\LeadBook;
 use App\Shared\Leads\LeadSide;
 use App\Shared\Leads\LeadWork;
+use App\Shared\Money\Country;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -34,10 +35,10 @@ final readonly class LeadController
     /** Desde el sitio de ventas, sin cuenta. */
     public function ask(Request $request): Response
     {
-        $request->validate(['kind' => ['nullable', Rule::in(array_keys(LeadBook::KINDS))], 'origin' => ['nullable', Rule::in(self::ORIGINS)]], ['kind.*' => 'Elige un tipo de institución.']);
+        $request->validate(['kind' => ['nullable', Rule::in(array_keys(LeadBook::KINDS))], 'origin' => ['nullable', Rule::in(self::ORIGINS)], 'phone_country' => ['nullable', Rule::in(Country::codes())]], ['kind.*' => 'Elige un tipo de institución.']);
         $request->request->remove('source');
         $origin = $request->string('origin')->value() ?: 'DEMO';
-        (new LeadWork(new LeadBook(new TeamLeads)))->add([...LeadWork::read($request, fromWeb: true), 'kind' => $request->string('kind')->value() ?: null, 'origin' => $origin, ...($origin === 'TEACHER' ? ['source' => 'TEACHER'] : [])]);
+        (new LeadWork(new LeadBook(new TeamLeads)))->add([...LeadWork::read($request, fromWeb: true), 'kind' => $request->string('kind')->value() ?: null, 'origin' => $origin, ...($origin === 'TEACHER' ? ['source' => 'TEACHER'] : [])], ['country' => $request->string('phone_country')->value() ?: null]);
 
         return new Response(status: 204);
     }

@@ -30,7 +30,7 @@ import { RichText } from '../ui/RichText';
 import { AddDialog } from './AddDialog';
 import { courses, type Draft, type DraftItem, type ItemType } from './api';
 import { BringDialog } from './BringDialog';
-import { conditionTexts } from './conditionTexts';
+import { conditionTexts, namesIn } from './conditionTexts';
 import { isMaterial } from './Content';
 import { SectionConditions } from './form/SectionConditions';
 import { startValues, toInput } from './form/values';
@@ -99,8 +99,7 @@ export function CourseContent({
     );
   };
   const all = course.sections.flatMap((s) => s.items);
-  const titles = Object.fromEntries(all.map((i) => [i.id, i.title]));
-  const names = Object.fromEntries((course.groups ?? []).map((g) => [g.id, g.name]));
+  const { titles, groups: names } = namesIn(course);
   const asks = (section: Section) =>
     section.conditions && (
       <p className="text-muted flex items-center gap-1.5 text-[0.9375rem]">
@@ -343,13 +342,11 @@ export function CourseContent({
                   disabled={i === section.items.length - 1}
                   onClick={() => change(courses.moveItem(item.id, 'down'))}
                 />
-                {item.type !== 'CERTIFICATE' && (
-                  <IconButton
-                    label={`${t.copy}: ${item.title}`}
-                    icon={Copy}
-                    onClick={() => change(courses.copyItem(item.id))}
-                  />
-                )}
+                <IconButton
+                  label={`${t.copy}: ${item.title}`}
+                  icon={Copy}
+                  onClick={() => change(courses.copyItem(item.id))}
+                />
                 <Button
                   look="plain"
                   className="min-h-11 px-4"

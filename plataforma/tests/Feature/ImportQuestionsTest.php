@@ -100,8 +100,60 @@ it('la plantilla se puede volver a subir tal cual', function (): void {
     $file = $this->school->call('GET', '/questions/import/template')->assertOk()->baseResponse->getFile()->getContent();
     $done = ($this->import)($file, 'plantilla.xlsx')->assertOk()->json('data');
 
-    expect($done['errors'])->toBe([])->and($done['ready'])->toHaveCount(10);
-    ($this->import)($file, 'plantilla.xlsx')->assertJsonPath('data.repeated', 10);
+    expect($done['errors'])->toBe([])->and($done['ready'])->toHaveCount(15)
+        ->and(array_values(array_unique(array_column($done['ready'], 'kind'))))->toBe(['single', 'multi', 'tf', 'drag_words', 'order', 'match', 'numeric', 'short_text', 'essay', 'quantity', 'value_set', 'interval', 'symbolic', 'multi_stage']);
+    ($this->import)($file, 'plantilla.xlsx')->assertJsonPath('data.repeated', 15);
+});
+
+it('«Reglas» vale en cualquier lugar y sin mayúsculas; una imposible dice su fila y no se guarda', function (): void {
+    $sheet = <<<'CSV'
+        reglas,Tipo,Tema,Enunciado,VARIABLES,Fórmula,Explicación
+        a*2 != b,Número con variables,Sistemas,¿Cuánto es {a} por {b}?,a=1|2|4; b=2..9,a*b,Se multiplica.
+        a > 100,Número con variables,Sistemas,¿Cuánto es {a} más uno?,a=1..9,a+1,Se suma.
+        a >,Número con variables,Sistemas,¿Cuánto es {a} más dos?,a=1..9,a+2,Se suma.
+        CSV;
+    $done = ($this->import)($sheet, 'banco.csv')->assertOk()->json('data');
+    expect(array_column($done['ready'], 'number'))->toBe([2])->and(array_column($done['errors'], 'number'))->toBe([3, 4])
+        ->and($done['errors'][0]['message'])->toBe('Fila 3: ningún valor de sus variables cumple «a > 100». Cambia la regla o los valores.')
+        ->and($done['errors'][1]['message'])->toStartWith('Fila 4, en «Reglas»: ')
+        ->and(($this->table)('questions')->count())->toBe(1);
+    $saved = $this->school->call('GET', '/questions/'.$done['ready'][0]['id'])->json('data.content');
+    expect($saved['rules'])->toBe('a != 3; a*2 != b')->and($saved['variables'])->toHaveCount(2);
+});
+
+it('trae conjuntos, intervalos, expresiones y problemas por etapas, y la fila mala dice qué le falta', function (): void {
+    $done = ($this->import)(<<<'CSV'
+        Tipo,Tema,Enunciado,Correcta,Variables,Fórmula,Unidad,Explicación
+        Conjunto de valores,T,Raíces de x^2 = {a^2},a | -a,a=2..9,,,Son dos.
+        Conjunto de valores,T,Raíces de x^2 = 9,,,,,Son dos.
+        Intervalo,T,Resuelve {a} <= x < 20,"[a, 20)",a=2..9,,,Se incluye el primero.
+        Intervalo,T,Resuelve x < 5,entre 1 y 5,,,,No se incluye.
+        Expresión,T,Deriva x^{n},,n=2..5,n*x^(n-1),,Baja el exponente.
+        Expresión,T,Deriva x^3,,,,,Baja el exponente.
+        Por etapas,T,Un auto recorre {d} km en 2 h. | ¿A qué velocidad va? | ¿Cuánto recorre en 5 h?,,d=60..180/20,d/2 | r1*5,km/h | km,Primero la velocidad.
+        Por etapas,T,Un auto recorre 60 km. | ¿A qué velocidad va? | ¿Cuánto recorre?,,,30,,Primero la velocidad.
+        CSV, 'banco.csv')->assertOk()->json('data');
+    expect(array_column($done['ready'], 'number'))->toBe([2, 4, 6, 8])->and(array_column($done['errors'], 'number'))->toBe([3, 5, 7, 9])
+        ->and($done['errors'][0]['message'])->toContain('2 | -3')->and($done['errors'][1]['message'])->toContain('[2, 5)')->and($done['errors'][2]['message'])->toContain('«Fórmula»')->and($done['errors'][3]['message'])->toContain('una fórmula por etapa');
+    $form = fn (int $i): array => $this->school->call('GET', "/questions/{$done['ready'][$i]['id']}")->json('data');
+    expect($form(0)['content']['items'])->toBe(['a', '-a'])->and($form(1)['content'])->toMatchArray(['low' => 'a', 'high' => '20', 'with_low' => true, 'with_high' => false])
+        ->and($form(2)['content']['expected'])->toBe('n*x^(n-1)')->and($form(3)['stem'])->toBe('Un auto recorre {d} km en 2 h.')
+        ->and($form(3)['content']['stages'][1])->toMatchArray(['text' => '¿Cuánto recorre en 5 h?', 'formula' => 'r1*5', 'unit' => 'km']);
+});
+
+it('lo exportado a Excel se vuelve a traer igual, con sus reglas y sus categorías', function (): void {
+    $template = $this->school->call('GET', '/questions/import/template')->baseResponse->getFile()->getContent();
+    ($this->import)($template, 'plantilla.xlsx')->assertJsonCount(15, 'data.ready');
+    // Una que ninguna hoja sabe decir se cuenta aparte
+    $topic = $this->school->call('POST', "/banks/{$this->bank}/topics", ['title' => 'Memoria'])->json('topic_id');
+    $this->school->call('POST', "/banks/{$this->bank}/questions", question($topic, 'memory_pairs'))->assertCreated();
+    $out = $this->school->call('GET', "/banks/{$this->bank}/export?format=xlsx")->assertOk()->json('data');
+    expect($out['count'])->toBe(15)->and($out['left_out'])->toBe(['memory_pairs' => 1])->and($out['name'])->toBe('preguntas.xlsx');
+
+    $file = base64_decode($out['text']);
+    ($this->import)($file, 'preguntas.xlsx', save: false)->assertJsonPath('data.repeated', 15)->assertJsonPath('data.errors', []);
+    $all = fn (): array => School::db()->table('question_versions as v')->join('question_version_secrets as s', 's.question_version_id', '=', 'v.id')->where('v.tenant_id', $this->school->tenant)->where('v.kind', 'quantity')->get(['s.answer_key_json'])->map(fn ($r): string => json_decode($r->answer_key_json, true)['rules'])->sort()->values()->all();
+    expect($all())->toBe(['a != 15', 'd > 40*t']);
 });
 
 it('de Moodle trae la materia y el tema de cada categoría', function (): void {

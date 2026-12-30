@@ -21,9 +21,6 @@ final readonly class CopyContent
     {
         DB::transaction(function () use ($course, $itemId): void {
             $item = $this->items($course)[$itemId] ?? abort(404);
-            if ($item['type'] === ItemType::Certificate->value) {
-                throw ValidationException::withMessages(['copy' => 'El certificado va una sola vez en el curso.']);
-            }
             $copy = $this->copies->copy($item, $course, $item['section_id'], ['questions' => [], 'topics' => []], title: self::named($item['title']));
             $this->copies->conditions($item['rule']['after'] === null ? [] : [$copy => $item['rule']['after']]);
             $this->copies->access($course, [$copy => $item['rule']['conditions']], fn (string $other): string => $other);
@@ -33,7 +30,7 @@ final readonly class CopyContent
         });
     }
 
-    /** Con todo lo que lleva, menos el certificado. Queda debajo de la original. */
+    /** Con todo lo que lleva. Queda debajo de la original. */
     public function section(string $course, string $sectionId): void
     {
         DB::transaction(function () use ($course, $sectionId): void {
@@ -46,9 +43,7 @@ final readonly class CopyContent
             $this->draft->openAs($copy, $section['opens_with'], $section['pass_percent']);
             $new = [];
             foreach ($section['items'] as $item) {
-                if ($item['type'] !== ItemType::Certificate->value) {
-                    $new[$item['id']] = $this->copies->copy($item, $course, $copy, ['questions' => [], 'topics' => []]);
-                }
+                $new[$item['id']] = $this->copies->copy($item, $course, $copy, ['questions' => [], 'topics' => []]);
             }
             // Lo que esperaba a algo de la sección espera a su copia; lo demás, a lo mismo que antes
             $this->copies->conditions(self::waiting($section['items'], $new, fn (string $other): string => $new[$other] ?? $other));
@@ -91,7 +86,8 @@ final readonly class CopyContent
             $map = $this->banks->bring($from, $to, array_values(array_unique($asked)), array_values(array_unique($topics)));
             $new = [];
             foreach ($chosen as $item) {
-                $new[$item['id']] = $this->copies->copy($item, $to, $sectionId, $map, $days, ahead: true);
+                // El certificado de allá no lo da este curso: queda sin elegir y muestra el que haya
+                $new[$item['id']] = $this->copies->copy([...$item, 'certificate_id' => null], $to, $sectionId, $map, $days, ahead: true);
             }
             $this->copies->conditions(self::waiting($chosen, $new, fn (string $other): ?string => $new[$other] ?? null));
             $this->copies->access($to, self::sets($chosen, $new), fn (string $other): ?string => $new[$other] ?? null);

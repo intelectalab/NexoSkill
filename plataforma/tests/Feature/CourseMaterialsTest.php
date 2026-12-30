@@ -161,3 +161,25 @@ it('el buscador del alumno encuentra a sus docentes y compañeros, y a nadie má
     ($this->as)('docente');
     $this->school->call('GET', '/learn/people?q=prueba')->assertForbidden();
 });
+
+it('una página y un archivo se muestran como lo elige el docente, y sin elegir quedan en la página', function (): void {
+    ($this->as)('docente');
+    [$course, $section] = ($this->open)('Costura');
+    $file = $this->school->call('POST', '/files', ['kind' => 'document', 'file' => UploadedFile::fake()->createWithContent('guia.txt', 'Una guía.')])->assertCreated()->json('data.id');
+    School::db()->table('files')->where('id', $file)->update(['scan_status' => 'CLEAN', 'mime_type' => 'application/pdf']);
+    $add = fn (array $item) => $this->school->call('POST', "/courses/$course/items", ['section_id' => $section, 'title' => 'X', ...$item]);
+    $add(['type' => 'TEXT', 'text' => 'Uno'])->assertCreated();
+    $add(['type' => 'TEXT', 'text' => 'Dos', 'show' => 'WINDOW'])->assertCreated();
+    $add(['type' => 'TEXT', 'text' => 'Tres', 'show' => 'SAME'])->assertJsonValidationErrorFor('show');
+    // De antes de que se pudiera elegir
+    $old = $add(['type' => 'DOCUMENT', 'file_id' => $file])->assertCreated()->json('data.sections.0.items.2.id');
+    School::db()->table('course_resources')->where('id', $old)->update(['content_json' => json_encode(['text' => null, 'download' => true])]);
+    $items = $add(['type' => 'DOCUMENT', 'file_id' => $file, 'show' => 'TAB'])->assertCreated()->json('data.sections.0.items');
+    expect(array_column($items, 'show'))->toBe(['PAGE', 'WINDOW', 'PAGE', 'TAB']);
+    $this->school->call('POST', "/courses/$course/participants", ['student_ids' => [$this->ana]])->assertOk();
+    $this->school->call('POST', "/courses/$course/publish")->assertOk();
+    ($this->as)('ana');
+    foreach ($items as $item) {
+        $this->school->call('GET', "/learn/courses/$course/items/{$item['id']}")->assertOk()->assertJsonPath('data.content.show', $item['show']);
+    }
+});

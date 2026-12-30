@@ -104,7 +104,7 @@ final readonly class Signups
         }
         [$id, $address, $name] = $created;
         $entry = $this->accounts->open($id, $person, $role, $password);
-        $teacher || $this->tellTeam($id, $name, $person, $data['level']);
+        $teacher || $this->tellTeam($id, $name, $person, $data['level'], array_filter($data, fn (string $field): bool => str_starts_with($field, 'utm_'), ARRAY_FILTER_USE_KEY));
 
         return self::address($address)."/entrar#$entry";
     }
@@ -143,12 +143,13 @@ final readonly class Signups
      * Llega al CRM ya como prueba en curso.
      *
      * @param  array{first_name: string, last_name: string, email: string}  $person
+     * @param  array<string, string>  $utm  de qué anuncio llegó
      */
-    private function tellTeam(string $id, string $name, array $person, string $level): void
+    private function tellTeam(string $id, string $name, array $person, string $level, array $utm): void
     {
         $work = new LeadWork(new LeadBook(new TeamLeads));
-        $this->db()->transaction(function () use ($work, $id, $name, $person, $level): void {
-            $lead = $work->add(['name' => mb_substr("{$person['first_name']} {$person['last_name']}", 0, 120), 'email' => $person['email'], 'interest' => $name, 'source' => 'WEB', 'origin' => 'TRIAL', 'kind' => self::LEAD_KINDS[$level] ?? null, 'consented_at' => null]);
+        $this->db()->transaction(function () use ($work, $id, $name, $person, $level, $utm): void {
+            $lead = $work->add([...$utm, 'name' => $person['first_name'], 'email' => $person['email'], 'interest' => $name, 'source' => 'WEB', 'origin' => 'TRIAL', 'kind' => self::LEAD_KINDS[$level] ?? null, 'consented_at' => null], ['last_name' => $person['last_name']]);
             $work->becameClient($lead, $id, $name, true);
         });
     }

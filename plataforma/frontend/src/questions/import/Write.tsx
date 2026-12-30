@@ -13,25 +13,35 @@ import { texts } from '../texts';
 import { ReadyCard, Story, UnreadCard } from './Card';
 import { examples } from './examples';
 import { fromWord } from './fromWord';
-import { Saved } from './Saved';
+import { NewCategories, Publish } from './Review';
+import { Saved, type Taken, takenFrom } from './Saved';
+import { placesOf, type Settings } from './sources';
 
 const t = texts.import.write;
 
 /** Se escribe a un lado y al otro se ve cómo queda: lo lee el mismo lector de los archivos. */
 export function Write({
-  bank: { id: bank, topics },
+  bank: place,
   text,
   onText,
+  settings,
+  onSettings,
   onSaved,
+  onUndone,
   onDrafts,
 }: {
   bank: Bank;
   text: string;
   onText: (next: string) => void;
-  onSaved: () => void;
-  onDrafts: (published: boolean) => void;
+  /** Lo mismo que se decide al revisar un archivo. */
+  settings: Settings;
+  onSettings: (next: Settings) => void;
+  onSaved: (taken: Taken) => void;
+  onUndone: (next: Taken) => void;
+  onDrafts: ((published: boolean) => void) | undefined;
 }) {
-  const [topic, setTopic] = useState('');
+  const { id: bank, topics } = place;
+  const { topic } = settings;
   const [read, setRead] = useState<{ of: string; result: Imported | null; problem: string | null }>(
     {
       of: '',
@@ -39,7 +49,7 @@ export function Write({
       problem: null,
     },
   );
-  const [saved, setSaved] = useState(0);
+  const [saved, setSaved] = useState<Taken | null>(null);
   const [round, setRound] = useState(0);
   const blank = text.trim() === '';
   const example = examples.indexOf(text);
@@ -69,10 +79,16 @@ export function Write({
   }, [bank, text, round]);
 
   const save = useSubmit(async () => {
-    const done = await questions.import(bank, text, { save: true, topic, publish: true });
-    setSaved(done.ready.length);
+    const done = await questions.import(bank, text, {
+      save: true,
+      topic,
+      publish: settings.publish,
+      places: placesOf(settings),
+    });
+    const taken = takenFrom(bank, [done], done.errors.length > 0);
+    setSaved(taken);
     setRound(round + 1);
-    onSaved();
+    onSaved(taken);
   });
 
   const paste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
@@ -87,7 +103,7 @@ export function Write({
     );
   };
   const change = (next: string) => {
-    setSaved(0);
+    setSaved(null);
     onText(next);
   };
 
@@ -99,6 +115,7 @@ export function Write({
   const count = result?.ready.length ?? 0;
   const wrong = result?.errors.length ?? 0;
   const repeated = result?.repeated ?? 0;
+  const fresh = result?.new_topics ?? [];
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-2">
@@ -155,7 +172,17 @@ export function Write({
             {repeated > 0 && <Status>{t.repeated(repeated)}</Status>}
           </p>
         </div>
-        {saved > 0 && <Saved published count={saved} onDrafts={onDrafts} />}
+        {saved && (
+          <Saved
+            taken={saved}
+            onChange={(next) => {
+              setSaved(next);
+              setRound(round + 1);
+              onUndone(next);
+            }}
+            onSee={onDrafts}
+          />
+        )}
         {blank && <Empty>{t.empty}</Empty>}
         {!blank && read.problem && read.of === text && <Notice>{read.problem}</Notice>}
         {all.map((q, i) => {
@@ -171,13 +198,17 @@ export function Write({
           );
         })}
         {example >= 0 && <p className="text-muted">{t.isExample}</p>}
+        {example < 0 && count > 0 && topic === '' && fresh.length > 0 && (
+          <NewCategories bank={place} list={fresh} settings={settings} onSettings={onSettings} />
+        )}
+        {example < 0 && count > 0 && <Publish settings={settings} onSettings={onSettings} />}
         {example < 0 && count > 0 && (
           <div className="flex flex-wrap items-end gap-3">
             <Select
               label={texts.import.upload.topic}
               options={{ '': t.asWritten, ...categoryOptions(topics) }}
               value={topic}
-              onChange={(e) => setTopic(e.target.value)}
+              onChange={(e) => onSettings({ ...settings, topic: e.target.value })}
               error={save.fields.topic}
             />
             <Button onClick={save.run} disabled={save.busy || read.of !== text}>

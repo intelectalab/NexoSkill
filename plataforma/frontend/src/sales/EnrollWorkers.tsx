@@ -16,7 +16,7 @@ import { useSubmit } from '../ui/useSubmit';
 import { companies, type Deal, type Enrolled, type OpenCompany, sales, type Worker } from './api';
 import { texts as moduleTexts } from './moduleTexts';
 import { PlanTable } from './PlanTable';
-import { byHand, texts } from './texts';
+import { byHandHere, texts } from './texts';
 
 const t = texts.company;
 
@@ -197,7 +197,7 @@ export function EnrollWorkers({
             />
             <Select
               label={t.when}
-              options={{ '': t.notYet, ...byHand }}
+              options={{ '': t.notYet, ...byHandHere() }}
               value={terms.method}
               error={form.fields.method}
               onChange={(e) => change({ method: e.target.value })}

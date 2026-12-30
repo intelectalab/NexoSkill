@@ -35,19 +35,18 @@ export function Groups() {
     return () => controller.abort();
   }, [version]);
 
+  const add = <Button onClick={() => setOpen({ kind: 'name', group: null })}>{t.create}</Button>;
   return (
     <section className="grid gap-6">
       <MenuTitle>{t.title}</MenuTitle>
       <PageNote>{t.detail}</PageNote>
-      <PageActions>
-        <Button onClick={() => setOpen({ kind: 'name', group: null })}>{t.create}</Button>
-      </PageActions>
+      <PageActions>{add}</PageActions>
       <Classrooms />
       {error && <Notice>{error}</Notice>}
       {list === null ? (
         !error && <p role="status">{texts.loading}</p>
       ) : list.length === 0 ? (
-        <Empty>{t.empty}</Empty>
+        <Empty action={add}>{t.empty}</Empty>
       ) : (
         <ul className="sheet divide-line divide-y">
           {list.map((g) => (

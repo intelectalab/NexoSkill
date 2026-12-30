@@ -204,3 +204,41 @@ it('exporta lo que se está viendo, con cada categoría dentro de la suya', func
     $file = $this->school->call('GET', "/banks/{$this->bank}/export?format=xml&topic=$topic")->assertOk()->json('data');
     expect($file['count'])->toBe(10)->and($file['text'])->toContain('$course$/top/Matemática/Bloque 4')->not->toContain('Bloque 5');
 });
+
+it('al azar salen juegos solo donde se corrige al momento, y los números cuentan lo mismo que el sorteo', function (): void {
+    $topic = ($this->category)('Memoria');
+    ($this->make)($topic);
+    ($this->make)($topic, [], 'memory_pairs');
+    $pick = ['picks' => [['topic' => $topic, 'level' => null, 'count' => 2, 'points' => 1]]];
+    $at = ($this->quiz)([...$pick, 'behaviour' => 'IMMEDIATE']);
+    $count = fn (string $more): int => array_sum(collect($this->school->call('GET', "/courses/{$at[0]}/exam-topics$more")->assertOk()->json('data'))->firstWhere('id', $topic)['counts']);
+    expect($count(''))->toBe(1)->and($count('?games=1'))->toBe(2);
+
+    $course = $this->school->call('POST', '/courses', ['title' => 'Otro'])->json('data');
+    foreach (['DEFERRED', 'INTERACTIVE'] as $how) {
+        $item = ['section_id' => $course['sections'][0]['id'], 'type' => 'QUIZ', 'title' => 'P', 'graded' => ['questions' => [], 'minutes' => null, 'attempts' => 1, 'policy' => 'BEST', 'shuffle' => false, 'answers' => 'END', 'behaviour' => $how, ...$pick]];
+        $this->school->call('POST', "/courses/{$course['id']}/items", $item)->assertCreated();
+        expect($this->school->call('POST', "/courses/{$course['id']}/publish")->assertUnprocessable()->getContent())->toContain('quedan 1');
+    }
+
+    ($this->as)('ana');
+    expect(array_column(($this->start)($at)['questions'], 'kind'))->toContain('memory_pairs', 'single');
+});
+
+it('para practicar, cada categoría llega con su camino completo una sola vez', function (): void {
+    $mother = ($this->category)('Física');
+    ($this->make)($mother);
+    ($this->make)(($this->category)('Ondas', ($this->category)('Mecánica', $mother)));
+    $course = $this->school->call('POST', '/courses', ['title' => 'Curso'])->json('data.id');
+    expect(array_column($this->school->call('GET', "/courses/$course/practice-topics")->assertOk()->json('data'), 'path'))->toBe(['Física', 'Física › Mecánica › Ondas'])
+        ->and(array_column($this->school->call('GET', '/rewards/manage')->assertOk()->json('data.topics'), 'path'))->toBe(['Física', 'Física › Mecánica › Ondas']);
+});
+
+it('el banco dice desde el inicio si el plan deja exportar', function (): void {
+    $this->school->call('GET', '/bank')->assertJsonPath('data.can_export', true);
+    $plan = School::db()->table('plans')->where('code', 'PROFESIONAL')->value('id');
+    School::db()->table('tenant_subscriptions')->insert(['tenant_id' => $this->school->tenant, 'plan_id' => $plan, 'plan_name' => 'Profesional', 'is_trial' => false, 'price' => 590, 'started_on' => now()->subDay()->toDateString(), 'ends_on' => now()->addDays(20)->toDateString(),
+        'limits_json' => json_encode([...School::db()->table('plan_limits')->where('plan_id', $plan)->pluck('value', 'key')->all(), 'EXPORT' => 0])]);
+    $this->school->call('GET', '/bank')->assertJsonPath('data.can_export', false);
+    expect($this->school->call('GET', "/banks/{$this->bank}/export?format=xml")->status())->not->toBe(200);
+});

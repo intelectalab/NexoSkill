@@ -17,5 +17,7 @@ final readonly class NewPerson
         public ?string $phone = null,
         public ?string $documentType = null,
         public ?string $documentNumber = null,
+        /** El que se eligió al lado del teléfono. */
+        public ?string $phoneCountry = null,
     ) {}
 }

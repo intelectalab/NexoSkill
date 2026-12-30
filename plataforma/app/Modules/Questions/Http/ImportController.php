@@ -118,7 +118,7 @@ final readonly class ImportController
     public function export(Request $request, string $bank, Banks $banks, ExportQuestions $export): JsonResponse
     {
         $banks->authorize($bank);
-        $request->validate(['format' => ['required', Rule::in(['xml', 'aiken'])]], ['format.*' => 'Elige Moodle XML o Aiken.']);
+        $request->validate(['format' => ['required', Rule::in(['xml', 'xlsx', 'aiken'])]], ['format.*' => 'Elige Moodle XML, Excel o Aiken.']);
 
         return new JsonResponse(['data' => $export($bank, $request->string('format')->value(), QuestionController::filter($request))]);
     }

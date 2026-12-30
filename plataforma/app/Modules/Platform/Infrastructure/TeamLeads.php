@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace App\Modules\Platform\Infrastructure;
 
 use App\Modules\Platform\Application\TeamLetter;
+use App\Modules\Tenancy\Application\Contracts\MailBrand;
+use App\Shared\Leads\CampaignLetter;
 use App\Shared\Leads\LeadLetter;
 use App\Shared\Leads\LeadSide;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use stdClass;
 
 /** Las instituciones interesadas en NexoSkill. Las atiende el equipo. */
 final readonly class TeamLeads implements LeadSide
@@ -67,14 +70,42 @@ final readonly class TeamLeads implements LeadSide
         return null;
     }
 
-    public function country(): ?string
+    public function country(): string
     {
-        return null;
+        return 'PE';
     }
 
+    /** Los planes que se venden. */
     public function products(): array
     {
-        return [];
+        return array_values($this->db()->table('plans')->where('is_active', true)->whereNull('trial_days')->orderBy('position')->orderBy('name')->get(['id', 'name'])->map(fn (stdClass $p): array => ['id' => $p->id, 'title' => $p->name, 'bundle' => false])->all());
+    }
+
+    public function advertise(string $email, string $subject, string $body, string $leave): void
+    {
+        $letter = new CampaignLetter($subject, $body, self::brand(), $this->me()['name'], $this->admin?->email, $leave);
+        $this->db()->afterCommit(fn () => Mail::to($email)->queue($letter));
+    }
+
+    /** Las que sube el equipo ya se ven con solo tener su dirección. */
+    public function share(array $images): void {}
+
+    public function home(): string
+    {
+        return self::brand()->home;
+    }
+
+    public function leaving(): string
+    {
+        return 'platform.leads.leave';
+    }
+
+    /** Quién, cuándo y a cuántos queda en el propio envío. */
+    public function campaignSent(string $id, string $name, int $count): void {}
+
+    public static function brand(): MailBrand
+    {
+        return new MailBrand('NexoSkill', '#334155', home: rtrim(config()->string('app.url'), '/'), images: '/api/v1/site/files/%s');
     }
 
     public function mail(string $email, string $subject, string $body): void

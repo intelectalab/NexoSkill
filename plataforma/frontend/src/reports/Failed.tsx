@@ -11,7 +11,7 @@ import { Select } from '../ui/Select';
 import { useLoad } from '../ui/useLoad';
 import { Tag } from '../participation/common';
 import { useSay } from '../template';
-import { type AskedQuestion, type QuestionsReport, reports, type Scope } from './api';
+import { type AskedQuestion, type QuestionsReport, reports, type Scope, type Whose } from './api';
 import { Level, Names } from './parts';
 import { texts } from './texts';
 
@@ -43,8 +43,9 @@ const sheet = (data: QuestionsReport, list: AskedQuestion[]) =>
   ]);
 
 /** Qué preguntas falló el grupo, y quiénes: lo que toca volver a explicar. */
-export function Failed({ courseId }: { courseId: string }) {
-  const [scope, setScope] = useState<Scope>({ group: '', from: '', to: '' });
+export function Failed({ courseId, whose }: { courseId: string; whose: Whose }) {
+  const [dates, setDates] = useState({ from: '', to: '' });
+  const scope: Scope = { ...whose, ...dates };
   const key = JSON.stringify(scope);
   const [data, error] = useLoad((signal) => reports.questions(courseId, scope, signal), key);
   const [item, setItem] = useState('');
@@ -52,7 +53,7 @@ export function Failed({ courseId }: { courseId: string }) {
   const [all, setAll] = useState(false);
   const [open, setOpen] = useState<AskedQuestion | null>(null);
   const say = useSay();
-  const set = (change: Partial<Scope>) => setScope({ ...scope, ...change });
+  const set = (change: Partial<typeof dates>) => setDates({ ...dates, ...change });
   return (
     <Loaded value={data} error={error}>
       {(report) => {
@@ -65,17 +66,6 @@ export function Failed({ courseId }: { courseId: string }) {
         return (
           <div className="grid grid-cols-[minmax(0,1fr)] gap-8">
             <div className="tools">
-              {report.groups.length > 0 && (
-                <Select
-                  label={texts.group}
-                  options={{
-                    '': texts.everyone,
-                    ...Object.fromEntries(report.groups.map((g) => [g.id, g.name])),
-                  }}
-                  value={scope.group}
-                  onChange={(e) => set({ group: e.target.value })}
-                />
-              )}
               <Field
                 label={texts.from}
                 type="date"

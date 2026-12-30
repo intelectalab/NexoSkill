@@ -14,6 +14,7 @@ import { Notice } from '../ui/Notice';
 import { type TextWriter, TextWriterContext } from '../ui/text/writer';
 import { useSubmit } from '../ui/useSubmit';
 import { courses, type Draft, type DraftItem, type ItemType } from './api';
+import { conditionTexts, namesIn } from './conditionTexts';
 import { ItemSettings } from './form/ItemSettings';
 import { useKept } from './form/keep';
 import { OwnFields } from './form/OwnFields';
@@ -101,6 +102,12 @@ export function ItemForm({
       />
     </TextWriterContext>
   );
+  const { titles, groups } = namesIn(course);
+  const { after, conditions } = v.rule;
+  const opens = [
+    after !== null && titles[after] && texts.editor.after(titles[after]),
+    conditions && conditionTexts.summary(conditions, titles, groups),
+  ].filter((one) => typeof one === 'string');
   const [name, detail] = texts.types[type];
   const blank: Starter = {
     name: t.blank,
@@ -233,6 +240,7 @@ export function ItemForm({
                 kinder={kinder}
                 fresh={item === null}
                 values={v}
+                opens={opens}
                 onChange={change}
                 errors={form.fields}
               />

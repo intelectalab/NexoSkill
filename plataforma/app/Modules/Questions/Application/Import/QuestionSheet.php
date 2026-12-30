@@ -4,10 +4,18 @@ declare(strict_types=1);
 
 namespace App\Modules\Questions\Application\Import;
 
+use App\Modules\Questions\Domain\Formula;
+use App\Modules\Questions\Domain\FormulaError;
 use App\Modules\Questions\Domain\FormulaText;
+use App\Modules\Questions\Domain\Ids;
+use App\Modules\Questions\Domain\IntervalText;
+use App\Modules\Questions\Domain\KindCatalog;
 use App\Modules\Questions\Domain\OptionOrder;
+use App\Modules\Questions\Domain\Variants;
 use App\Shared\Files\SheetReader;
 use App\Shared\Files\UnreadableFile;
+use Illuminate\Validation\ValidationException;
+use OpenSpout\Common\Entity\Cell\StringCell;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Writer\XLSX\Writer;
 
@@ -21,6 +29,7 @@ final class QuestionSheet
         'correct' => 'Correcta',
         'feedback_a' => 'Mensaje A', 'feedback_b' => 'Mensaje B', 'feedback_c' => 'Mensaje C', 'feedback_d' => 'Mensaje D', 'feedback_e' => 'Mensaje E', 'feedback_f' => 'Mensaje F',
         'hint' => 'Pista', 'explanation' => 'Explicación', 'image' => 'Imagen', 'variables' => 'Variables', 'formula' => 'Fórmula', 'tolerance' => 'Tolerancia',
+        'rules' => 'Reglas', 'measure' => 'Unidad',
     ];
 
     private const array REQUIRED = ['kind', 'topic', 'stem'];
@@ -37,6 +46,10 @@ final class QuestionSheet
         'short_text' => ['Respuesta corta', 'short_text'],
         'essay' => ['Respuesta larga', 'Ensayo', 'essay'],
         'quantity' => ['Número con variables', 'parametric_num'],
+        'value_set' => ['Conjunto de valores', 'value_set'],
+        'interval' => ['Intervalo', 'interval'],
+        'symbolic' => ['Expresión', 'symbolic'],
+        'multi_stage' => ['Por etapas', 'Problema por etapas', 'multi_stage'],
     ];
 
     /** Una de cada tipo. Las celdas van en el orden de COLUMNS. */
@@ -53,17 +66,100 @@ final class QuestionSheet
         ['kind' => 'Respuesta corta', 'level' => '1', 'stem' => '¿Cómo se llama el proceso con el que las plantas hacen su alimento?', 'topic' => 'Las plantas', 'unit' => 'Ciencias', 'correct' => 'fotosíntesis | la fotosíntesis', 'explanation' => 'Usan la luz del Sol.'],
         ['kind' => 'Respuesta larga', 'level' => '3', 'stem' => '¿Por qué conviene ahorrar agua? Da dos razones.', 'topic' => 'El agua', 'unit' => 'Ciencias', 'explanation' => 'El agua dulce es poca y potabilizarla cuesta.'],
         ['kind' => 'Número con variables', 'level' => '2', 'stem' => 'Calcula el {a} % de {b}.', 'topic' => 'Porcentajes', 'unit' => 'Matemática', 'variables' => 'a=10|20|25; b=100..400/50', 'formula' => 'a*b/100', 'explanation' => '{a} × {b} / 100 = {ans}.'],
+        ['kind' => 'Número con variables', 'level' => '2', 'stem' => 'Un auto recorre {d} km en {t} horas. ¿A qué velocidad va?', 'topic' => 'Velocidad', 'unit' => 'Física', 'variables' => 'd=60..240/30; t=2..5', 'formula' => 'd/t', 'rules' => 'd > 40*t', 'measure' => 'km/h', 'explanation' => '{d} / {t} = {ans} km/h.'],
+        ['kind' => 'Conjunto de valores', 'level' => '3', 'stem' => 'Halla las raíces de x^2 - {a+b}x + {a*b} = 0.', 'topic' => 'Ecuaciones', 'unit' => 'Matemática', 'correct' => 'a | b', 'variables' => 'a=1..4; b=2..9', 'rules' => 'a < b', 'explanation' => 'Se factoriza: (x - {a})(x - {b}) = 0.'],
+        ['kind' => 'Intervalo', 'level' => '3', 'stem' => '¿Para qué valores de x se cumple 2 <= x < 5?', 'topic' => 'Inecuaciones', 'unit' => 'Matemática', 'correct' => '[2, 5)', 'explanation' => 'El 2 se incluye y el 5 no.'],
+        ['kind' => 'Expresión', 'level' => '3', 'stem' => 'Desarrolla (x + {a})^2.', 'topic' => 'Productos notables', 'unit' => 'Matemática', 'variables' => 'a=2..9', 'formula' => 'x^2 + 2*a*x + a^2', 'explanation' => 'El cuadrado del primero, el doble del producto y el cuadrado del segundo.'],
+        ['kind' => 'Por etapas', 'level' => '3', 'stem' => 'Compras {n} cuadernos a 5 cada uno y pagas con 100. | ¿Cuánto cuestan? | ¿Cuánto te dan de vuelto?', 'topic' => 'Problemas de dos pasos', 'unit' => 'Matemática', 'variables' => 'n=3..12', 'formula' => '5*n | 100 - r1', 'explanation' => 'r1 es el resultado de la primera etapa.'],
     ];
 
     public static function template(string $path): void
     {
+        self::write($path, self::SAMPLES);
+    }
+
+    /** @param iterable<array<string, string>> $rows por columna */
+    public static function write(string $path, iterable $rows): void
+    {
+        // Como texto: Excel ejecutaría una celda que empieza con «=»
+        $row = fn (array $cells): Row => new Row(array_map(fn (string $text): StringCell => new StringCell($text), array_values($cells)));
         $writer = new Writer;
         $writer->openToFile($path);
-        $writer->addRow(Row::fromValues(array_values(self::COLUMNS)));
-        foreach (self::SAMPLES as $sample) {
-            $writer->addRow(Row::fromValues(array_map(fn (string $field): string => $sample[$field] ?? '', array_keys(self::COLUMNS))));
+        $writer->addRow($row(self::COLUMNS));
+        foreach ($rows as $one) {
+            $writer->addRow($row(array_map(fn (string $field): string => $one[$field] ?? '', array_keys(self::COLUMNS))));
         }
         $writer->close();
+    }
+
+    /**
+     * Una pregunta del banco como fila. Null: no cabe entera en una hoja.
+     *
+     * @param  array{kind: string, stem: string, hint: string, explanation: string, content: array<string, mixed>}  $question
+     * @param  non-empty-list<string>  $path
+     * @return array<string, string>|null
+     */
+    public static function row(array $question, array $path, ?int $level): ?array
+    {
+        ['kind' => $kind, 'content' => $content] = $question;
+        /** @param list<string> $texts */
+        $options = fn (array $texts): array => count($texts) > 6 ? ['over' => ''] : array_combine(array_map(fn (int $i): string => 'option_'.chr(97 + $i), array_keys($texts)), $texts);
+        $varied = fn (): array => ['variables' => implode('; ', array_map(fn (array $v): string => "{$v['name']}=".self::plainNumber($v['from']).'..'.self::plainNumber($v['to']).'/'.self::plainNumber($v['step']), $content['variables'])), 'rules' => $content['rules']];
+        $margin = fn (mixed $tolerance): string => (float) $tolerance === 0.0 ? '' : self::plainNumber((float) $tolerance).'%';
+        $own = match ($kind) {
+            'single', 'multi' => [...$options(array_column($content['options'], 'text')), 'correct' => implode(', ', array_map(fn (int $i): string => chr(65 + $i), array_keys(array_filter($content['options'], fn (array $o): bool => $o['correct'])))),
+                ...(count($content['options']) > 6 ? [] : array_combine(array_map(fn (int|string $i): string => 'feedback_'.chr(97 + (int) $i), array_keys($content['options'])), array_column($content['options'], 'feedback')))],
+            'tf' => ['stem' => $content['statements'][0]['text'], 'correct' => $content['statements'][0]['value'] ? 'V' : 'F', 'feedback_a' => $content['statements'][0]['feedback']],
+            'drag_words' => ['stem' => $content['text'], ...$options($content['distractors'])],
+            'order' => $options($content['items']),
+            'match' => $options([...array_map(fn (array $p): string => "{$p['left']} => {$p['right']}", $content['pairs']), ...array_map(fn (string $e): string => "=> $e", $content['extras'])]),
+            'numeric' => ['correct' => $content['value'], 'tolerance' => $content['tolerance']],
+            'short_text' => ['correct' => implode(' | ', $content['accepted'])],
+            'essay' => ['correct' => (string) ($content['model_answer'] ?? '')],
+            'quantity' => [...$varied(), 'formula' => $content['formula'], 'measure' => $content['unit'], 'tolerance' => $margin($content['tolerance'])],
+            'value_set' => [...$varied(), 'correct' => implode(' | ', $content['items'])],
+            'interval' => [...$varied(), 'correct' => ($content['with_low'] ? '[' : '(')."{$content['low']}; {$content['high']}".($content['with_high'] ? ']' : ')')],
+            'symbolic' => [...$varied(), 'formula' => $content['expected']],
+            'multi_stage' => [...$varied(), 'stem' => implode(' | ', [$question['stem'], ...array_column($content['stages'], 'text')]), 'formula' => implode(' | ', array_column($content['stages'], 'formula')),
+                'measure' => trim(implode(' | ', array_column($content['stages'], 'unit')), ' |') === '' ? '' : implode(' | ', array_column($content['stages'], 'unit')), 'tolerance' => $margin($content['stages'][0]['tolerance'])],
+            default => null,
+        };
+        if ($own === null || isset($own['over'])) {
+            return null;
+        }
+        $row = ['kind' => self::KINDS[$kind][0], 'topic' => end($path), 'unit' => implode(' › ', array_slice($path, 0, -1)), 'level' => (string) $level, 'stem' => $question['stem'], 'hint' => $question['hint'], 'explanation' => $question['explanation'], ...$own];
+        // Lo que esta hoja no sabe decir se nota al leerla de nuevo: entonces no va, y se avisa
+        $again = self::found(1, $row)->data;
+        if ($again === null || (! in_array($kind, ['tf', 'drag_words'], true) && $again['stem'] !== $question['stem']) || $again['explanation'] !== $question['explanation']) {
+            return null;
+        }
+        if ($kind === 'essay') {
+            return $row;
+        }
+        try {
+            $built = KindCatalog::get($kind)->build($again['content'], new Ids(1));
+        } catch (ValidationException) {
+            return null;
+        }
+
+        $back = KindCatalog::get($kind)->form($built->prompt, $built->secret, $built->feedback);
+        if ($kind === 'value_set' && ! self::twice($content['items'])) {
+            // En una lista sin repetidos, esa casilla no cambia cuáles son los valores
+            unset($back['repeats'], $content['repeats']);
+        }
+
+        return $back == $content ? $row : null;
+    }
+
+    /** @param list<string> $items */
+    private static function twice(array $items): bool
+    {
+        return count($items) !== count(array_unique($items));
+    }
+
+    private static function plainNumber(float|int|string $number): string
+    {
+        return rtrim(rtrim(number_format((float) $number, 6, '.', ''), '0'), '.');
     }
 
     /**
@@ -107,7 +203,12 @@ final class QuestionSheet
                 $level = preg_match('/^[1-5]$/', $get('level')) === 1 ? (int) $get('level') : throw new NotConverted('El nivel va del 1 al 5.');
             }
             $kind = self::kind($get('kind'));
+            [$stem, $content] = [$get('stem'), []];
+            if ($kind === 'multi_stage') {
+                [$stem, $row['stem']] = self::stages($stem, $get('formula'));
+            }
             $content = self::content($kind, $row, $notes);
+            self::possible($number, $content, $get('rules'), $notes);
             if ($get('image') !== '') {
                 $notes[] = "Lleva la imagen «{$get('image')}», que no se trae. Agrégala o cambia la pregunta.";
             }
@@ -122,10 +223,12 @@ final class QuestionSheet
             return new Found($number, $name, $get('topic'), $get('unit'), $level, [
                 'kind' => $kind,
                 'stem' => match ($kind) {
-                    'tf' => '¿Verdadero o falso?', 'drag_words' => 'Completa el texto.', default => FormulaText::normal($get('stem'))
+                    'tf' => '¿Verdadero o falso?', 'drag_words' => 'Completa el texto.', default => FormulaText::normal($stem)
                 },
                 'hint' => $get('hint'), 'explanation' => $explanation, 'content' => $content,
-            ], $notes, before: mb_substr($before, 0, 600), kept: str_contains($before, '\\(') || str_contains($before, '$$') ? ['FORMULA'] : []);
+            ], $notes, before: mb_substr($before, 0, 600), kept: str_contains($before, '\\(') || str_contains($before, '$$') ? ['FORMULA'] : [],
+                // Una materia con varias categorías una dentro de otra, como la escribe la exportación
+                path: str_contains($get('unit'), ' › ') ? [...explode(' › ', $get('unit')), $get('topic')] : []);
         } catch (NotConverted $e) {
             return new Found($number, $name, $get('topic'), $get('unit'), $level, error: $e->getMessage(), before: mb_substr($before, 0, 4000));
         }
@@ -204,16 +307,125 @@ final class QuestionSheet
                 $notes[] = 'Escribe con qué criterios la vas a calificar.';
 
                 return ['criteria' => [['text' => 'Responde lo que se pide', 'points' => 5]], 'model_answer' => $correct];
-            default:
-                $tolerance = str_replace([' ', '%'], '', $row['tolerance'] ?? '');
-                if ($tolerance !== '' && ! str_contains($row['tolerance'] ?? '', '%')) {
-                    $notes[] = 'Aquí el margen es un porcentaje. Escríbelo en la pregunta.';
-                    $tolerance = '';
-                }
-                [$variables, $rules] = self::variables($row['variables'] ?? '');
+            case 'value_set':
+                $items = self::parts($correct) ?: throw new NotConverted('En «Correcta» van los valores separados por |, como 2 | -3.');
 
-                return ['variables' => $variables, 'rules' => $rules, 'formula' => $row['formula'] ?? '', 'unit' => '', 'others' => [], 'tolerance' => is_numeric($tolerance) ? (float) $tolerance : $tolerance];
+                // «2 | 2 | 3» pide el 2 dos veces; sin repetidos, da igual si el alumno repite uno
+                return [...self::varied($row), 'items' => $items, 'repeats' => self::twice($items)];
+            case 'interval':
+                return [...self::varied($row), ...self::interval($correct)];
+            case 'symbolic':
+                return [...self::varied($row), 'expected' => ($row['formula'] ?? '') === '' ? throw new NotConverted('En «Fórmula» va la expresión correcta, como x^2 + 2*x.') : $row['formula']];
+            case 'multi_stage':
+                [$formulas, $units, $margin] = [self::parts($row['formula'] ?? ''), explode('|', $row['measure'] ?? ''), self::margin($row, $notes)];
+
+                return [...self::varied($row), 'stages' => array_map(fn (string $text, int $i): array => ['text' => FormulaText::normal($text), 'formula' => $formulas[$i], 'unit' => trim($units[$i] ?? ''), 'others' => [], 'tolerance' => $margin], self::parts($row['stem'] ?? ''), array_keys($formulas))];
+            default:
+                return [...self::varied($row, needed: true), 'formula' => $row['formula'] ?? '', 'unit' => $row['measure'] ?? '', 'others' => [], 'tolerance' => self::margin($row, $notes)];
         }
+    }
+
+    /**
+     * @param  array<string, string>  $row
+     * @param  list<string>  $notes
+     */
+    private static function margin(array $row, array &$notes): float|string
+    {
+        $tolerance = str_replace([' ', '%'], '', $row['tolerance'] ?? '');
+        if ($tolerance !== '' && ! str_contains($row['tolerance'] ?? '', '%')) {
+            $notes[] = 'Aquí el margen es un porcentaje. Escríbelo en la pregunta.';
+            $tolerance = '';
+        }
+
+        return is_numeric($tolerance) ? (float) $tolerance : $tolerance;
+    }
+
+    /**
+     * Las variables y sus reglas: las escritas en «Reglas», junto a las que salen de una lista de valores.
+     *
+     * @param  array<string, string>  $row
+     * @param  bool  $needed  sin variables, ese tipo no tiene sentido
+     * @return array{variables: list<array{name: string, from: float, to: float, step: float}>, rules: string}
+     */
+    private static function varied(array $row, bool $needed = false): array
+    {
+        [$variables, $listed] = $needed || trim($row['variables'] ?? '') !== '' ? self::variables($row['variables'] ?? '') : [[], ''];
+        $rules = $listed === '' ? [] : explode('; ', $listed);
+        foreach (array_filter(array_map(trim(...), explode(';', $row['rules'] ?? '')), fn (string $r): bool => $r !== '') as $rule) {
+            in_array($rule, $rules, true) || $rules[] = $rule;
+        }
+
+        return ['variables' => $variables, 'rules' => implode('; ', $rules)];
+    }
+
+    /**
+     * Una regla que ningún valor cumple se dice aquí, con su fila: es lo que el docente va a buscar en su hoja.
+     *
+     * @param  array<string, mixed>  $content
+     * @param  list<string>  $notes
+     */
+    private static function possible(int $number, array $content, string $written, array &$notes): void
+    {
+        if (trim($written) === '') {
+            return;
+        }
+        if (($content['variables'] ?? []) === []) {
+            $notes[] = 'Las reglas solo sirven con variables: no se usaron.';
+
+            return;
+        }
+        // Lo que esté mal en las variables lo dice su propio tipo
+        if (array_any($content['variables'], fn (array $v): bool => $v['step'] <= 0 || $v['to'] < $v['from'])) {
+            return;
+        }
+        try {
+            $rows = Variants::combine($content['variables'], $content['rules'], new Ids($number), 1);
+        } catch (FormulaError $e) {
+            throw new NotConverted("Fila $number, en «Reglas»: {$e->getMessage()}");
+        }
+        if ($rows === []) {
+            throw new NotConverted("Fila $number: ningún valor de sus variables cumple «{$written}». Cambia la regla o los valores.");
+        }
+    }
+
+    /**
+     * El enunciado de un problema por etapas: lo que va antes de la primera, si lo hay, es de todo el problema.
+     *
+     * @return array{string, string} el enunciado común, y los de sus etapas
+     */
+    private static function stages(string $stem, string $formula): array
+    {
+        [$texts, $formulas] = [self::parts($stem), self::parts($formula)];
+        $common = count($texts) === count($formulas) + 1 ? (string) array_shift($texts) : 'Resuelve por etapas.';
+        if (count($texts) !== count($formulas) || $formulas === []) {
+            throw new NotConverted('Separa las etapas con | en «Enunciado» y en «Fórmula», con una fórmula por etapa. Si hay un texto común, va primero.');
+        }
+
+        return [$common, implode(' | ', $texts)];
+    }
+
+    /** @return list<string> lo que está entre barras; las de una fórmula, como |x|, son suyas */
+    private static function parts(string $text): array
+    {
+        $safe = FormulaText::inside($text, fn (string $latex): string => strtr($latex, ['|' => "\x01"]));
+
+        return array_values(array_filter(array_map(fn (string $p): string => trim(strtr($p, ["\x01" => '|'])), explode('|', $safe)), fn (string $p): bool => $p !== ''));
+    }
+
+    /** @return array{low: string, high: string, with_low: bool, with_high: bool} */
+    private static function interval(string $text): array
+    {
+        if (preg_match('/^\s*([\[(\]])(.+)[;,](.+)([\])\[])\s*$/u', $text, $m) === 1) {
+            // Los extremos pueden llevar variables: los comprueba el tipo
+            return ['low' => trim($m[2]), 'high' => trim($m[3]), 'with_low' => $m[1] === '[' && IntervalText::endless($m[2]) === null, 'with_high' => $m[4] === ']' && IntervalText::endless($m[3]) === null];
+        }
+        try {
+            $read = IntervalText::read($text);
+        } catch (FormulaError) {
+            throw new NotConverted('En «Correcta» va un intervalo, como [2, 5) o (-inf, 3].');
+        }
+
+        return ['low' => $read['low'] === null ? '-inf' : Formula::show($read['low']), 'high' => $read['high'] === null ? 'inf' : Formula::show($read['high']), 'with_low' => $read['with_low'], 'with_high' => $read['with_high']];
     }
 
     /**

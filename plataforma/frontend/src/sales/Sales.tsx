@@ -29,7 +29,7 @@ import { Plans } from './Plans';
 import { Prices } from './Prices';
 import { Bundles, Coupons } from './Products';
 import { Register } from './Register';
-import { byHand, methods, receipts, texts as t } from './texts';
+import { byHandHere, methods, receipts, texts as t } from './texts';
 
 /** `people`: dónde está la ficha de cada persona. */
 const parts: Record<string, (props: { people: string }) => ReactNode> = {
@@ -259,7 +259,7 @@ function Row({ order, onAsk }: { order: SaleOrder; onAsk: (action: Action) => vo
             <p>{t.discount(order.coupon, money(order.discount))}</p>
           )}
           {reason && <p className="break-words">{t.reason(reason)}</p>}
-          {order.checking && <p>{t.checkingHelp}</p>}
+          {order.checking && <p>{t.checkingHelp(t.gatewayPlace(order.gateway))}</p>}
         </div>
         <div className="grid justify-items-start gap-1 sm:justify-items-end">
           <span className="text-xl font-bold">{money(totalOf(order))}</span>
@@ -345,7 +345,7 @@ function Ask({
           : plan
             ? t.plan.annulPaid
             : order.method === 'ONLINE'
-              ? t.annulOnline
+              ? t.annulOnline(t.gatewayPlace(order.gateway))
               : t.annulPaid,
       ]
         .filter(Boolean)
@@ -378,7 +378,7 @@ function Ask({
           <>
             <Select
               label={t.method}
-              options={{ '': t.chooseMethod, ...byHand }}
+              options={{ '': t.chooseMethod, ...byHandHere() }}
               value={method}
               error={form.fields.method}
               onChange={(e) => setMethod(e.target.value)}

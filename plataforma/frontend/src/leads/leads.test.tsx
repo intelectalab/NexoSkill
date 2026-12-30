@@ -11,6 +11,8 @@ import { whatsappUrl } from './texts';
 const lead = (more = {}) => ({
   id: 'l1',
   name: 'Andrés Pinto',
+  first_name: 'Andrés',
+  last_name: 'Pinto',
   email: 'andres@cumbre.test',
   phone: '999 888 777',
   interest: 'Academia Cumbre',
@@ -330,7 +332,7 @@ it('a quien pidió que no lo contacten no se le ofrece llamar ni escribir', asyn
 it('si ya hay alguien igual, lo muestra antes de repetirlo', async () => {
   team();
   await userEvent.click(await screen.findByRole('button', { name: 'Nuevo interesado' }));
-  await userEvent.type(screen.getByRole('textbox', { name: 'Nombre' }), 'Andrés');
+  await userEvent.type(screen.getByRole('textbox', { name: 'Nombres' }), 'Andrés');
   await userEvent.type(screen.getByRole('textbox', { name: 'Teléfono o WhatsApp' }), '999888777');
   const twins = [{ id: 'l1', name: 'Andrés Pinto', interest: 'Academia Cumbre' }];
   routes[`POST ${at}`] = new Response(
@@ -429,4 +431,40 @@ it('en una institución manda la persona, sin precios al mes ni aulas de prueba'
   expect(location.pathname).toBe('/ventas/prospectos/l1');
   await userEvent.click(within(card).getByRole('button', { name: 'Cerrar' }));
   expect(location.pathname).toBe('/ventas/prospectos');
+});
+
+it('NexoSkill envía campañas, elige el plan de la lista y ve qué trajo cada anuncio', async () => {
+  routes[`GET ${at}/setup`] = {
+    data: { ...setup, products: [{ id: 'p1', title: 'Profesional', bundle: false }] },
+  };
+  routes[`GET ${at}/campaigns/audience`] = {
+    data: { total: 3, can: 2, without: { refused: 0, unasked: 1, address: 0 } },
+  };
+  routes[`GET ${at}/forecast`] = {
+    data: {
+      months: [],
+      stages: [],
+      sources: [],
+      campaigns: [{ name: 'Colegios enero', count: 5, won: 1, clients: 2 }],
+    },
+  };
+  team();
+  await userEvent.click(await screen.findByRole('button', { name: 'Enviar campaña' }));
+  expect(await screen.findByText('3 interesados: se puede escribir a 2.')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Pronóstico' }));
+  expect(
+    await screen.findByText('5 interesados · 2 instituciones con aula · 1 ganado'),
+  ).toBeVisible();
+  cleanup();
+
+  team('/prospectos/l1');
+  await userEvent.click(await screen.findByRole('button', { name: 'Datos' }));
+  // El que se escribió antes sigue ahí, y se puede cambiar por uno de la lista
+  const plan = screen.getByLabelText('Plan que le interesa');
+  expect(plan).toHaveDisplayValue('Inicial');
+  await userEvent.selectOptions(plan, 'Profesional');
+  routes[`PUT ${at}/l1`] = { data: opened({ product: 'p1', plan: 'Profesional' }) };
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar datos' }));
+  expect(body(`PUT ${at}/l1`)).toMatchObject({ product: 'p1', last_name: 'Pinto' });
 });

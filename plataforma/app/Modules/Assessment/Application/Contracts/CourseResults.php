@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 namespace App\Modules\Assessment\Application\Contracts;
 
+use InvalidArgumentException;
+
 /** El promedio de cada alumno en un curso, para quien no lleva las notas. */
 interface CourseResults
 {
     /**
      * @param  list<string>  $studentIds
      * @param  bool  $closing  al cerrar el curso, lo que nunca entregó vale cero aunque el curso no lo cuente todavía
-     * @return array<string, array{shown: string|null, passes: bool, waiting: int}> «shown» null: todavía no hay nota. «waiting»: cuántas entregas esperan al docente
+     * @return array<string, array{shown: string|null, percent: float|null, passes: bool, waiting: int}> «shown» null: todavía no hay nota. «waiting»: cuántas entregas esperan al docente
      */
     public function finals(string $courseId, array $studentIds, bool $closing = false): array;
 
@@ -46,6 +48,23 @@ interface CourseResults
 
     /** Con qué porcentaje se aprueba en la escala del curso. */
     public function passPercent(string $courseId): float;
+
+    /**
+     * La escala del curso, para pedir una nota.
+     *
+     * @return array{letters: list<string>, max: float|null, pass: string}
+     */
+    public function scale(string $courseId): array;
+
+    /**
+     * Desde qué porcentaje se llega a esa nota de la escala del curso.
+     *
+     * @throws InvalidArgumentException si no es una nota de esa escala
+     */
+    public function floor(string $courseId, string $grade): float;
+
+    /** Un porcentaje en la escala del curso: como se lee, o como se escribe en su campo. */
+    public function shown(string $courseId, float $percent, bool $typed = false): string;
 
     /** Con qué nota se aprueba, como se muestra. Null si el curso no tiene nada calificado. */
     public function passMark(string $courseId): ?string;

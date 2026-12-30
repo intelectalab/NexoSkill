@@ -16,13 +16,17 @@ export class ApiError extends Error {
 }
 
 const NO_SERVER = 'No se pudo completar. Revisa tu conexión y vuelve a intentar.';
+const TOO_HEAVY = 'El archivo pesa más de lo que se puede subir. Elige uno más liviano.';
+/** El servidor está ocupado o falló: el mismo archivo puede entrar en un momento. */
+const PASSING = [408, 429, 500, 502, 503, 504];
 
 function csrfToken(): string {
   const found = /(?:^|; )XSRF-TOKEN=([^;]*)/.exec(document.cookie);
   return decodeURIComponent(found?.[1] ?? '');
 }
 
-function toError(status: number, body: unknown): ApiError {
+/** `file`: se envió un archivo. Quien lo eligió necesita saber qué tiene, aunque el botón no sea de un formulario. */
+function toError(status: number, body: unknown, file = false): ApiError {
   const data = (typeof body === 'object' && body !== null ? body : {}) as {
     code?: unknown;
     message?: unknown;
@@ -33,7 +37,9 @@ function toError(status: number, body: unknown): ApiError {
   );
   const code = typeof data.code === 'string' ? data.code : null;
   // Solo se muestran los textos escritos para la persona: los de un campo o los que llevan código.
-  const message = code !== null && typeof data.message === 'string' ? data.message : NO_SERVER;
+  const reason = file ? (Object.values(fields)[0] ?? (status === 413 ? TOO_HEAVY : null)) : null;
+  const message =
+    code !== null && typeof data.message === 'string' ? data.message : (reason ?? NO_SERVER);
   return new ApiError(status, code, message, fields, body);
 }
 
@@ -66,7 +72,21 @@ const fileIn = (body: unknown): File | null =>
     ? ([...body.values()].find((value): value is File => value instanceof File) ?? null)
     : null;
 
-/** Un archivo va por aquí: `fetch` no dice cuánto se envió. Si se corta la conexión, espera a que se pida otra vez. */
+const BROKEN = 'Se cortó la conexión.';
+/** Por qué no entró, si el servidor lo escribió para la persona. */
+const reasonIn = (response: string): string | undefined => {
+  try {
+    const { code, message } = JSON.parse(response) as { code?: unknown; message?: unknown };
+    return typeof code === 'string' && typeof message === 'string' ? message : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * Un archivo va por aquí: `fetch` no dice cuánto se envió. Si se corta la conexión o el servidor falla, espera a que se
+ * pida otra vez, sin volver a elegirlo.
+ */
 function upload(
   method: Method,
   url: string,
@@ -99,21 +119,24 @@ function upload(
         const percent = Math.floor((100 * e.loaded) / e.total);
         transfer.change({ percent, phase: percent === 100 ? 'saving' : 'sending' });
       };
-      xhr.onload = () => {
-        finish();
-        const { status, responseText } = xhr ?? { status: 0, responseText: '' };
-        // Una respuesta sin contenido no admite ni siquiera un texto vacío
-        resolve(new Response([204, 205, 304].includes(status) ? null : responseText, { status }));
-      };
-      xhr.onerror = () =>
+      const failed = (reason?: string) =>
         transfer.change({
           phase: 'failed',
           shown: true,
+          reason,
           retry: () => {
             transfer.change({ phase: 'sending', percent: 0, retry: undefined });
             start();
           },
         });
+      xhr.onload = () => {
+        const { status, responseText } = xhr ?? { status: 0, responseText: '' };
+        if (PASSING.includes(status)) return failed(reasonIn(responseText));
+        finish();
+        // Una respuesta sin contenido no admite ni siquiera un texto vacío
+        resolve(new Response([204, 205, 304].includes(status) ? null : responseText, { status }));
+      };
+      xhr.onerror = () => failed(BROKEN);
       transfer.change({ cancel });
       xhr.send(body as FormData);
     };
@@ -169,8 +192,8 @@ export async function request<T>(method: Method, path: string, options: Options 
     .text()
     .then((text) => JSON.parse(text, ownLinks) as unknown)
     .catch(() => null);
-  if (!response.ok) throw toError(response.status, body);
   const file = fileIn(options.body);
+  if (!response.ok) throw toError(response.status, body, file !== null);
   const stored = (body as { data?: { id?: unknown } } | null)?.data?.id;
   if (file && typeof stored === 'string') named(stored, file.name);
   return body as T;

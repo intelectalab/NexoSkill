@@ -70,6 +70,8 @@ export interface SavedQuestion {
   id: string;
   kind: string;
   stem: string;
+  /** Las de matemáticas quedan en borrador hasta que alguien las revise. */
+  published?: boolean;
 }
 
 interface Data<T> {

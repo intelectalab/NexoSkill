@@ -1,6 +1,10 @@
+import { useState } from 'react';
+
+import { useMay } from '../permissions';
 import { Field } from '../ui/Field';
 import { Select } from '../ui/Select';
 import type { CrmSetup } from './api';
+import { NewCourse } from './NewCourse';
 import { texts } from './texts';
 
 const t = texts.wants;
@@ -24,10 +28,14 @@ export function Wants({
   error?: string | undefined;
   onChange: (next: Wanted & { other: boolean }) => void;
 }) {
-  const products = setup?.products ?? [];
+  const mayCreate = useMay('courses.create');
+  const [creating, setCreating] = useState(false);
+  /** Los que se crearon aquí: la lista ya estaba cargada. */
+  const [made, setMade] = useState<{ id: string; title: string; bundle: boolean }[]>([]);
+  const products = [...(setup?.products ?? []), ...made];
   const other = value.other ?? (value.product === '' && value.interest !== '');
   return (
-    <>
+    <div className="grid content-start gap-3">
       <Select
         label={t.label}
         value={other ? OTHER : value.product}
@@ -57,6 +65,26 @@ export function Wants({
           onChange={(e) => onChange({ product: '', interest: e.target.value, other: true })}
         />
       )}
-    </>
+      {mayCreate && (
+        <button
+          type="button"
+          onClick={() => setCreating(true)}
+          className="text-brand-ink min-h-11 justify-self-start font-semibold underline"
+        >
+          {t.create}
+        </button>
+      )}
+      {creating && (
+        <NewCourse
+          start={other ? value.interest : ''}
+          onMade={(course) => {
+            setMade((now) => [...now, { ...course, bundle: false }]);
+            onChange({ product: course.id, interest: '', other: false });
+            setCreating(false);
+          }}
+          onClose={() => setCreating(false)}
+        />
+      )}
+    </div>
   );
 }

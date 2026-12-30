@@ -10,6 +10,7 @@ use App\Modules\Identity\Application\Contracts\OnBehalfOf;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Modules\Platform\Application\Contracts\TransferBook;
 use App\Modules\Questions\Application\Contracts\BankParcels;
+use App\Modules\Questions\Application\Contracts\ImageParcels;
 use App\Modules\Teachers\Domain\Events\TransferMoved;
 use App\Shared\Tenancy\TenantContext;
 use Closure;
@@ -36,7 +37,7 @@ final class MoveContent implements ShouldQueue
 
     public function __construct(private readonly string $transferId) {}
 
-    public function handle(TransferBook $book, TenantContext $context, OnBehalfOf $people, StudentDirectory $directory, CourseParcels $courses, BankParcels $banks, FileParcels $files): void
+    public function handle(TransferBook $book, TenantContext $context, OnBehalfOf $people, StudentDirectory $directory, CourseParcels $courses, BankParcels $banks, FileParcels $files, ImageParcels $images): void
     {
         $asked = $book->accepted($this->transferId);
         if ($asked === null) {
@@ -47,15 +48,17 @@ final class MoveContent implements ShouldQueue
         foreach ($asked['items'] as $item) {
             $line = ['title' => $item['title'], 'done' => false, 'note' => null, 'left' => []];
             try {
-                $parcel = $owner === null ? null : $context->runForTenant($asked['from'], fn (): mixed => $people->run($owner, function () use ($item, $courses, $banks, $files): array {
+                $parcel = $owner === null ? null : $context->runForTenant($asked['from'], fn (): mixed => $people->run($owner, function () use ($item, $courses, $banks, $files, $images): array {
                     $body = $item['type'] === 'COURSE' ? $courses->pack((string) $item['id']) : $banks->pack(null);
                     // Las fotos, los audios y los PDF van nombrados dentro del texto, de las preguntas y de las láminas
                     preg_match_all(self::UUID, json_encode($body, JSON_THROW_ON_ERROR), $found);
 
-                    return ['body' => $body, 'files' => $files->pack(array_values(array_unique($found[0])))];
+                    $taken = $files->pack(array_values(array_unique($found[0])));
+
+                    return ['body' => $body, 'files' => $taken, 'images' => $images->pack(array_map(strval(...), array_column($taken, 'id')))];
                 }));
                 $line = $parcel === null ? [...$line, 'note' => 'Tu cuenta personal ya no está activa.']
-                    : ($context->runForTenant($asked['to'], fn (): ?array => $people->run($asked['teacher_id'], fn (): array => $this->write($asked['to'], $asked['teacher_id'], $item, $parcel, $line, $courses, $banks, $files)))
+                    : ($context->runForTenant($asked['to'], fn (): ?array => $people->run($asked['teacher_id'], fn (): array => $this->write($asked['to'], $asked['teacher_id'], $item, $parcel, $line, $courses, $banks, $files, $images)))
                         ?? [...$line, 'note' => 'La cuenta de docente en la institución ya no está activa.']);
             } catch (ValidationException $e) {
                 $line['note'] = (string) collect($e->errors())->flatten()->first();
@@ -71,17 +74,19 @@ final class MoveContent implements ShouldQueue
 
     /**
      * @param  array{type: string, id: string|null, title: string}  $item
-     * @param  array{body: array<string, mixed>, files: list<array<string, mixed>>}  $parcel
+     * @param  array{body: array<string, mixed>, files: list<array<string, mixed>>, images: list<array<string, mixed>>}  $parcel
      * @param  array{title: string, done: bool, note: string|null, left: list<string>}  $line
      * @return array{title: string, done: bool, note: string|null, left: list<string>}
      */
-    private function write(string $to, string $teacher, array $item, array $parcel, array $line, CourseParcels $courses, BankParcels $banks, FileParcels $files): array
+    private function write(string $to, string $teacher, array $item, array $parcel, array $line, CourseParcels $courses, BankParcels $banks, FileParcels $files, ImageParcels $images): array
     {
         $newId = fn (string $old): string => Uuid::uuid5($to, $old)->toString();
         $written = [];
         try {
-            return DB::transaction(function () use ($item, $parcel, $line, $courses, $banks, $files, $teacher, $newId, &$written): array {
+            return DB::transaction(function () use ($item, $parcel, $line, $courses, $banks, $files, $images, $teacher, $newId, &$written): array {
                 $written = $files->unpack($parcel['files'], $teacher, $newId);
+                // Sin su ficha, una imagen no está en la biblioteca y no se ve
+                $images->unpack($parcel['images'], $newId);
                 $map = [];
                 foreach (array_column($parcel['files'], 'id') as $id) {
                     $map[(string) $id] = $newId((string) $id);

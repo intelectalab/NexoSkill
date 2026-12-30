@@ -5,8 +5,10 @@ import { Check } from '../../ui/Check';
 import { Field } from '../../ui/Field';
 import { Formula } from '../../ui/Formula';
 import { FormulaField } from '../../ui/FormulaField';
+import { More } from '../../ui/More';
 import { texts } from '../texts';
 import { AmountForm, AmountInput, type AmountPrompt, type Given, isGiven } from './amount';
+import { type Compared, marginField, MarginSelect, type MarginType, PlaceSelect } from './choices';
 import { define, numberOrEmpty, removeAt, replaceAt } from './define';
 import { Rows } from './rows';
 import { fixed, VariablesForm, type Varied } from './variables';
@@ -14,15 +16,15 @@ import { fixed, VariablesForm, type Varied } from './variables';
 const v = texts.values;
 
 export const valueSet = define<
-  Varied & { items: string[] },
-  object,
+  Varied & { items: string[]; ordered?: boolean; repeats?: boolean },
+  { ordered?: boolean; repeats?: boolean },
   { text: string },
   { text: string }
 >({
   name: 'Raíces y números complejos',
-  detail: 'Uno o varios valores, en cualquier orden',
+  detail: 'Uno o varios valores, reales o complejos',
   icon: Radical,
-  empty: { ...fixed, items: [''] },
+  empty: { ...fixed, items: [''], ordered: false, repeats: false },
   stemHint: texts.formulas.stemHint,
   sample: {
     stem: 'Encuentra las raíces de `s^2 + {2*a}s + {a^2+b^2} = 0`.',
@@ -35,6 +37,8 @@ export const valueSet = define<
       ],
       rules: '',
       items: ['-a + b*i', '-a - b*i'],
+      ordered: false,
+      repeats: false,
     },
   },
   Form: ({ value, onChange, errors }) => (
@@ -61,6 +65,21 @@ export const valueSet = define<
           />
         )}
       </Rows>
+      <Check
+        checked={value.ordered ?? false}
+        hint={v.orderedHint}
+        onChange={(e) => onChange({ ...value, ordered: e.target.checked })}
+      >
+        {v.ordered}
+      </Check>
+      <Check
+        // Las preguntas de antes de esta opción siempre las contaron
+        checked={value.repeats ?? true}
+        hint={v.repeatsHint}
+        onChange={(e) => onChange({ ...value, repeats: e.target.checked })}
+      >
+        {v.repeats}
+      </Check>
       <VariablesForm
         value={value}
         onChange={(next) => onChange({ ...value, ...next })}
@@ -68,10 +87,17 @@ export const valueSet = define<
       />
     </>
   ),
-  Answer: ({ value, onChange, disabled }) => (
+  Answer: ({ prompt, value, onChange, disabled }) => (
     <FormulaField
       label={v.answer}
-      hint={disabled ? undefined : v.hint}
+      hint={
+        disabled
+          ? undefined
+          : [v.hint, prompt.ordered ? v.inOrder : '', prompt.repeats ? v.eachTime : '']
+              .filter(Boolean)
+              .join('. ')
+              .replace(/\.\. /g, '. ')
+      }
       value={value?.text ?? ''}
       maxLength={300}
       disabled={disabled}
@@ -182,7 +208,14 @@ export const interval = define<
 const s = texts.split;
 
 export const splitQuantity = define<
-  Varied & { formula: string; unit: string; others: string[]; decimals: number | '' },
+  Varied & {
+    formula: string;
+    unit: string;
+    others: string[];
+    decimals: number | '';
+    tolerance?: number | '';
+    tolerance_type?: MarginType;
+  },
   AmountPrompt & { decimals: number },
   Given,
   { text: string }
@@ -233,6 +266,18 @@ export const splitQuantity = define<
         onChange={(next) => onChange({ ...value, ...next })}
         errors={errors}
       />
+      <More used={(value.tolerance ?? '') !== ''} wrong={errors.tolerance !== undefined}>
+        {marginField(
+          value,
+          (change) => onChange({ ...value, ...change }),
+          errors.tolerance,
+          s.toleranceHint,
+        )}
+        <MarginSelect
+          value={value.tolerance_type ?? 'percent'}
+          onChange={(tolerance_type) => onChange({ ...value, tolerance_type })}
+        />
+      </More>
     </>
   ),
   Answer: ({ prompt, value, onChange, disabled }) => (
@@ -297,8 +342,8 @@ const listError = (errors: Record<string, string>, name: string) =>
   errors[name] ?? Object.entries(errors).find(([key]) => key.startsWith(`${name}.`))?.[1];
 
 export const equationFunction = define<
-  Equation & { expected: string },
-  Equation,
+  Equation & Pick<Compared, 'field'> & { expected: string },
+  Equation & Pick<Compared, 'field'>,
   { text: string },
   { formula: string }
 >({
@@ -393,6 +438,9 @@ export const equationFunction = define<
           onValue={(expected) => set({ expected })}
           error={errors.expected}
         />
+        <More used={(value.field ?? 'inline') !== 'inline'} wrong={errors.field !== undefined}>
+          <PlaceSelect value={value.field} onChange={(field) => set({ field })} />
+        </More>
       </>
     );
   },
@@ -417,6 +465,7 @@ export const equationFunction = define<
       </div>
       <FormulaField
         visual
+        place={prompt.field}
         label={`${prompt.function}(${prompt.letters.join(', ')})`}
         hint={disabled ? undefined : q.use(prompt.letters, prompt.constants)}
         value={value?.text ?? ''}

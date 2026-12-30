@@ -228,3 +228,58 @@ it('la auditoría se lee y se filtra', async () => {
   await userEvent.selectOptions(screen.getByLabelText('Sobre qué'), 'Cursos');
   await vi.waitFor(() => expect(asked.at(-1)).toContain('group=courses'));
 });
+
+it('la lista de personas elige sus columnas, se ordena por alta, y la ficha dice qué permite cada rol', async () => {
+  const ana = {
+    id: '9',
+    first_name: 'Ana',
+    last_name: 'Paz',
+    email: 'ana@uno.test',
+    code: null,
+    birth_date: null,
+    role: 'TEACHER',
+    role_id: 'd',
+    role_name: 'Docente',
+    status: 'ACTIVE',
+    needs_authorization: false,
+    guardian: null,
+    children: [],
+    phone: null,
+    document_type: null,
+    document_number: null,
+    last_seen_at: null,
+    created_at: '2026-03-05T15:00:00Z',
+    own: { f1: 'Norte' },
+  };
+  localStorage.clear();
+  signedIn('COORDINATOR', null, '/usuarios');
+  Object.assign(routes, {
+    'GET /roles': () => json(page),
+    'GET /own-fields/people': () =>
+      json({
+        data: [{ id: 'f1', name: 'Sede', kind: 'TEXT', choices: [], required: false, seen: false }],
+        asks_birth_date: true,
+      }),
+    'GET /people': () => json({ data: [ana], meta: { total: 1, page: 1, pages: 1 } }),
+    'GET /people/9/courses': () => json({ data: [] }),
+  });
+  const asked: string[] = [];
+  const fake = globalThis.fetch;
+  vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
+    asked.push(url);
+    return fake(url, init);
+  });
+  await userEvent.click(await screen.findByRole('button', { name: 'Ordenar por alta' }));
+  await vi.waitFor(() => expect(asked.some((u) => u.includes('sort=since'))).toBe(true));
+  expect(screen.queryByText('Norte')).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Columnas' }));
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Sede' }));
+  expect(screen.getByText('Norte')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+
+  await userEvent.click(screen.getByRole('button', { name: 'Ver a Ana Paz' }));
+  const card = within(screen.getByRole('dialog'));
+  expect(await card.findByText('Puede todo')).toBeInTheDocument();
+  await userEvent.selectOptions(card.getByLabelText('Rol'), 'Auxiliar');
+  expect(card.getByText('Cursos 0 de 1 · Evaluación 1 de 1')).toBeInTheDocument();
+});

@@ -4,9 +4,11 @@ import { Check } from '../../ui/Check';
 import { Field } from '../../ui/Field';
 import { Formula } from '../../ui/Formula';
 import { FormulaField } from '../../ui/FormulaField';
+import { More } from '../../ui/More';
 import { RichText } from '../../ui/RichText';
 import { TextArea } from '../../ui/TextArea';
 import { texts } from '../texts';
+import { type Compared, ComplexCheck, CriterionSelect, howToWrite, PlaceSelect } from './choices';
 import { type Chip, define, removeAt, replaceAt } from './define';
 import { Chosen, OptionsAnswer } from './options';
 import { Rows } from './rows';
@@ -234,7 +236,7 @@ export const caseTrueFalse = define<
   Solution: ({ solution }) => <p>{solution.value ? texts.tf.true : texts.tf.false}</p>,
 });
 
-interface Checked extends Varied {
+interface Checked extends Varied, Compared {
   expected: string;
   positive: boolean;
   wrong: Mistake[];
@@ -247,14 +249,18 @@ const Positive = ({
   value: Checked;
   onChange: (change: { positive: boolean }) => void;
 }) => (
-  <Check checked={value.positive} onChange={(e) => onChange({ positive: e.target.checked })}>
+  <Check
+    checked={value.positive}
+    hint={texts.formulas.positiveHint}
+    onChange={(e) => onChange({ positive: e.target.checked })}
+  >
     {texts.formulas.positive}
   </Check>
 );
 
 export const letterFormula = define<
   Checked,
-  { letters: string[] },
+  Compared & { letters: string[] },
   { text: string },
   { formula: string }
 >({
@@ -286,7 +292,11 @@ export const letterFormula = define<
         onValue={(expected) => onChange({ ...value, expected })}
         error={errors.expected}
       />
-      <Positive value={value} onChange={(change) => onChange({ ...value, ...change })} />
+      <CriterionSelect
+        value={value.criterion}
+        onChange={(criterion) => onChange({ ...value, criterion })}
+        error={errors.criterion}
+      />
       <Mistakes
         min={0}
         hint={t.wrongFormulaHint}
@@ -299,13 +309,25 @@ export const letterFormula = define<
         onChange={(next) => onChange({ ...value, ...next })}
         errors={errors}
       />
+      <More
+        used={!value.positive || (value.complex ?? false) || (value.field ?? 'inline') !== 'inline'}
+        wrong={errors.field !== undefined}
+      >
+        <Positive value={value} onChange={(change) => onChange({ ...value, ...change })} />
+        <ComplexCheck
+          value={value.complex}
+          onChange={(complex) => onChange({ ...value, complex })}
+        />
+        <PlaceSelect value={value.field} onChange={(field) => onChange({ ...value, field })} />
+      </More>
     </>
   ),
   Answer: ({ prompt, value, onChange, disabled }) => (
     <FormulaField
       visual
+      place={prompt.field}
       label={texts.formulas.answer}
-      hint={disabled ? undefined : texts.formulas.use(prompt.letters)}
+      hint={disabled ? undefined : howToWrite(prompt.letters, prompt)}
       value={value?.text ?? ''}
       disabled={disabled}
       onValue={(text) => onChange({ text })}
@@ -336,7 +358,7 @@ function ToIntegrate({ integrand, letter }: { integrand: string; letter: string 
 
 export const integral = define<
   Checked & { integrand: string; letter: string },
-  { integrand: string; letter: string; letters: string[] },
+  Pick<Compared, 'field'> & { integrand: string; letter: string; letters: string[] },
   { text: string },
   { formula: string }
 >({
@@ -387,7 +409,6 @@ export const integral = define<
         onValue={(expected) => onChange({ ...value, expected })}
         error={errors.expected}
       />
-      <Positive value={value} onChange={(change) => onChange({ ...value, ...change })} />
       <Mistakes
         min={0}
         hint={t.wrongFormulaHint}
@@ -400,13 +421,21 @@ export const integral = define<
         onChange={(next) => onChange({ ...value, ...next })}
         errors={errors}
       />
+      <More
+        used={value.positive || (value.field ?? 'inline') !== 'inline'}
+        wrong={errors.field !== undefined}
+      >
+        <Positive value={value} onChange={(change) => onChange({ ...value, ...change })} />
+        <PlaceSelect value={value.field} onChange={(field) => onChange({ ...value, field })} />
+      </More>
     </>
   ),
   Answer: ({ prompt, value, onChange, disabled }) => (
     <div className="grid gap-4">
-      <ToIntegrate {...prompt} />
+      <ToIntegrate integrand={prompt.integrand} letter={prompt.letter} />
       <FormulaField
         visual
+        place={prompt.field}
         label={texts.formulas.answer}
         hint={disabled ? undefined : texts.formulas.use(prompt.letters)}
         value={value?.text ?? ''}

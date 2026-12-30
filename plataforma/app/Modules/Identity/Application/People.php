@@ -9,6 +9,8 @@ use App\Modules\Identity\Domain\NewPerson;
 use App\Modules\Identity\Domain\Role;
 use App\Modules\Identity\Infrastructure\AccessTokens;
 use App\Modules\Identity\Infrastructure\AuditLog;
+use App\Modules\Tenancy\Application\Contracts\LocalMoney;
+use App\Shared\Money\Country;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -46,12 +48,14 @@ final readonly class People
 
         return DB::transaction(function () use ($byId, $role, $roleId, $action): array {
             $tenant = $this->context->tenantId();
+            // Uno escrito sin su país es del país de la institución
+            $country = array_any($byId, fn (NewPerson $p): bool => $p->phone !== null) ? LocalMoney::country() : 'PE';
             $roleId ??= DB::table('roles')->where('base_role', $role->value)->where('is_system', true)->value('id');
 
             foreach (array_chunk($byId, 500, true) as $chunk) {
                 DB::table('users')->insert(array_map(fn (string $id, NewPerson $p): array => [
                     'id' => $id, 'tenant_id' => $tenant, 'first_name' => $p->firstName, 'last_name' => $p->lastName, 'email' => $p->email, 'status' => 'INVITED',
-                    'phone' => $p->phone, 'document_type' => $p->documentType, 'document_number' => $p->documentNumber,
+                    'phone' => $p->phone, 'phone_full' => Country::kept($p->phone, $p->phoneCountry, $country), 'document_type' => $p->documentType, 'document_number' => $p->documentNumber,
                 ], array_keys($chunk), $chunk));
                 DB::table('user_roles')->insert(array_map(fn (string $id): array => ['tenant_id' => $tenant, 'user_id' => $id, 'role_id' => $roleId], array_keys($chunk)));
             }
@@ -72,9 +76,10 @@ final readonly class People
     public function update(string $id, Role $role, array $data): void
     {
         DB::transaction(function () use ($id, $role, $data): void {
-            $before = DB::table('users')->where('id', $id)->lockForUpdate()->sole(['email', 'status']);
+            $before = DB::table('users')->where('id', $id)->lockForUpdate()->sole(['email', 'status', 'phone', 'phone_full']);
+            $full = $data['phone'] === null ? null : Country::kept($data['phone'], $data['phone_country'] ?? null, LocalMoney::country(), $before->phone, $before->phone_full);
             DB::table('users')->where('id', $id)->update(['first_name' => $data['first_name'], 'last_name' => $data['last_name'], 'email' => $data['email'],
-                'phone' => $data['phone'], 'document_type' => $data['document_type'], 'document_number' => $data['document_number']]);
+                'phone' => $data['phone'], 'phone_full' => $full, 'document_type' => $data['document_type'], 'document_number' => $data['document_number']]);
 
             if ($role === Role::Student) {
                 $this->saveLearnerData([$id => ['birth_date' => $data['birth_date'], 'code' => $data['code']]]);

@@ -205,9 +205,10 @@ final readonly class PublishCourse
             'groups' => $rule['groups'],
             'conditions' => $rule['conditions'],
             'content' => match ($type) {
-                ItemType::Text, ItemType::Page => ['text' => $item['text']],
+                ItemType::Text => ['text' => $item['text']],
+                ItemType::Page => ['text' => $item['text'], 'show' => $item['show']],
                 ItemType::Link => ['url' => $item['url'], 'text' => $item['text'], 'show' => $item['show'], 'preview' => $item['preview']],
-                ItemType::File => ['file' => $file($item['file']), 'text' => $item['text'], 'download' => $item['download']],
+                ItemType::File => ['file' => $file($item['file']), 'text' => $item['text'], 'download' => $item['download'], 'show' => $item['show']],
                 ItemType::Audio => ['file' => $file($item['file']), 'text' => $item['text']],
                 ItemType::Folder => ['files' => array_map($file, $item['files']), 'text' => $item['text'], 'download' => $item['download']],
                 ItemType::Book => ['pages' => $item['pages']],

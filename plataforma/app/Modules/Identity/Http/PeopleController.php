@@ -350,7 +350,7 @@ final readonly class PeopleController
             'code' => $row->student_code, 'birth_date' => $row->birth_date, 'role' => $row->base_role, 'role_id' => $row->role_id, 'role_name' => $row->role_name, 'status' => $row->status,
             'needs_authorization' => $row->needs_authorization, 'last_login_at' => $row->last_login_at,
             'guardian' => $row->guardian_name === null ? null : ['name' => $row->guardian_name, 'relationship' => $row->guardian_relationship, 'document' => $row->guardian_document],
-            'children' => $children, 'phone' => $row->phone, 'document_type' => $row->document_type, 'document_number' => $row->document_number, 'last_seen_at' => $row->last_seen_at, 'created_at' => $row->created_at, 'own' => (object) $own,
+            'children' => $children, 'phone' => $row->phone, 'phone_full' => $row->phone_full, 'document_type' => $row->document_type, 'document_number' => $row->document_number, 'last_seen_at' => $row->last_seen_at, 'created_at' => $row->created_at, 'own' => (object) $own,
         ];
     }
 }

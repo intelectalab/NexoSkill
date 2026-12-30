@@ -361,6 +361,7 @@ function EditorForm({
               <div className="grid content-start gap-2">
                 <Select
                   label={t.topic}
+                  hint={t.topicHint}
                   options={{
                     '': t.noTopic,
                     ...categoryOptions(bank.topics, { counts: false }),

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Str;
 use Tests\Support\School;
 
 beforeEach(function (): void {
@@ -75,7 +76,32 @@ it('resume las notas y compara una sección con otra', function (): void {
         ->and($all['groups'][0])->toMatchArray(['name' => 'Sección A', 'students' => 1, 'graded' => 1])->and($all['finished']['series'])->not->toBeEmpty();
     $one = ($this->ask)("grades?group=$group")->json('data');
     expect($one['students'])->toBe(1)->and($one['grades']['mean'])->toBe($one['grades']['median']);
+    // La misma sección en la rejilla, en hasta dónde llega y en quiénes están detrás de la cifra
+    ($this->ask)("grid?group=$group")->assertJsonCount(1, 'data.people')->assertJsonPath('data.people.0.id', $this->students[2]);
+    $this->school->call('GET', "/courses/{$this->course}/report?group=$group")->assertJsonPath('data.students', 1)->assertJsonPath('data.enrolled', 4)->assertJsonPath('data.items.0.percent', 100)->assertJsonPath('data.groups.0.id', $group);
+    ($this->ask)("{$this->quiz}?group=$group")->assertJsonCount(1, 'data.done')->assertJsonCount(0, 'data.missing');
+    $this->school->call('GET', "/follow-up?course={$this->course}&group=$group")->assertJsonPath('data.total', 1);
+    // Por un dato propio, también dentro del curso
+    School::db()->table('own_fields')->insert(['id' => $field = (string) Str::uuid(), 'tenant_id' => $this->school->tenant, 'about' => 'PERSON', 'name' => 'Sede', 'kind' => 'CHOICE', 'choices_json' => json_encode(['Norte', 'Sur']), 'position' => 0]);
+    School::db()->table('own_values')->insert(['tenant_id' => $this->school->tenant, 'field_id' => $field, 'user_id' => $this->students[0], 'value' => 'Norte']);
+    ($this->ask)("grid?own[$field]=Norte")->assertJsonCount(1, 'data.people')->assertJsonPath('data.people.0.id', $this->students[0]);
+    ($this->ask)("grades?own[$field]=Norte")->assertJsonPath('data.students', 1);
+    // Con fechas, solo quienes se matricularon entonces
+    ($this->ask)('grades?from=2027-03-11')->assertJsonPath('data.students', 0);
     ($this->ask)("questions?group=$group")->assertJsonPath('data.students', 1)->assertJsonPath('data.items.0.people', 1);
+});
+
+it('dice en cuántos días lo termina el alumno del medio', function (): void {
+    ($this->ask)('grades')->assertJsonPath('data.days', 1);
+    // Terminaron los tres que rindieron: en 1, 3 y 19 días
+    School::db()->table('enrollment_progress')->where('course_id', $this->course)->update(['completed_at' => now()]);
+    foreach ([1 => 3, 2 => 19] as $who => $before) {
+        School::db()->table('enrollments')->where('course_id', $this->course)->where('student_id', $this->students[$who])->update(['enrolled_at' => now()->subDays($before)]);
+    }
+    ($this->ask)('grades')->assertJsonPath('data.days', 3);
+    ($this->as)('admin');
+    $this->school->call('GET', '/reports/courses')->assertJsonPath('data.courses.0.days', 3);
+    $this->school->call('GET', '/reports/courses?from=2027-03-11')->assertJsonPath('data.courses.0.days', null);
 });
 
 it('pone un curso al lado de otro: quién lo dicta, su categoría, cuántos terminan y cuántos aprueban', function (): void {

@@ -386,7 +386,7 @@ export const texts = {
       document: 'Documento',
       phone: 'Teléfono',
       seen: 'Último ingreso',
-      since: 'Desde',
+      since: 'Alta',
       status: 'Cuenta',
     },
     sortBy: (name: string) => `Ordenar por ${name.toLowerCase()}`,

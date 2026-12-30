@@ -98,3 +98,34 @@ it('si se corta la conexión se reintenta sin volver a elegir el archivo', async
   }
   expect((await sent).id).toBe('f2');
 });
+
+const answers = (wire: Wire | undefined, status: number, body: string) => {
+  if (!wire) return;
+  wire.status = status;
+  wire.responseText = body;
+  wire.onload?.();
+};
+
+it.each([408, 429, 500, 502, 503, 504])(
+  'si el servidor responde %i se reintenta sin volver a elegir el archivo',
+  async (status) => {
+    render(<Transfers />);
+    const sent = files.upload(video(), 'video');
+    answers(Wire.all[0], status, '<html>Bad gateway</html>');
+    expect(await screen.findByText(/No tienes que volver a elegirlo/)).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    answers(Wire.all[1], 201, JSON.stringify({ data: { id: 'f3' } }));
+    expect((await sent).id).toBe('f3');
+  },
+);
+
+it.each([
+  [413, '<html>Too large</html>', /pesa más de lo que se puede subir/],
+  [422, JSON.stringify({ errors: { file: ['Ese video no se puede leer.'] } }), /no se puede leer/],
+])('con un %i dice el motivo y no se reintenta', async (status, body, reason) => {
+  render(<Transfers />);
+  const sent = files.upload(video(), 'video');
+  answers(Wire.all[0], status, body);
+  await expect(sent).rejects.toThrow(reason);
+  expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
+});

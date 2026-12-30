@@ -15,7 +15,7 @@ interface QuizResults
     public function unusable(string $courseId, array $questionIds, bool $games = false): ?array;
 
     /** @return list<array{id: string, parent: string|null, unit: string, title: string, path: string, depth: int, course: bool, counts: array<int, int>}> de qué categorías se puede pedir al azar, con cuántas por nivel */
-    public function topics(string $courseId): array;
+    public function topics(string $courseId, bool $games = false): array;
 
     /**
      * Qué falta para sacar esas preguntas al azar, dicho para el docente. Null: alcanza.
@@ -23,7 +23,7 @@ interface QuizResults
      * @param  list<array{topic: string, level: int|null, count: int, points: float|int|string}>  $picks
      * @param  list<string>  $fixed  las que van siempre
      */
-    public function shortage(string $courseId, array $picks, array $fixed): ?string;
+    public function shortage(string $courseId, array $picks, array $fixed, bool $games = false): ?string;
 
     /** Cómo se guarda la clave de un examen: nadie la vuelve a ver. */
     public function hashCode(string $code): string;

@@ -12,7 +12,8 @@ use Closure;
  */
 final class MailText
 {
-    private const string IMAGE = '/^!\[((?:\\\\.|[^\\\\\]])*)\]\(imagen:([0-9a-f-]{36})[^)]*\)$/u';
+    /** Con «s-», la subió el equipo de NexoSkill. */
+    private const string IMAGE = '/^!\[((?:\\\\.|[^\\\\\]])*)\]\(imagen:(?:s-)?([0-9a-f-]{36})[^)]*\)$/u';
 
     /** Un dato que entra en el texto, como el nombre de un curso: sus signos no son marcas. */
     public static function literal(string $value): string
@@ -23,7 +24,7 @@ final class MailText
     /** @return list<string> las imágenes que lleva */
     public static function images(string $text): array
     {
-        preg_match_all('/\]\(imagen:([0-9a-f-]{36})/', $text, $found);
+        preg_match_all('/\]\(imagen:(?:s-)?([0-9a-f-]{36})/', $text, $found);
 
         return array_values(array_unique($found[1]));
     }

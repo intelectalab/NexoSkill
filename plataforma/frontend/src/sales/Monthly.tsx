@@ -29,7 +29,7 @@ import {
 import { monthlyTexts as t, monthName } from './monthlyTexts';
 import { Online } from './Online';
 import { HowToPay } from './Prices';
-import { byHand, methods, texts as common } from './texts';
+import { byHandHere, methods, texts as common } from './texts';
 
 const cell = 'md:border-line md:border-b md:py-3 md:pr-4 align-middle';
 
@@ -437,7 +437,7 @@ function Collect({
         {problem && <Notice>{problem}</Notice>}
         <Select
           label={common.method}
-          options={{ '': common.chooseMethod, ...byHand }}
+          options={{ '': common.chooseMethod, ...byHandHere() }}
           value={method}
           error={form.fields.method}
           onChange={(e) => setMethod(e.target.value)}

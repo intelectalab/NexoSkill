@@ -327,6 +327,8 @@ export const texts = {
     summary: 'Resumen',
     summaryHint: 'Una o dos frases. También es lo que muestran los buscadores.',
     category: 'Categoría',
+    newCategory: 'Nueva categoría',
+    categoryName: 'Cómo se llama',
     firstCategory: 'Guías',
     body: 'Artículo',
     at: 'Cuándo se publica (opcional)',

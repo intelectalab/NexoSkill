@@ -32,12 +32,11 @@ export function ClientForm({
   onDone: (next: OpenLead) => void;
   onClose: () => void;
 }) {
-  const [first = '', ...last] = lead.name.split(' ');
   const [person, setPerson] = useState<ClientInput>({
     trial,
     invite: lead.email !== null,
-    first_name: first,
-    last_name: last.join(' '),
+    first_name: lead.first_name ?? lead.name,
+    last_name: lead.last_name ?? '',
     email: lead.email ?? '',
   });
   const name = lead.interest ?? lead.name;

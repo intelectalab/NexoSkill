@@ -97,6 +97,7 @@ export interface Topic {
   id: string;
   unit: string;
   title: string;
+  path?: string;
   course: string | null;
   /** Cuántas preguntas tiene por nivel. */
   counts: Partial<Record<Level, number>>;

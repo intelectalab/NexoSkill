@@ -2,7 +2,7 @@ import { type SelectHTMLAttributes, useState } from 'react';
 
 import { dayOf, shortDay } from '../dates';
 import { brief } from '../money';
-import type { Lead, Step } from './api';
+import type { CrmSetup, Lead, Step } from './api';
 import { texts as t, type Whose } from './texts';
 
 /** En la moneda de quien la mira: «S/ 590» sin céntimos cuando no los hay, como se lee en una lista. */
@@ -12,6 +12,13 @@ export const titleOf = (lead: Pick<Lead, 'name' | 'interest'>, whose: Whose) =>
   whose === 'platform' ? (lead.interest ?? lead.name) : lead.name;
 export const underOf = (lead: Pick<Lead, 'name' | 'interest'>, whose: Whose) =>
   whose === 'platform' ? (lead.interest === null ? null : lead.name) : lead.interest;
+
+/** Los planes que NexoSkill vende, para elegir cuál le interesa. */
+export const planOptions = (setup: CrmSetup | null, more: Record<string, string> = {}) => ({
+  '': t.data.noPlan,
+  ...more,
+  ...Object.fromEntries((setup?.products ?? []).map((p) => [p.id, p.title])),
+});
 
 /** «enero», para «2027-01». */
 export const monthName = (month: string, year = false) => {

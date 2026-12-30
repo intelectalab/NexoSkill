@@ -125,6 +125,8 @@ export interface Person {
   /** Solo en la cuenta de una familia. */
   children: Child[];
   phone: string | null;
+  /** Con su país, solo dígitos. Null: no se sabe de qué país es. */
+  phone_full?: string | null;
   document_type: DocumentType | null;
   document_number: string | null;
   last_seen_at: string | null;
@@ -157,7 +159,7 @@ export interface PeopleFilter {
   since: string;
   own: Record<string, string>;
   pending: boolean;
-  sort: 'name' | 'seen' | 'since' | 'status';
+  sort: 'name' | 'seen' | 'since' | 'status' | 'document' | 'phone';
   down: boolean;
 }
 
@@ -168,6 +170,7 @@ export interface PersonInput {
   code: string;
   birth_date: string;
   phone: string;
+  phone_country: string;
   document_type: DocumentType;
   document_number: string;
   own: Record<string, string>;

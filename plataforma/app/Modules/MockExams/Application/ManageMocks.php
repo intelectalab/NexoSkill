@@ -176,8 +176,8 @@ final readonly class ManageMocks
             $name = $areas[$short['area']]['name'];
             $has = $short['has'] === 1 ? 'hay 1 pregunta' : "hay {$short['has']} preguntas";
             throw ValidationException::withMessages(['publish' => $short['needs'] > $areas[$short['area']]['count']
-                ? "En «{$name}» $has y se necesitan {$short['needs']}, porque comparte temas con otra área. Pide menos o elige otros temas."
-                : "En «{$name}» $has de ese nivel y pides {$short['needs']}. Pide menos, cambia el nivel o agrega temas."]);
+                ? "En «{$name}» $has y se necesitan {$short['needs']}, porque comparte categorías con otra área. Pide menos o elige otras categorías."
+                : "En «{$name}» $has de ese nivel y pides {$short['needs']}. Pide menos, cambia el nivel o agrega categorías."]);
         }
         if ($mock->status === 'PUBLISHED') {
             return null;
@@ -208,7 +208,7 @@ final readonly class ManageMocks
         $seen = [];
         foreach ($data['areas'] as $k => $area) {
             if (array_diff($area['topics'], array_keys($topics)) !== []) {
-                throw ValidationException::withMessages(["areas.$k.topics" => 'Uno de esos temas no tiene preguntas para este simulacro. Elige otro.']);
+                throw ValidationException::withMessages(["areas.$k.topics" => 'Una de esas categorías no tiene preguntas para este simulacro. Elige otra.']);
             }
             if ($this->bank->unfit($area['questions'], $data['course_id']) !== []) {
                 throw ValidationException::withMessages(["areas.$k.questions" => 'Una de esas preguntas no sirve aquí: está en un cuestionario, la califica un docente o ya no está publicada. Quítala.']);

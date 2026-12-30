@@ -16,7 +16,7 @@ use Illuminate\Support\Carbon;
 final class ComplaintLetter extends Mailable implements ShouldBeEncrypted
 {
     /** @param array<string, mixed> $sheet */
-    public function __construct(public readonly array $sheet, public readonly string $owner, public readonly string $color, public readonly Currency $currency = Currency::Sol) {}
+    public function __construct(public readonly array $sheet, public readonly string $owner, public readonly string $color, public readonly Currency $currency = Currency::Sol, public readonly ?string $logo = null) {}
 
     public function envelope(): Envelope
     {
@@ -28,6 +28,7 @@ final class ComplaintLetter extends Mailable implements ShouldBeEncrypted
     public function content(): Content
     {
         return new Content(view: 'mail.complaint', text: 'mail.complaint-text', with: [
+            'brand' => (object) ['name' => $this->owner, 'color' => $this->color, 'logo' => $this->logo],
             'due' => Carbon::parse(is_string($this->sheet['due_on']) ? $this->sheet['due_on'] : 'now')->settings(['locale' => 'es'])->isoFormat('D [de] MMMM [de] YYYY'),
             'kind' => $this->sheet['kind'] === 'CLAIM' ? 'Reclamo' : 'Queja',
         ]);

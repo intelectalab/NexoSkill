@@ -25,12 +25,12 @@ trait TypicalErrors
      * @param  list<string>  $variables
      * @return array{list<string>, list<string>, array<string, string>} letras, fórmulas equivocadas y mensajes
      */
-    private static function errors(array $clean, array $variables): array
+    private static function errors(array $clean, array $variables, bool $imaginary = false): array
     {
-        $letters = self::lettersOf($clean['expected'], $variables, 'expected');
+        $letters = self::lettersOf($clean['expected'], $variables, 'expected', $imaginary);
         [$formulas, $messages] = [[], []];
         foreach (array_values($clean['wrong'] ?? []) as $i => $row) {
-            $letters = [...$letters, ...self::lettersOf($row['formula'], $variables, "wrong.$i.formula")];
+            $letters = [...$letters, ...self::lettersOf($row['formula'], $variables, "wrong.$i.formula", $imaginary)];
             $formulas[] = trim($row['formula']);
             $messages["e$i"] = self::text($row['message']);
         }
@@ -54,7 +54,7 @@ trait TypicalErrors
     public function toPrepare(array $secret): array
     {
         return ['expected' => ['prepare-among', ['expected' => $secret['expected'], 'wrong' => $secret['errors'], 'letters' => $secret['letters'],
-            'values' => self::exactValues($secret), 'domain' => $secret['positive'] ? 'positive' : 'real',
+            'values' => self::exactValues($secret), 'domain' => $secret['positive'] ? 'positive' : 'real', ...(($secret['complex'] ?? false) ? ['imaginary' => true] : []),
             ...(isset($secret['inside']) ? ['integrand' => $secret['inside'], 'letter' => $secret['letter']] : [])]]];
     }
 
@@ -77,7 +77,7 @@ trait TypicalErrors
     public function toCheck(array $prompt, array $secret, array $response): array
     {
         return ['' => ['check-among', ['given' => $response['text'], 'expected' => $secret['answer'], 'wrong' => $secret['wrong'], 'letters' => $secret['letters'],
-            'domain' => $secret['positive'] ? 'positive' : 'real', 'plus_constant' => isset($secret['inside'])]]];
+            'domain' => $secret['positive'] ? 'positive' : 'real', 'plus_constant' => isset($secret['inside']), ...(($secret['complex'] ?? false) ? ['imaginary' => true] : [])]]];
     }
 
     public function checked(array $response, array $results): array

@@ -185,13 +185,7 @@ final class SalesServiceProvider extends ServiceProvider
                 Route::post('coupons', [SalesController::class, 'coupon'])->middleware('plan:SALES');
                 Route::put('coupons/{coupon}', [SalesController::class, 'coupon'])->whereUuid('coupon');
                 Route::prefix('leads')->group(function (): void {
-                    Route::get('campaigns', [CampaignController::class, 'index']);
-                    Route::post('campaigns', [CampaignController::class, 'store'])->middleware('throttle:20,60');
-                    Route::get('campaigns/audience', [CampaignController::class, 'audience']);
-                    Route::get('campaigns/{send}/sheet', [CampaignController::class, 'sheet'])->whereUuid('send')->middleware('throttle:20,1');
-                    Route::post('campaigns/{send}/results', [CampaignController::class, 'results'])->whereUuid('send')->middleware('throttle:uploads');
-                    Route::get('phones', [CampaignController::class, 'phones']);
-                    Route::put('phones', [CampaignController::class, 'confirmPhones']);
+                    CampaignController::routes();
                     LeadController::routes();
                 });
                 Route::get('companies', [CompanyController::class, 'index']);

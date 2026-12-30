@@ -15,24 +15,24 @@ final readonly class ReportController
 
     public function followUp(Request $request): JsonResponse
     {
-        $request->validate(['course' => ['nullable', 'uuid'], 'filter' => ['nullable', 'in:ALL,CALL,AWAY,BEHIND,FAILING'], 'own' => ['nullable', 'array', 'max:20'], 'page' => ['nullable', 'integer', 'between:1,1000'], 'student' => ['nullable', 'uuid']]);
+        $request->validate(['course' => ['nullable', 'uuid'], 'filter' => ['nullable', 'in:ALL,CALL,AWAY,BEHIND,FAILING'], 'page' => ['nullable', 'integer', 'between:1,1000'], 'student' => ['nullable', 'uuid']]);
 
-        return new JsonResponse(['data' => $this->followUp->show($request->string('course')->value() ?: null, $request->string('filter')->value() ?: 'ALL', max(1, $request->integer('page')), $request->string('student')->value() ?: null, $request->array('own'))]);
+        return new JsonResponse(['data' => $this->followUp->show($request->string('course')->value() ?: null, $request->string('filter')->value() ?: 'ALL', max(1, $request->integer('page')), $request->string('student')->value() ?: null, Scope::of($request))]);
     }
 
-    public function course(string $course): JsonResponse
+    public function course(Request $request, string $course): JsonResponse
     {
-        return new JsonResponse(['data' => $this->report->show($course)]);
+        return new JsonResponse(['data' => $this->report->show($course, Scope::of($request))]);
     }
 
-    public function grid(string $course, CourseReport $report): JsonResponse
+    public function grid(Request $request, string $course): JsonResponse
     {
-        return new JsonResponse(['data' => $report->grid($course)]);
+        return new JsonResponse(['data' => $this->report->grid($course, Scope::of($request))]);
     }
 
-    public function item(string $course, string $item): JsonResponse
+    public function item(Request $request, string $course, string $item): JsonResponse
     {
-        return new JsonResponse(['data' => $this->report->item($course, $item)]);
+        return new JsonResponse(['data' => $this->report->item($course, $item, Scope::of($request))]);
     }
 
     public function find(Request $request): JsonResponse

@@ -13,19 +13,22 @@ import { TemplateContext } from '../../template';
 import { Button } from '../../ui/Button';
 import { Notice } from '../../ui/Notice';
 import { tabLook, tabRow } from '../../ui/tab';
-import { type Bank, questions } from '../api';
+import { type Bank, type Imported, questions } from '../api';
 import { texts } from '../texts';
 import { examples } from './examples';
 import { Guide } from './Guide';
 import { noChoices, Review } from './Review';
+import { type Taken, takenFrom } from './Saved';
 import {
   ACCEPT,
   endsIn,
   fitsAi,
   gather,
+  keyOf,
   MAX_BYTES,
   MAX_FILES,
   numbersOf,
+  placesOf,
   type Settings,
   type Source,
   WITH_AI,
@@ -78,17 +81,22 @@ const pendingAt = (place: string): Pending[] => {
 export function TakeQuestions({
   bank,
   onSaved,
+  onTaken,
   onBack,
   onDrafts,
 }: {
   bank: Bank;
+  /** Cambió el banco. */
   onSaved: () => void;
-  onBack: () => void;
-  onDrafts: (published: boolean) => void;
+  /** Se traen para usarlas en otra parte: qué se guardó, o que se deshizo. */
+  onTaken?: (taken: Taken) => void;
+  /** Sin esto está en una ventana, que ya tiene su título y su salida. */
+  onBack?: () => void;
+  onDrafts?: (published: boolean) => void;
 }) {
   /** Lo que subió antes de irse a otra página. */
   const left = (bank.readings ?? 0) > 0;
-  const [tab, setTab] = useState<Tab>(() => (left ? 'review' : firstTab()));
+  const [tab, setTab] = useState<Tab>(() => (left ? 'review' : onTaken ? 'upload' : firstTab()));
   const [text, setText] = useState(examples[0] ?? '');
   const [settings, setSettings] = useState<Settings>({
     topic: '',
@@ -101,9 +109,7 @@ export function TakeQuestions({
   const [choices, setChoices] = useState(noChoices);
   const [fixed, setFixed] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState<string | null>(left ? t.review.back : null);
-  const [saved, setSaved] = useState(0);
-  /** Lo que se acaba de guardar, para poder deshacerlo ahí mismo. */
-  const [undo, setUndo] = useState<string[]>([]);
+  const [saved, setSaved] = useState<Taken | null>(null);
   /** Cuántos archivos se terminaron de leer, para avisar a quien siguió en otra pestaña. */
   const [finished, setFinished] = useState(0);
   const [problem, setProblem] = useState<string | null>(null);
@@ -295,7 +301,7 @@ export function TakeQuestions({
     const signal = alive.current?.signal;
     if (busy !== null || !signal) return;
     setProblem(files.length > MAX_FILES ? t.upload.tooMany : null);
-    setSaved(0);
+    setSaved(null);
     setFinished(0);
     setTab('review');
     const added = files.slice(0, MAX_FILES).map((file): Source => {
@@ -345,8 +351,8 @@ export function TakeQuestions({
         s.state === 'read' &&
         (ready.some((x) => x.source.id === s.id) || (again && (s.result?.repeats.length ?? 0) > 0)),
     );
-    let count = 0;
-    const imports: string[] = [];
+    const done: Imported[] = [];
+    let failed = false;
     setProblem(null);
     for (const [i, source] of list.entries()) {
       setBusy(t.review.savingFiles(i + 1, list.length));
@@ -357,7 +363,7 @@ export function TakeQuestions({
           level: settings.level,
           topic: settings.topic,
           publish: settings.publish,
-          places: Object.keys(settings.places).length > 0 ? JSON.stringify(settings.places) : '',
+          places: placesOf(settings),
           repeated: settings.repeated === 'ask' ? 'skip' : settings.repeated,
           image_author: choices.author,
           image_license: choices.license,
@@ -365,18 +371,24 @@ export function TakeQuestions({
           case_for: choices.story.trim() === '' ? [] : numbersOf(source, choices.storyFor),
           openings: numbersOf(source, choices.openings),
         });
-        count += result.ready.length;
-        if (result.import) imports.push(result.import);
+        done.push(result);
         put(source.id, { state: 'saved', result });
       } catch (e) {
+        failed = true;
         const error = asApiError(e);
         setProblem(`${source.file.name}: ${Object.values(error.fields)[0] ?? error.message}`);
       }
     }
     setBusy(null);
-    setSaved(count);
-    setUndo(imports);
-    if (count > 0) {
+    const wrong = sources.some(
+      (s) =>
+        s.state === 'asks' ||
+        s.problem !== null ||
+        (s.result?.errors ?? []).some((q) => !fixed.has(keyOf(s, q.number))),
+    );
+    const taken = takenFrom(bank.id, done, failed || wrong);
+    if (taken.questions.length > 0) {
+      setSaved(taken);
       // Los que no traían nada que guardar ya se vieron
       void drop(
         sources.flatMap((s) =>
@@ -385,20 +397,27 @@ export function TakeQuestions({
       );
       keep([]);
       onSaved();
+      onTaken?.(taken);
     }
+  };
+  const undone = (next: Taken) => {
+    onSaved();
+    onTaken?.(next);
   };
 
   return (
     <section className="grid gap-6">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="grid gap-1">
-          <PageTitle>{t.title}</PageTitle>
-          <PageNote>{t.subtitle}</PageNote>
-        </div>
-        <Button look="plain" onClick={onBack}>
-          <ArrowLeft aria-hidden="true" className="-ml-1 inline size-5" /> {t.back}
-        </Button>
-      </header>
+      {onBack && (
+        <header className="flex flex-wrap items-start justify-between gap-4">
+          <div className="grid gap-1">
+            <PageTitle>{t.title}</PageTitle>
+            <PageNote>{t.subtitle}</PageNote>
+          </div>
+          <Button look="plain" onClick={onBack}>
+            <ArrowLeft aria-hidden="true" className="-ml-1 inline size-5" /> {t.back}
+          </Button>
+        </header>
+      )}
       <div role="tablist" aria-label={t.title} className={tabRow}>
         {(Object.keys(t.tabs) as Tab[]).map((key) => (
           <button
@@ -440,10 +459,22 @@ export function TakeQuestions({
         </div>
       )}
       {tab === 'guide' && (
-        <Guide bank={bank.id} onWrite={() => setTab('write')} onUpload={() => setTab('upload')} />
+        <Guide bank={bank} onWrite={() => setTab('write')} onUpload={() => setTab('upload')} />
       )}
       {tab === 'write' && (
-        <Write bank={bank} text={text} onText={setText} onSaved={onSaved} onDrafts={onDrafts} />
+        <Write
+          bank={bank}
+          text={text}
+          onText={setText}
+          settings={settings}
+          onSettings={setSettings}
+          onSaved={(taken) => {
+            onSaved();
+            onTaken?.(taken);
+          }}
+          onUndone={undone}
+          onDrafts={onDrafts}
+        />
       )}
       {tab === 'upload' && (
         <Upload
@@ -461,16 +492,10 @@ export function TakeQuestions({
           busy={busy !== null && away ? `${busy} ${t.review.away}` : busy}
           saved={saved}
           bank={bank}
-          onUndo={
-            undo.length === 0
-              ? null
-              : async () => {
-                  for (const id of undo) await questions.undo(bank.id, id);
-                  setUndo([]);
-                  setSaved(0);
-                  onSaved();
-                }
-          }
+          onUndone={(next) => {
+            setSaved(next);
+            undone(next);
+          }}
           settings={settings}
           onSettings={setSettings}
           choices={choices}
@@ -513,7 +538,7 @@ export function TakeQuestions({
             keep([]);
             setChoices(noChoices);
             setFixed(new Set());
-            setSaved(0);
+            setSaved(null);
             setProblem(null);
             setTab('upload');
           }}

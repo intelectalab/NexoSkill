@@ -51,6 +51,7 @@ class Prepare(BaseModel):
     letters: Letters
     values: Values
     domain: Literal["real", "positive"] = "real"
+    imaginary: bool = False
 
 
 class Check(BaseModel):
@@ -59,6 +60,7 @@ class Check(BaseModel):
     variables: Letters
     domain: Literal["real", "positive"] = "real"
     plus_constant: bool = False
+    imaginary: bool = False
 
 
 class PrepareSteps(BaseModel):
@@ -87,6 +89,7 @@ class PrepareAmong(BaseModel):
     domain: Literal["real", "positive"] = "real"
     integrand: Text | None = None
     letter: Annotated[str, Field(pattern=r"^[A-Za-z]$")] = "x"
+    imaginary: bool = False
 
 
 class CheckAmong(BaseModel):
@@ -96,6 +99,7 @@ class CheckAmong(BaseModel):
     letters: Letters
     domain: Literal["real", "positive"] = "real"
     plus_constant: bool = False
+    imaginary: bool = False
 
 
 class CheckFunction(BaseModel):

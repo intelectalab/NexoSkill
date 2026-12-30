@@ -89,7 +89,7 @@ final readonly class ItemSettings implements GradedItems
             }
         }
 
-        return $this->results->shortage($courseId, $settings['picks'] ?? [], array_column($settings['questions'] ?? [], 'id'));
+        return $this->results->shortage($courseId, $settings['picks'] ?? [], array_column($settings['questions'] ?? [], 'id'), games: ($settings['behaviour'] ?? '') === 'IMMEDIATE');
     }
 
     public function moveDue(string $itemId, CarbonImmutable $to): void
@@ -198,7 +198,7 @@ final readonly class ItemSettings implements GradedItems
         /** @var list<array{topic: string, subs?: bool, level?: int|string|null, count: int|string, points: int|float|string}> $picks */
         $picks = array_values($clean['picks']);
         $picks = array_map(fn (array $p): array => ['topic' => $p['topic'], ...(($p['subs'] ?? true) ? [] : ['subs' => false]), 'level' => ($p['level'] ?? null) === null ? null : (int) $p['level'], 'count' => (int) $p['count'], 'points' => (float) $p['points']], $picks);
-        $topics = $picks === [] ? [] : array_column($this->results->topics($courseId), 'id');
+        $topics = $picks === [] ? [] : array_column($this->results->topics($courseId, games: $clean['behaviour'] === 'IMMEDIATE'), 'id');
         foreach ($picks as $i => $pick) {
             if (! in_array($pick['topic'], $topics, true)) {
                 throw ValidationException::withMessages(["graded.picks.$i.topic" => 'Esa categoría ya no tiene preguntas publicadas. Elige otra.']);

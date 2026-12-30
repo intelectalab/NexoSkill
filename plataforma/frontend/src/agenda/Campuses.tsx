@@ -24,6 +24,11 @@ export function Campuses() {
   const [list, error, setList] = useLoad((signal) => campuses.list(signal), 'campuses');
   const [open, setOpen] = useState<Campus | 'new' | null>(null);
   const [removing, setRemoving] = useState<Campus | null>(null);
+  const add = (
+    <Button onClick={() => setOpen('new')}>
+      <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {t.add}
+    </Button>
+  );
   return (
     <section className="grid gap-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
@@ -31,14 +36,12 @@ export function Campuses() {
           <PageTitle>{t.title}</PageTitle>
           <PageNote>{t.detail}</PageNote>
         </div>
-        <Button onClick={() => setOpen('new')}>
-          <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {t.add}
-        </Button>
+        {add}
       </header>
       <Loaded value={list} error={error}>
         {(all) =>
           all.length === 0 ? (
-            <Empty>{t.empty}</Empty>
+            <Empty action={add}>{t.empty}</Empty>
           ) : (
             <ul className="sheet divide-line divide-y">
               {all.map((c) => (

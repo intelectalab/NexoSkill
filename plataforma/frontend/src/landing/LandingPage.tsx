@@ -1,7 +1,8 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 
 import { usePath } from '../router';
 import { StatusPage } from '../status/StatusPage';
+import { rememberUtm } from '../utm';
 import { Button } from '../ui/Button';
 import { Notice } from '../ui/Notice';
 import { useLoad } from '../ui/useLoad';
@@ -33,6 +34,8 @@ const CertificateFinder = lazy(() => services().then((m) => ({ default: m.Certif
 /** El sitio de ventas de NexoSkill: la portada y sus páginas, con la misma cabecera y el mismo pie. */
 export function LandingPage() {
   const [ready] = useState(dataInPage);
+  // Quien llega de un anuncio puede escribir después de ver varias páginas
+  useEffect(() => rememberUtm(), []);
   return ready ? <Site landing={withPlans(ready)} /> : <Load />;
 }
 

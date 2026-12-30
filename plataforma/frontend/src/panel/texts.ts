@@ -93,7 +93,7 @@ export const texts = {
     paying: ['Suscriptores que pagan', 'Con su mes al día'],
     monthly: ['Ingreso mensual fijo', 'Si todos renuevan'],
     late: ['Renovación vencida', 'Conviene escribirles'],
-    confirm: ['Pagos por confirmar', 'Yape, transferencia y otros'],
+    confirm: ['Pagos por confirmar', 'Transferencias y otros'],
     enrollments: 'Matrículas nuevas',
     active: ['Alumnos activos', ''],
     entered: (days: string) => `Entraron en ${days}`,

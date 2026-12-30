@@ -49,6 +49,14 @@ const more: Key[] = [
   ['cos', 'Coseno', 'cos(|)', '\\cos\\left(#@\\right)'],
   ['tan', 'Tangente', 'tan(|)', '\\tan\\left(#@\\right)'],
   ['|x|', 'Valor absoluto', 'abs(|)', '\\left|#@\\right|'],
+  ['senh', 'Seno hiperbólico', 'sinh(|)', '\\sinh\\left(#@\\right)'],
+  ['cosh', 'Coseno hiperbólico', 'cosh(|)', '\\cosh\\left(#@\\right)'],
+  ['tanh', 'Tangente hiperbólica', 'tanh(|)', '\\tanh\\left(#@\\right)'],
+  ['⌊x⌋', 'Redondear hacia abajo', 'floor(|)', '\\lfloor #@\\rfloor'],
+  ['⌈x⌉', 'Redondear hacia arriba', 'ceil(|)', '\\lceil #@\\rceil'],
+  ['n!', 'Factorial', 'factorial(|)', '\\left(#@\\right)!'],
+  ['C(n,k)', 'Combinaciones', 'comb(|, )', '\\binom{#@}{#?}'],
+  ['mod', 'Resto de la división', 'mod(|, )', '\\operatorname{mod}\\left(#@,#?\\right)'],
 ];
 
 /** Escribe un símbolo donde está el cursor. Lo que estaba seleccionado queda dentro. */
@@ -78,6 +86,9 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 
   drawn?: boolean;
 };
 
+/** Dónde se escribe la respuesta: en su sitio, en una ventana, o un texto sin botones ni dibujo que den pistas de su forma. */
+export type FieldPlace = 'inline' | 'window' | 'plain';
+
 /** Cómo prefiere escribirlas quien usa este equipo. */
 const HABIT = 'nexo:formulas';
 const prefersText = () => {
@@ -105,9 +116,15 @@ const toLine = (latex: string) =>
  * Un campo que escribe fórmulas. Con `visual`, es la respuesta de un alumno: la fórmula se ve mientras se escribe y viaja
  * como \\( … \\); también se puede escribir como texto. Sin él, es texto, y el editor visual se abre en su ventana.
  */
-export function FormulaField({ visual = false, ...props }: Props & { visual?: boolean }) {
+export function FormulaField({
+  visual: wantsVisual = false,
+  place = 'inline',
+  ...props
+}: Props & { visual?: boolean; place?: FieldPlace | undefined }) {
   const { value, onValue, disabled = false } = props;
   const latex = unwrapLatex(value);
+  // Lo que ya se armó en el editor visual se sigue viendo en él
+  const visual = wantsVisual && (place === 'inline' || latex !== null);
   const [asText, setAsText] = useState(() => latex === null && (value !== '' || prefersText()));
   const [touched, setTouched] = useState(false);
   const wanted = visual && !disabled && !asText;
@@ -122,6 +139,7 @@ export function FormulaField({ visual = false, ...props }: Props & { visual?: bo
         </p>
       </div>
     );
+  if (place === 'plain') return <Plain {...props} value={latex === null ? value : ''} />;
   // Mientras llega se puede escribir como texto: si ya empezó, así se queda
   if (wanted && state === 'ready' && !(touched && latex === null))
     return (
@@ -141,6 +159,7 @@ export function FormulaField({ visual = false, ...props }: Props & { visual?: bo
   return (
     <Written
       {...props}
+      windowed={place === 'window'}
       value={latex === null ? value : ''}
       onFocus={() => setTouched(true)}
       onVisual={
@@ -159,6 +178,23 @@ export function FormulaField({ visual = false, ...props }: Props & { visual?: bo
     />
   );
 }
+
+/** Solo texto: ni botones ni cómo se lee, para no dar pistas. */
+const Plain = ({ label, hint, error, value, onValue, disabled, className, maxLength }: Props) => (
+  <Field
+    label={label}
+    hint={hint}
+    error={error}
+    value={value}
+    disabled={disabled}
+    className={className}
+    maxLength={maxLength ?? 200}
+    autoComplete="off"
+    autoCapitalize="none"
+    spellCheck={false}
+    onChange={(e) => onValue(e.target.value)}
+  />
+);
 
 const keyLook = 'border-line hover:bg-soft min-h-11 min-w-11 rounded-lg border px-2 text-lg';
 const linkLook = 'text-brand-ink min-h-11 px-2 font-semibold';
@@ -277,10 +313,11 @@ function Written({
   onKeys,
   compact = false,
   drawn = true,
+  windowed = false,
   onVisual,
   onKeyDown,
   ...props
-}: Props & { onVisual?: (() => void) | undefined }) {
+}: Props & { onVisual?: (() => void) | undefined; windowed?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [inside, watch] = useInside();
   const [editing, setEditing] = useState(false);
@@ -329,7 +366,7 @@ function Written({
             </button>
           ) : (
             drawn &&
-            !onKeys &&
+            (!onKeys || windowed) &&
             start !== null && (
               <button
                 type="button"

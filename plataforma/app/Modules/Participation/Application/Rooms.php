@@ -58,12 +58,16 @@ final readonly class Rooms
         RateLimiter::hit($key);
     }
 
-    /** Ya participó: el elemento queda terminado. Después del cierre se puede ver, pero ya no cuenta. */
-    public function done(Room $room): void
+    /** Ya participó: el elemento queda terminado. Después del cierre se puede ver, pero ya no cuenta. False: pide una nota a la que no llegó. */
+    public function done(Room $room): bool
     {
-        if (! $room->staff && ! $room->closed) {
-            $this->progress->complete($room->personId, $room->courseId, $room->itemId);
-        }
+        return $room->staff || $room->closed || $this->progress->complete($room->personId, $room->courseId, $room->itemId);
+    }
+
+    /** Con qué porcentaje se completa. Null: no pide una nota. */
+    public function needed(Room $room): ?float
+    {
+        return $this->progress->needed($room->courseId, $room->itemId);
     }
 
     /**

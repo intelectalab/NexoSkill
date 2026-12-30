@@ -66,14 +66,17 @@ export const texts = {
   write: {
     open: 'Crear con IA',
     title: 'Crear preguntas con IA',
-    topic: 'Tema',
-    other: 'Otro tema: lo escribo yo',
-    which: 'Escribe el tema',
+    topic: 'Categoría',
+    other: 'Una nueva: la escribo yo',
+    which: 'Escribe la categoría',
     example: 'Por ejemplo, comprensión de lectura',
     level: 'Nivel',
     count: 'Cantidad',
     amount: (n: number) => `${String(n)} preguntas`,
     kinds: 'Tipos de pregunta',
+    math: 'Matemáticas: fórmulas, intervalos, matrices…',
+    mathHint:
+      'Pueden llevar números distintos para cada alumno. El sistema comprueba cada respuesta y quedan en borrador para que las revises.',
     oneKind: 'Elige al menos un tipo.',
     material: 'Material de apoyo (opcional)',
     materialHint: 'Pega tu texto y la IA usará solo eso.',
@@ -91,8 +94,14 @@ export const texts = {
     keep: 'Usar las marcadas',
     again: 'Cambiar el pedido',
     close: 'Cerrar',
-    done: (n: number) =>
-      n === 1 ? 'Se agregó 1 pregunta al banco.' : `Se agregaron ${String(n)} preguntas al banco.`,
+    done: (n: number, drafts = 0) =>
+      `${n === 1 ? 'Se agregó 1 pregunta al banco.' : `Se agregaron ${String(n)} preguntas al banco.`}${
+        drafts === 0
+          ? ''
+          : drafts === 1
+            ? ' 1 quedó en borrador: revísala y publícala.'
+            : ` ${String(drafts)} quedaron en borrador: revísalas y publícalas.`
+      }`,
   },
 
   material: {

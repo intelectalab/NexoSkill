@@ -10,6 +10,8 @@ export interface Transfer {
   phase: 'sending' | 'saving' | 'scanning' | 'failed';
   /** Lo que termina al momento no se muestra: solo parpadearía. */
   shown: boolean;
+  /** Por qué no llegó. Sin decirlo: el servidor no pudo recibirlo. */
+  reason?: string | undefined;
   cancel?: (() => void) | undefined;
   retry?: (() => void) | undefined;
 }

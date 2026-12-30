@@ -47,7 +47,11 @@ export interface Order {
   together: { parts: number; total: string } | null;
   items: { course_id: string | null; title: string; price: string }[];
 }
-export type SaleOrder = Order & { who: string };
+export type SaleOrder = Order & {
+  who: string;
+  /** Con qué cuenta se cobró en línea, si se cobró así. */
+  gateway?: 'CULQI' | 'MERCADOPAGO' | null;
+};
 /** online: ahora mismo se puede pagar con tarjeta o Yape. */
 export type MyOrder = Order & { online: boolean };
 
@@ -368,6 +372,7 @@ export interface CompanyInput {
   tax_id: string;
   email: string;
   phone: string;
+  phone_country: string;
   contacts: ContactRow[];
 }
 export interface Company {
@@ -376,8 +381,16 @@ export interface Company {
   tax_id: string | null;
   email: string | null;
   phone: string | null;
+  /** Con su país, solo dígitos. Null: no se sabe de qué país es. */
+  phone_full?: string | null;
   /** Con quiénes se habla. El primero es con quien se coordina. */
-  contacts: { name: string; job: string | null; email: string | null; phone: string | null }[];
+  contacts: {
+    name: string;
+    job: string | null;
+    email: string | null;
+    phone: string | null;
+    phone_full?: string | null;
+  }[];
 }
 export type CompanyRow = Company & {
   workers: number;

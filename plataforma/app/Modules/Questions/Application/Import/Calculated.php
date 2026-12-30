@@ -10,7 +10,8 @@ use App\Modules\Questions\Domain\FormulaError;
 /** Una calculada de Moodle: sus variables, y su fórmula escrita como aquí. */
 final readonly class Calculated
 {
-    private const array FUNCTIONS = ['sqrt' => 'sqrt', 'abs' => 'abs', 'exp' => 'exp', 'log' => 'ln', 'log10' => 'log', 'sin' => 'sin', 'cos' => 'cos', 'tan' => 'tan', 'asin' => 'asin', 'acos' => 'acos', 'atan' => 'atan'];
+    private const array FUNCTIONS = ['sqrt' => 'sqrt', 'abs' => 'abs', 'exp' => 'exp', 'log' => 'ln', 'log10' => 'log', 'sin' => 'sin', 'cos' => 'cos', 'tan' => 'tan', 'asin' => 'asin', 'acos' => 'acos', 'atan' => 'atan',
+        'sinh' => 'sinh', 'cosh' => 'cosh', 'tanh' => 'tanh', 'asinh' => 'asinh', 'acosh' => 'acosh', 'atanh' => 'atanh', 'floor' => 'floor', 'ceil' => 'ceil', 'fact' => 'factorial'];
 
     /**
      * @param  array<string, string>  $names  cómo se llamaba cada una en Moodle y cómo se llama aquí

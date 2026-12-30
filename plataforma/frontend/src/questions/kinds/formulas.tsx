@@ -6,9 +6,11 @@ import { Check } from '../../ui/Check';
 import { Field } from '../../ui/Field';
 import { Formula } from '../../ui/Formula';
 import { FormulaField } from '../../ui/FormulaField';
+import { More } from '../../ui/More';
 import { RichText } from '../../ui/RichText';
 import { TextArea } from '../../ui/TextArea';
 import { texts } from '../texts';
+import { type Compared, ComplexCheck, CriterionSelect, howToWrite, PlaceSelect } from './choices';
 import {
   blankCriterion,
   CriteriaForm,
@@ -22,8 +24,8 @@ import { fixed, VariablesForm, type Varied } from './variables';
 const t = texts.formulas;
 
 export const symbolic = define<
-  Varied & { expected: string; positive: boolean; constant: boolean },
-  { letters: string[]; constant: boolean },
+  Varied & Compared & { expected: string; positive: boolean; constant: boolean },
+  Compared & { letters: string[]; constant: boolean },
   { text: string },
   { formula: string }
 >({
@@ -53,30 +55,60 @@ export const symbolic = define<
         onValue={(expected) => onChange({ ...value, expected })}
         error={errors.expected}
       />
-      <Check
-        checked={value.constant}
-        onChange={(e) => onChange({ ...value, constant: e.target.checked })}
-      >
-        {t.constant}
-      </Check>
-      <Check
-        checked={value.positive}
-        onChange={(e) => onChange({ ...value, positive: e.target.checked })}
-      >
-        {t.positive}
-      </Check>
+      <CriterionSelect
+        equations
+        value={value.criterion}
+        onChange={(criterion) => onChange({ ...value, criterion })}
+        error={errors.criterion}
+      />
       <VariablesForm
         value={value}
         onChange={(next) => onChange({ ...value, ...next })}
         errors={errors}
       />
+      <More
+        used={
+          value.constant ||
+          value.positive ||
+          (value.complex ?? false) ||
+          (value.field ?? 'inline') !== 'inline'
+        }
+        wrong={errors.constant !== undefined || errors.field !== undefined}
+      >
+        <Check
+          checked={value.constant}
+          hint={t.constantHint}
+          onChange={(e) => onChange({ ...value, constant: e.target.checked })}
+          error={errors.constant}
+        >
+          {t.constant}
+        </Check>
+        <Check
+          checked={value.positive}
+          hint={t.positiveHint}
+          onChange={(e) => onChange({ ...value, positive: e.target.checked })}
+        >
+          {t.positive}
+        </Check>
+        <ComplexCheck
+          value={value.complex}
+          onChange={(complex) => onChange({ ...value, complex })}
+        />
+        <PlaceSelect value={value.field} onChange={(field) => onChange({ ...value, field })} />
+      </More>
     </>
   ),
   Answer: ({ prompt, value, onChange, disabled }) => (
     <FormulaField
       visual
+      place={prompt.field}
       label={t.answer}
-      hint={disabled ? undefined : t.use([...prompt.letters, ...(prompt.constant ? ['C'] : [])])}
+      hint={
+        disabled
+          ? undefined
+          : howToWrite([...prompt.letters, ...(prompt.constant ? ['C'] : [])], prompt)
+      }
+      {...(prompt.criterion === 'equation' && { onKeys: [['=', 'Igual', '=', '=']] })}
       value={value?.text ?? ''}
       disabled={disabled}
       onValue={(text) => onChange({ text })}
@@ -263,6 +295,7 @@ export const workedSolution = define<
   detail: 'El procedimiento completo, que calificas tú',
   byTeacher: true,
   icon: SquarePen,
+  stemHint: t.proofs,
   empty: { min_lines: 3, final: '', criteria: [blankCriterion], model_answer: '' },
   sample: {
     stem: 'Halla el área encerrada entre la curva `y = x^2` y el eje x, desde x = 0 hasta x = 3. Muestra tu desarrollo.',

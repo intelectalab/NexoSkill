@@ -10,10 +10,10 @@
     <p style="margin:0 0 16px;font-weight:700">{{ $brand->name }}</p>
 @if ($done)
     <h1 style="margin:0 0 12px;font-size:26px;line-height:1.2">Listo, ya no te escribiremos</h1>
-    <p style="margin:0">No recibirás más publicidad de {{ $brand->name }}. Si estudias aquí, los avisos de tus cursos siguen llegando.</p>
+    <p style="margin:0">No recibirás más publicidad de {{ $brand->name }}.@if ($teaches) Si estudias aquí, los avisos de tus cursos siguen llegando.@endif</p>
 @else
     <h1 style="margin:0 0 12px;font-size:26px;line-height:1.2">¿Dejar de recibir publicidad?</h1>
-    <p style="margin:0 0 24px">{{ $brand->name }} no volverá a escribirte para ofrecerte cursos.</p>
+    <p style="margin:0 0 24px">{{ $brand->name }} no volverá a escribirte para ofrecerte @if ($teaches) cursos.@else la plataforma.@endif</p>
     <form method="post">
       <button type="submit" style="min-height:48px;padding:0 26px;border:0;border-radius:99px;background:{{ $brand->color }};color:{{ $brand->ink() }};font:inherit;font-weight:700;cursor:pointer">Sí, darme de baja</button>
     </form>

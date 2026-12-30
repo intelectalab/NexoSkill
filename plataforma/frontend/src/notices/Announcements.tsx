@@ -188,20 +188,21 @@ export function Announcements({ role }: { role: Role }) {
   const [removing, setRemoving] = useState<Announcement | null>(null);
   const sends = useMay('announcements.send');
   useOpening(sends, () => setWriting(true));
+  const add = (role === 'TEACHER' || role === 'COORDINATOR') && sends && (
+    <Button onClick={() => setWriting(true)}>
+      <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {t.create}
+    </Button>
+  );
   return (
     <section className="grid gap-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <MenuTitle>{t.title}</MenuTitle>
-        {(role === 'TEACHER' || role === 'COORDINATOR') && sends && (
-          <Button onClick={() => setWriting(true)}>
-            <Plus aria-hidden="true" className="-ml-1 inline size-5" /> {t.create}
-          </Button>
-        )}
+        {add}
       </header>
       <Loaded value={list} error={error}>
         {(all) =>
           all.length === 0 ? (
-            <Empty>{t.empty}</Empty>
+            <Empty action={add}>{t.empty}</Empty>
           ) : (
             <>
               {[

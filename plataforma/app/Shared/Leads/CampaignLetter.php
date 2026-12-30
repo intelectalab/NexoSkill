@@ -2,19 +2,20 @@
 
 declare(strict_types=1);
 
-namespace App\Modules\Sales\Mail;
+namespace App\Shared\Leads;
 
 use App\Modules\Tenancy\Application\Contracts\MailBrand;
 use App\Shared\Text\MailText;
 use App\Shared\Text\Marks;
+use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Address;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Mail\Mailables\Headers;
 
-/** Un correo de publicidad, a nombre de la institución. */
-final class CampaignLetter extends Mailable
+/** Un correo de publicidad, a nombre de la institución o de NexoSkill. */
+final class CampaignLetter extends Mailable implements ShouldBeEncrypted
 {
     public function __construct(public readonly string $title, public readonly string $body, public readonly MailBrand $brand, public readonly string $author, public readonly ?string $answerTo, public readonly string $leave) {}
 

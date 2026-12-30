@@ -16,7 +16,7 @@ interface ChallengeBank
      * Cuántas preguntas hay para retar, por tema y nivel: las mismas que se pueden practicar.
      *
      * @param  list<string>|null  $courseIds  null: las de todos los cursos
-     * @return array<string, array{id: string, unit: string, title: string, course_id: string|null, counts: array<int, int>}> por tema
+     * @return array<string, array{id: string, unit: string, title: string, path: string, course_id: string|null, counts: array<int, int>}> por tema
      */
     public function topics(?array $courseIds): array;
 

@@ -143,6 +143,9 @@ function Done({
       ) : (
         <PenScore>{t.percent(state.percent)}</PenScore>
       )}
+      {state.needed != null && state.percent !== null && state.percent < state.needed && (
+        <p className="font-semibold">{t.needed(state.needed)}</p>
+      )}
       <p className="text-muted">{t.attempt(state.attempt)}</p>
       {again.message && <Notice>{again.message}</Notice>}
       <div className="flex flex-wrap gap-3">

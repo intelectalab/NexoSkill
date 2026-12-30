@@ -1,6 +1,7 @@
 import { Cancel } from '../../ui/Cancel';
 import { useState } from 'react';
 
+import { country } from '../../countries';
 import { useMay } from '../../permissions';
 import { Button } from '../../ui/Button';
 import { Dialog } from '../../ui/Dialog';
@@ -46,6 +47,7 @@ export function CreatePerson({
     code: '',
     birth_date: '',
     phone: '',
+    phone_country: country(),
     document_type: 'DNI',
     document_number: '',
     own: {},

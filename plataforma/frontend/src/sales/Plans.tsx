@@ -31,7 +31,7 @@ import {
   type Subscription,
   type SubscriptionStatus,
 } from './api';
-import { byHand, texts } from './texts';
+import { byHandHere, texts } from './texts';
 
 const t = texts.plan;
 
@@ -393,7 +393,7 @@ function Register({
         )}
         <Select
           label={texts.method}
-          options={{ '': texts.chooseMethod, ...byHand }}
+          options={{ '': texts.chooseMethod, ...byHandHere() }}
           value={method}
           error={form.fields.method}
           onChange={(e) => setMethod(e.target.value)}

@@ -24,13 +24,26 @@ function put(tree: Tree, names: string[]): string {
       return `\\sqrt{${inside(tree.of)}}`;
     case 'abs':
       return `\\left|${inside(tree.of)}\\right|`;
+    case 'floor':
+      return `\\lfloor ${inside(tree.of)}\\rfloor `;
+    case 'ceil':
+      return `\\lceil ${inside(tree.of)}\\rceil `;
+    case 'factorial':
+      return tree.of.type === 'number' || tree.of.type === 'name' || tree.of.type === 'group'
+        ? `${inside(tree.of)}!`
+        : `\\left(${inside(tree.of)}\\right)!`;
+    case 'comb':
+      return `\\binom{${inside(tree.of)}}{${inside(tree.by)}}`;
+    case 'mod':
+      return `\\operatorname{mod}\\left(${inside(tree.of)},${inside(tree.by)}\\right)`;
     case 'minus':
       return `-${inside(tree.of)}`;
     case 'plusMinus':
       return `\\pm ${inside(tree.of)}`;
     case 'call': {
-      const name =
-        tree.name === 'sen' ? '\\operatorname{sen}' : `\\${NAMES[tree.name] ?? tree.name}`;
+      const name = /^(sen|asinh|acosh|atanh)$/.test(tree.name)
+        ? `\\operatorname{${tree.name}}`
+        : `\\${NAMES[tree.name] ?? tree.name}`;
       return `${name}\\left(${inside(tree.of)}\\right)`;
     }
     case 'fraction':

@@ -8,7 +8,8 @@ export function Select({
   ...props
 }: SelectHTMLAttributes<HTMLSelectElement> & {
   label: string;
-  options: Record<string, string>;
+  /** Un grupo lleva adentro las suyas: su nombre es el del grupo. */
+  options: Record<string, string | Record<string, string>>;
   hint?: string | undefined;
   error?: string | undefined;
 }) {
@@ -27,11 +28,21 @@ export function Select({
         className={`bg-surface min-h-12 min-w-0 rounded-xl border px-4 ${error ? 'border-bad' : 'border-muted'}`}
         {...props}
       >
-        {Object.entries(options).map(([value, text]) => (
-          <option key={value} value={value}>
-            {text}
-          </option>
-        ))}
+        {Object.entries(options).map(([value, text]) =>
+          typeof text === 'string' ? (
+            <option key={value} value={value}>
+              {text}
+            </option>
+          ) : (
+            <optgroup key={value} label={value}>
+              {Object.entries(text).map(([inner, name]) => (
+                <option key={inner} value={inner}>
+                  {name}
+                </option>
+              ))}
+            </optgroup>
+          ),
+        )}
       </select>
       {hint && (
         <p id={`${id}-hint`} className="text-muted">

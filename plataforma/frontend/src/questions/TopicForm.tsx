@@ -62,6 +62,7 @@ export function TopicForm({
         {others.length > 0 && (
           <Select
             label={t.parent}
+            hint={t.parentHint}
             options={{ '': t.noParent, ...categoryOptions(others, { counts: false }) }}
             value={parent}
             onChange={(e) => setParent(e.target.value)}
@@ -83,6 +84,7 @@ export function TopicForm({
           {others.length > 0 && (
             <fieldset className="grid gap-1">
               <legend className="mb-1 font-semibold">{t.before}</legend>
+              <p className="text-muted">{t.beforeHint}</p>
               {form.fields.before && <p className="text-bad font-semibold">{form.fields.before}</p>}
               <div className="border-line max-h-56 overflow-y-auto rounded-xl border px-4 py-2">
                 {others.map((other) => (
