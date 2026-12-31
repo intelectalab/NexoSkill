@@ -98,7 +98,7 @@ final readonly class ModuleAccess implements PaidModules
             // Pagó todo junto un curso que además se estudia en orden: solo cuenta el orden
             ->where(fn (Builder $q) => $q->where(fn (Builder $w) => $w->where('o.kind', '<>', 'NORMAL')->whereExists(self::started(...)))->orWhere(fn (Builder $w) => $w->where('o.kind', 'NORMAL')->where('o.in_order', true)->where('o.status', 'PAID'))
                 // Lo pidió entero, falta confirmar su pago y lo matricularon a mano: el curso espera ese pago
-                ->orWhere(fn (Builder $w) => $w->where('o.kind', 'NORMAL')->where('o.by_hand', true)->whereIn('o.status', ['PENDING', 'REVIEW'])))
+                ->orWhere(fn (Builder $w) => $w->where('o.kind', 'NORMAL')->where('o.by_hand', true)->where('i.enrolled', true)->whereIn('o.status', ['PENDING', 'REVIEW'])))
             ->orderBy('o.part')->get(['o.id', 'i.course_id', 'o.status', 'o.due_on', 'o.in_order', 'o.opens_unpaid', 'o.may_advance', 'o.part']);
         $modules = DB::table('sales_order_modules')->whereIn('order_id', $rows->pluck('id'))->get(['order_id as id', 'section_id'])->groupBy('id');
 

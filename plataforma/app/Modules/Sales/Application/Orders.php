@@ -53,6 +53,10 @@ final readonly class Orders
             if (array_diff_key($product->courses, $this->courses->attended($student)) === []) {
                 throw ValidationException::withMessages(['course' => $isBundle ? 'Ya estás en todos los cursos de este paquete.' : 'Ya estás en este curso.']);
             }
+            $taught = array_intersect_key($product->courses, $this->courses->taught($student));
+            if ($taught !== []) {
+                throw ValidationException::withMessages(['course' => $isBundle ? 'Tú dictas «'.reset($taught).'», que está en este paquete: no puedes ser también su alumno.' : 'Tú dictas este curso: no puedes ser también su alumno.']);
+            }
             $closed = $this->seats->closed(array_keys($product->courses));
             if ($closed !== []) {
                 throw ValidationException::withMessages(['course' => reset($closed)]);
@@ -192,6 +196,9 @@ final readonly class Orders
                 throw ValidationException::withMessages(['student_id' => 'Elige a quien compra.']);
             }
             $product = $this->offers->any($productId, $isBundle) ?? throw ValidationException::withMessages(['product_id' => 'Elige qué compra.']);
+            if (($taught = $this->onlyTeaches($studentId, $product->courses)) !== null) {
+                throw ValidationException::withMessages(['student_id' => "Dicta «{$taught}»: no puede ser también su alumno."]);
+            }
             $open = $this->openOrder($studentId, $product);
             if ($open !== null) {
                 if ($this->plan($open)->where('status', 'PAID')->exists()) {
@@ -217,21 +224,23 @@ final readonly class Orders
      * pagado o no se le cobra. Quien ya lo tiene pagado de otra forma se queda como está.
      *
      * @param  list<string>  $studentIds
+     * @param  string|null  $startsOn  si entran otro día, sus cuotas cuentan desde ese día
      */
-    public function enterByHand(Product $product, array $studentIds, HandPay $pay): void
+    public function enterByHand(Product $product, array $studentIds, HandPay $pay, ?string $startsOn = null): void
     {
-        $this->context->elevate(fn () => DB::transaction(function () use ($product, $studentIds, $pay): void {
+        $this->context->elevate(fn () => DB::transaction(function () use ($product, $studentIds, $pay, $startsOn): void {
             $this->lock();
             $settled = array_fill_keys($this->settled($product->id, $studentIds), true);
             foreach ($studentIds as $student) {
-                $this->enterOne($product, $student, $pay, isset($settled[$student]));
+                $this->enterOne($product, $student, $pay, isset($settled[$student]), $startsOn);
             }
         }));
     }
 
-    private function enterOne(Product $product, string $student, HandPay $pay, bool $isSettled): void
+    private function enterOne(Product $product, string $student, HandPay $pay, bool $isSettled, ?string $startsOn): void
     {
-        $open = $this->openOrder($student, $product);
+        // Un paquete con este curso y su pago ya avisado: es esa compra la que falta confirmar
+        $open = ($pay->charge === 'MODULES' ? $this->bundleInReview($student, $product->id) : null) ?? $this->openOrder($student, $product);
         $started = $open !== null && $this->plan($open)->where('status', 'PAID')->exists();
         // Ya lo tiene pagado, por su cuenta, por su empresa o con su plan; o vuelve y le faltan las mismas cuotas
         if (($isSettled && ! $started) || ($started && $pay->charge === 'MODULES')) {
@@ -243,11 +252,16 @@ final readonly class Orders
             if ($open !== null && ($open->kind !== 'NORMAL' || $open->status === 'REVIEW')) {
                 // Ya lo había pedido: es esa misma compra, y desde hoy el curso espera su pago
                 $this->plan($open)->update(['by_hand' => true]);
-                DB::table('sales_order_items')->whereIn('order_id', $this->plan($open)->select('id'))->update(['enrolled' => true]);
+                DB::table('sales_order_items')->whereIn('order_id', $this->plan($open)->select('id'))->where('course_id', $product->id)->update(['enrolled' => true]);
+                if ($open->kind !== 'NORMAL' && $startsOn !== null && $startsOn > $this->calendar->today()) {
+                    foreach ($product->plan?->dates($startsOn) ?? [] as $i => $day) {
+                        $this->plan($open)->where('part', $i + 1)->where('status', 'PENDING')->update(['due_on' => $day]);
+                    }
+                }
                 $id = (string) $open->id;
             } else {
                 $open === null || $this->close($open, 'CANCELLED', self::BY_HAND);
-                $id = $this->create($student, $this->person->id(), $product, new Terms($product->price, $product->maxParts), byHand: true);
+                $id = $this->create($student, $this->person->id(), $product, new Terms($product->price, $product->maxParts), byHand: true, from: $startsOn);
             }
             $this->audit->note('sale.by_modules', 'sale', $id, $noted);
 
@@ -271,16 +285,16 @@ final readonly class Orders
         $this->audit->note('sale.exempted', 'course', $product->id, $noted);
     }
 
+    private function bundleInReview(string $studentId, string $courseId): ?stdClass
+    {
+        return DB::table('sales_orders as o')->where('o.student_id', $studentId)->where('o.status', 'REVIEW')->whereNotNull('o.bundle_title')
+            ->whereExists(fn (Builder $q) => $q->from('sales_order_items as i')->whereColumn('i.order_id', 'o.id')->where('i.course_id', $courseId))->orderBy('o.number')->first('o.*');
+    }
+
     /** Salió del curso donde lo matricularon a mano sin haber pagado nada: ya no debe esas cuotas. */
     public function leftByHand(string $courseId, string $studentId): void
     {
-        $this->context->elevate(fn () => DB::transaction(function () use ($courseId, $studentId): void {
-            $open = DB::table('sales_orders as o')->where('o.student_id', $studentId)->where('o.by_hand', true)->whereIn('o.status', ['PENDING', 'REVIEW'])
-                ->whereExists(fn (Builder $q) => $q->from('sales_order_items as i')->whereColumn('i.order_id', 'o.id')->where('i.course_id', $courseId))->orderBy('o.number')->first('o.*');
-            if ($open !== null && ! $this->plan($open)->whereIn('status', ['REVIEW', 'PAID'])->exists() && ! $this->isCharging($open)) {
-                $this->close($open, 'CANCELLED', 'Se le dio de baja del curso.');
-            }
-        }));
+        $this->context->elevate(fn (): array => $this->coverage->forgive($courseId, [$studentId], 'Se le dio de baja del curso.'));
     }
 
     /**
@@ -414,7 +428,10 @@ final readonly class Orders
             $this->tell($closed, 'EXTRA', $chargeId);
         }
         if ($isOpen) {
-            $this->payAll($order, array_values($open->all()), 'ONLINE', $chargeId, null);
+            // El dinero ya entró: si dicta el curso no puede entrar a él, y la institución tiene que saberlo
+            $isStaff = $this->onlyTeaches((string) $order->student_id, $this->coursesOf($order)) !== null;
+            $this->payAll($order, array_values($open->all()), 'ONLINE', $chargeId, null, quiet: $isStaff);
+            $isStaff && $this->tell($order, 'EXTRA', $chargeId);
         } else {
             foreach ($open as $o) {
                 $this->pay($o, 'ONLINE', null, null);
@@ -553,6 +570,9 @@ final readonly class Orders
      */
     private function pay(stdClass $order, string $method, ?string $reference, ?string $by, array $rest = [], bool $quiet = false): void
     {
+        if ($by !== null && ($taught = $this->onlyTeaches((string) $order->student_id, $this->coursesOf($order))) !== null) {
+            throw ValidationException::withMessages(['order' => "Quien compró dicta «{$taught}» y no puede ser también su alumno. Quítalo de quienes lo dictan, o anula la compra."]);
+        }
         try {
             // En su propio punto de retorno: si el número está repetido, lo demás de la transacción sigue en pie
             DB::transaction(fn () => DB::table('sales_orders')->where('id', $order->id)->update(['status' => 'PAID', 'method' => $method, 'reference' => $reference, 'reason' => null, 'paid_at' => now(), 'confirmed_by' => $by]));
@@ -560,7 +580,9 @@ final readonly class Orders
             throw ValidationException::withMessages(['reference' => 'Ese número de operación ya pagó otra orden.']);
         }
         foreach (DB::table('sales_order_items')->where('order_id', $order->id)->whereNotNull('course_id')->get(['id', 'course_id']) as $item) {
-            if ($this->seats->enroll((string) $item->course_id, [$order->student_id], 'sale') > 0) {
+            $entered = $this->seats->enroll((string) $item->course_id, [$order->student_id], 'sale') > 0;
+            // Si debía cuotas por haberlo matriculado a mano, con esto quedan cubiertas y su sitio pasa a depender de esta compra
+            if ($this->coverage->forgive((string) $item->course_id, [(string) $order->student_id], Coverage::COVERED) !== [] || $entered) {
                 DB::table('sales_order_items')->where('id', $item->id)->update(['enrolled' => true]);
             }
         }
@@ -570,11 +592,11 @@ final readonly class Orders
     }
 
     /** Una orden, o una por cuota: la primera se paga hoy y las demás, cada mes. */
-    private function create(string $studentId, string $by, Product $product, Terms $terms, bool $byModules = true, bool $byHand = false): string
+    private function create(string $studentId, string $by, Product $product, Terms $terms, bool $byModules = true, bool $byHand = false, ?string $from = null): string
     {
         $sold = $product->plan;
         $modules = $byModules && $terms->parts > 1 ? $sold?->less($terms->percent) : null;
-        $dates = $modules?->dates($this->calendar->today());
+        $dates = $modules?->dates(max($this->calendar->today(), (string) $from));
         $tenant = $this->context->tenantId();
         $number = $this->lastNumber();
         $plan = $terms->parts > 1 ? (string) Str::uuid() : null;
@@ -601,6 +623,23 @@ final readonly class Orders
         }
 
         return $ids[0];
+    }
+
+    /** @return array<string, string> */
+    private function coursesOf(stdClass $order): array
+    {
+        /** @var array<string, string> */
+        return DB::table('sales_order_items')->where('order_id', $order->id)->whereNotNull('course_id')->pluck('title', 'course_id')->all();
+    }
+
+    /**
+     * El nombre del primero de esos cursos que dicta y donde no está como alumno: pagarlo no lo haría entrar.
+     *
+     * @param  array<string, string>  $courses
+     */
+    private function onlyTeaches(string $studentId, array $courses): ?string
+    {
+        return $this->context->elevate(fn (): ?string => array_values(array_intersect_key($courses, $this->courses->taught($studentId)))[0] ?? null);
     }
 
     private function lastNumber(): int

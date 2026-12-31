@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Sales\Application\Orders;
 use App\Modules\Sales\Application\RemindInstallments;
 use App\Modules\Sales\Domain\ModulePlan;
 use App\Shared\Tenancy\TenantContext;
@@ -264,4 +265,69 @@ it('adelantar la cuota no salta el orden', function (): void {
         ($this->pay)($n);
     }
     expect(($this->open)($course))->toBe(['Bienvenida'])->and(($this->learn)($course)['sections'][3]['module']['reason'])->toBe('PREVIOUS');
+});
+
+it('quien dicta el curso no lo compra, y si ya lo había pedido su pago no se da por bueno', function (): void {
+    $course = ($this->course)();
+    $teach = fn () => School::asSystem(fn ($db) => $db->table('course_teachers')->insertOrIgnore(['tenant_id' => $this->school->tenant, 'course_id' => $course, 'user_id' => $this->luis]));
+    ($this->as)('luis');
+    $order = $this->school->call('POST', "/catalog/$course", ['parts' => 1])->assertCreated()->json('data.id');
+    $teach();
+    $this->school->call('POST', "/catalog/$course", ['parts' => 1])->assertJsonValidationErrorFor('course');
+    ($this->as)('admin');
+    $this->school->call('POST', "/sales/$order/confirm", ['method' => 'CASH'])->assertJsonValidationErrorFor('order');
+    $this->school->call('POST', '/sales', ['student_id' => $this->luis, 'product_id' => $course, 'bundle' => false, 'modules' => true, 'paid' => 1, 'method' => 'CASH'])->assertJsonValidationErrorFor('student_id');
+    expect(array_column(($this->orders)(), 'status'))->toBe(['PENDING']);
+
+    // En línea el dinero ya entró: queda pagado, no se le dice que entre y la institución lo revisa
+    app(TenantContext::class)->runForTenant($this->school->tenant, fn () => app(TenantContext::class)->elevate(fn () => DB::transaction(fn () => app(Orders::class)->paidOnline($order, 'chr_1'))));
+    $told = fn (string $who): string => School::db()->table('notifications')->where('tenant_id', $this->school->tenant)->where('user_id', $this->$who)->where('template_code', 'SALE')->pluck('payload')->implode(' ');
+    expect(($this->orders)()[0]->status)->toBe('PAID')->and($told('admin'))->toContain('chr_1')->and($told('luis'))->not->toContain('Ya puedes entrar');
+});
+
+it('matriculado para otro día, sus cuotas cuentan desde ese día y nadie le recuerda antes', function (): void {
+    $course = ($this->course)(['first_part' => 'SAME_DAY']);
+    // Eva ya lo había pedido: sus fechas también pasan a ese día
+    ($this->as)('eva');
+    $this->school->call('POST', "/catalog/$course", ['parts' => 4])->assertCreated();
+    ($this->as)('admin');
+    foreach (['luis', 'eva'] as $who) {
+        ($this->enroll)($course, ['starts_on' => '2027-02-10'], $who)->assertOk();
+        expect(array_column(($this->orders)($who), 'due_on'))->toBe(['2027-02-10', '2027-02-10', '2027-03-10', '2027-04-10']);
+    }
+    $reminded = fn (): int => School::db()->table('notifications')->where('user_id', $this->luis)->where('template_code', 'SALE')->count();
+    foreach (['2027-01-05' => 0, '2027-02-07' => 0, '2027-02-10' => 2] as $day => $count) {
+        $this->travelTo("$day 15:00:00");
+        app()->call([new RemindInstallments, 'handle']);
+        expect($reminded())->toBe($count);
+    }
+});
+
+it('lo que debía a mano se cierra al quedar cubierto por un paquete o por su empresa', function (): void {
+    $course = ($this->course)();
+    $other = ($this->course)(sells: false);
+    $bundle = $this->school->call('POST', '/sales/bundles', ['title' => 'Todo', 'summary' => null, 'price' => '500', 'parts' => 1, 'listed' => true, 'courses' => [$course, $other]])->assertOk()->json('bundles.0.id');
+    ($this->enroll)($course)->assertOk();
+    $order = $this->school->call('POST', '/sales', ['student_id' => $this->luis, 'product_id' => $bundle, 'bundle' => true, 'amount' => '500', 'method' => 'CASH'])->assertCreated()->json('data.id');
+    expect(array_column(($this->orders)(), 'status'))->toBe(['CANCELLED', 'CANCELLED', 'CANCELLED', 'CANCELLED', 'PAID'])->and(($this->open)($course))->toHaveCount(5);
+    // Su sitio depende ahora del paquete: al anularlo, sale
+    $this->school->call('POST', "/sales/$order/annul", ['reason' => 'Devuelto.'])->assertOk();
+    ($this->as)('luis');
+    $this->school->call('GET', "/learn/courses/$course")->assertNotFound();
+
+    // Eva ya avisó que pagó el paquete: a mano no nace otra deuda, y el curso espera esa confirmación
+    ($this->as)('eva');
+    $paid = $this->school->call('POST', "/catalog/bundles/$bundle", ['parts' => 1])->assertCreated()->json('data.id');
+    $this->school->call('POST', "/purchases/$paid/payment", ['method' => 'YAPE', 'reference' => 'OP-3'])->assertOk();
+    ($this->as)('admin');
+    ($this->enroll)($course, [], 'eva')->assertOk();
+    expect(($this->orders)('eva'))->toHaveCount(1)->and(($this->open)($course, 'eva'))->toBe([]);
+    $this->school->call('POST', "/sales/$paid/confirm")->assertOk();
+    expect(($this->open)($course, 'eva'))->toHaveCount(5);
+
+    // La empresa que lo inscribe paga por él
+    ($this->enroll)($course)->assertOk();
+    $company = $this->school->call('POST', '/sales/companies', ['name' => 'Minera Sur'])->json('data.id');
+    $this->school->call('POST', "/sales/companies/$company/deals", ['product_id' => $course, 'bundle' => '0', 'amount' => '400', 'signed' => '1', 'file' => UploadedFile::fake()->createWithContent('l.csv', "Nombres;Apellidos;Fecha de nacimiento;Correo;Código\nL;P;;luis@ejemplo.test;")])->assertOk();
+    expect(array_count_values(array_column(($this->orders)(), 'status')))->toBe(['CANCELLED' => 8, 'REFUNDED' => 1])->and(($this->open)($course))->toHaveCount(5);
 });

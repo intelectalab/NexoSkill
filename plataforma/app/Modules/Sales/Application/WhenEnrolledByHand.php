@@ -26,7 +26,7 @@ final readonly class WhenEnrolledByHand
             throw ValidationException::withMessages(['method' => 'Elige cómo pagó.']);
         }
         $title = $this->courses->titles([$id])[$id] ?? '';
-        $this->orders->enterByHand(new Product($id, false, $title, [$id => $title], $plan->total(), count($plan->amounts), $plan), $event->studentIds, $event->pay);
+        $this->orders->enterByHand(new Product($id, false, $title, [$id => $title], $plan->total(), count($plan->amounts), $plan), $event->studentIds, $event->pay, $event->startsOn);
     }
 
     public function left(StudentRemoved $event): void

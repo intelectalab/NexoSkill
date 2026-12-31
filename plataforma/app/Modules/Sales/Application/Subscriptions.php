@@ -108,6 +108,7 @@ final readonly class Subscriptions
                 throw ValidationException::withMessages(['course_id' => 'Ya elegiste todos los cursos que incluye tu plan.']);
             }
             $entered = $this->seats->enroll($courseId, [$studentId], 'plan') > 0;
+            $entered = $this->coverage->forgive($courseId, [$studentId], Coverage::COVERED) !== [] || $entered;
             DB::table('sales_subscription_courses')->insert(['tenant_id' => $this->context->tenantId(), 'subscription_id' => $s->id, 'course_id' => $courseId, 'enrolled' => $entered, 'chosen_on' => $this->calendar->today()]);
         });
     }

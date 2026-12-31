@@ -65,7 +65,7 @@ final readonly class Enrollments implements CourseSeats
             if ($entered !== []) {
                 DB::table('course_waitlist')->where('course_id', $courseId)->whereIn('student_id', $entered)->delete();
                 $this->audit('course.enrolled', $courseId, ['how' => $how, 'students' => count($entered)]);
-                $pay !== null && event(new EnrolledByHand($courseId, $entered, $pay));
+                $pay !== null && event(new EnrolledByHand($courseId, $entered, $pay, $startsOn));
                 // A quien empieza otro día se le avisa ese día
                 $values['status'] === 'ACTIVE' && $this->tell($courseId, $entered, $how);
             }

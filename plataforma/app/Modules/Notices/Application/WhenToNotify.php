@@ -250,7 +250,7 @@ final readonly class WhenToNotify
             return;
         }
         if ($event->to === 'EXTRA') {
-            $this->notifier->send($this->context->elevate(fn (): array => $this->people->administratorsWho('sales.manage')), 'SALE', "Llegó un pago en línea de la orden {$event->number}, que ya estaba cerrada", "Es de «{$event->title}». Búscalo en la cuenta con la que cobras en línea, con el número {$event->reason} y devuélvelo si no corresponde.", '/ventas', $key);
+            $this->notifier->send($this->context->elevate(fn (): array => $this->people->administratorsWho('sales.manage')), 'SALE', "Revisa el pago en línea de la orden {$event->number}: no abrió nada", "Es de «{$event->title}». La orden ya estaba cerrada, o quien pagó dicta ese curso. Búscalo en la cuenta con la que cobras en línea, con el número {$event->reason} y devuélvelo si no corresponde.", '/ventas', $key);
 
             return;
         }

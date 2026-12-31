@@ -273,6 +273,8 @@ final readonly class Companies
         foreach ($courses as $course) {
             $inside = array_flip($this->courses->students($course));
             $this->seats->enroll($course, $studentIds, 'company');
+            // Lo que debían por haberlos matriculado a mano lo paga ahora la empresa: su sitio pasa a depender de ella
+            $inside = array_diff_key($inside, array_flip($this->coverage->forgive($course, $studentIds, Coverage::COVERED)));
             foreach (array_chunk($studentIds, 500) as $chunk) {
                 $rows = array_map(fn (string $id): array => ['tenant_id' => $tenant, 'deal_id' => $dealId, 'course_id' => $course, 'student_id' => $id, 'enrolled' => ! isset($inside[$id]), 'informed' => $informed], $chunk);
                 DB::table('sales_company_seats')->upsert($rows, ['tenant_id', 'deal_id', 'course_id', 'student_id'], ['enrolled' => DB::raw('sales_company_seats.enrolled or excluded.enrolled'), 'informed' => DB::raw('sales_company_seats.informed or excluded.informed')]);
