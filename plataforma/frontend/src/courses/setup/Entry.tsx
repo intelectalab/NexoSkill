@@ -17,9 +17,12 @@ export function Entry({
   set,
   fields,
   onSale,
+  byModules,
 }: StepProps & {
   /** Null: la institución no vende, o esa persona no lo ve. */
   onSale: boolean | null;
+  /** Se vende por módulos: la clave no perdona el pago. */
+  byModules: boolean;
 }) {
   const say = useSay();
   // Lo que la institución no permite no se ofrece; lo que ya estaba puesto se puede quitar
@@ -66,7 +69,7 @@ export function Entry({
         {withKey && (
           <Field
             label={t.key}
-            hint={say(t.keyHint)}
+            hint={byModules ? `${say(t.keyHint)} ${say(t.keyPays)}` : say(t.keyHint)}
             maxLength={40}
             autoComplete="off"
             value={v.enroll_key}

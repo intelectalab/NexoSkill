@@ -208,7 +208,7 @@ final readonly class Enrollments implements CourseSeats
                 // «full» le dice a la pantalla que puede ofrecer la lista de espera
                 throw ValidationException::withMessages(['key' => $problem, ...($problem === self::FULL ? ['full' => $problem] : [])]);
             }
-            $this->enroll((string) $id, [$studentId], 'key', withinSeats: true);
+            $this->enroll((string) $id, [$studentId], 'key', withinSeats: true, pay: new HandPay(alone: true));
 
             return (string) $id;
         }));

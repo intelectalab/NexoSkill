@@ -109,7 +109,13 @@ export function Setup({ course, onSaved }: { course: Draft; onSaved: (next: Draf
           onModules={() => void courses.get(course.id).then(onSaved, () => undefined)}
         />
       ),
-    entry: () => <Entry {...props} onSale={offer && offer.listed && offer.price !== null} />,
+    entry: () => (
+      <Entry
+        {...props}
+        onSale={offer && offer.listed && offer.price !== null}
+        byModules={byModules}
+      />
+    ),
     grades: () => (
       <>
         <p className="text-muted">{texts.grades.note}</p>

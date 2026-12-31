@@ -8,14 +8,15 @@ use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
-/** Cómo paga quien se matricula a mano en un curso que se vende por módulos. En los demás cursos no cambia nada. */
+/** Cómo paga quien entra sin comprar, a mano o con la clave, a un curso que se vende por módulos. En los demás cursos no cambia nada. */
 final readonly class HandPay
 {
     /**
      * @param  'MODULES'|'PAID'|'FREE'  $charge  debe sus cuotas, ya pagó todo, o no se le cobra
      * @param  string|null  $method  con qué pagó, si ya pagó
+     * @param  bool  $alone  entró por su cuenta, con la clave: la orden es suya
      */
-    public function __construct(public string $charge = 'MODULES', public ?string $method = null) {}
+    public function __construct(public string $charge = 'MODULES', public ?string $method = null, public bool $alone = false) {}
 
     /** Dar algo por pagado o no cobrarlo lo decide quien lleva las ventas. Sin decir nada, se cobra por módulos. */
     public static function of(Request $request, CurrentPerson $person): self

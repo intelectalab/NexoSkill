@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Courses\Application\AdvanceWaitlists;
 use App\Modules\Sales\Application\Orders;
 use App\Modules\Sales\Application\RemindInstallments;
 use App\Modules\Sales\Domain\ModulePlan;
@@ -330,4 +331,37 @@ it('lo que debía a mano se cierra al quedar cubierto por un paquete o por su em
     $company = $this->school->call('POST', '/sales/companies', ['name' => 'Minera Sur'])->json('data.id');
     $this->school->call('POST', "/sales/companies/$company/deals", ['product_id' => $course, 'bundle' => '0', 'amount' => '400', 'signed' => '1', 'file' => UploadedFile::fake()->createWithContent('l.csv', "Nombres;Apellidos;Fecha de nacimiento;Correo;Código\nL;P;;luis@ejemplo.test;")])->assertOk();
     expect(array_count_values(array_column(($this->orders)(), 'status')))->toBe(['CANCELLED' => 8, 'REFUNDED' => 1])->and(($this->open)($course))->toHaveCount(5);
+});
+
+it('con la clave se entra, pero se debe igual: cada pago abre su módulo', function (): void {
+    $course = ($this->course)();
+    $this->school->call('PUT', "/courses/$course", ['enroll_key' => 'verano'])->assertOk();
+    ($this->as)('luis');
+    $this->school->call('POST', '/learn/courses/join', ['key' => 'VERANO'])->assertCreated();
+    $orders = ($this->orders)();
+    expect(array_column($orders, 'status'))->toBe(['PENDING', 'PENDING', 'PENDING', 'PENDING'])->and(array_unique(array_column($orders, 'created_by')))->toBe([$this->luis]);
+    ($this->as)('admin');
+    expect(($this->open)($course))->not->toContain('Módulo 1', 'Módulo 2');
+    ($this->pay)(0)->assertNoContent();
+    expect(($this->open)($course))->toContain('Módulo 1')->not->toContain('Módulo 2');
+});
+
+it('de la lista de espera con clave también se entra debiendo, y sin módulos a la venta la clave sigue igual', function (): void {
+    $course = ($this->course)();
+    $this->school->call('PUT', "/courses/$course", ['enroll_key' => 'verano', 'seats' => 1])->assertOk();
+    ($this->enroll)($course, who: 'eva')->assertOk();
+    ($this->as)('luis');
+    $this->school->call('POST', '/learn/courses/wait', ['key' => 'verano'])->assertCreated();
+    ($this->as)('admin');
+    // Avanza sin que haya nadie en la petición: la tarea programada
+    School::db()->table('courses')->where('tenant_id', $this->school->tenant)->where('id', $course)->update(['seats' => 2]);
+    app()->call([new AdvanceWaitlists, 'handle']);
+    expect(array_column(($this->orders)(), 'status'))->toBe(['PENDING', 'PENDING', 'PENDING', 'PENDING']);
+
+    $free = ($this->course)(sells: false);
+    $this->school->call('PUT', "/courses/$free", ['enroll_key' => 'libre'])->assertOk();
+    ($this->as)('luis');
+    $this->school->call('POST', '/learn/courses/join', ['key' => 'libre'])->assertCreated();
+    ($this->as)('admin');
+    expect(($this->orders)())->toHaveCount(4)->and(($this->open)($free))->toContain('Módulo 1', 'Módulo 4');
 });

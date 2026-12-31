@@ -153,6 +153,8 @@ export const texts = {
     withKey: 'Con una clave de matrícula',
     key: 'Clave',
     keyHint: 'De 4 a 40 letras. Tus alumnos la escriben en «Mis cursos».',
+    keyPays:
+      'Este curso se vende por módulos: quien entre con la clave también debe sus cuotas, y cada pago abre su módulo.',
     seats: 'Cupos (opcional)',
     seatsHint: 'Al llenarse se cierran las inscripciones.',
     seen: 'Se ve en',

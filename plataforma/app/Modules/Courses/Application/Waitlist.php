@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Courses\Application;
 
+use App\Modules\Courses\Application\Contracts\HandPay;
 use App\Modules\Courses\Application\Contracts\SeatHolds;
 use App\Modules\Courses\Application\Contracts\Waiting;
 use App\Modules\Courses\Domain\Events\SeatFreed;
@@ -114,7 +115,7 @@ final readonly class Waitlist implements Waiting
                     $free--;
                 }
             }
-            $this->enrollments->enroll($courseId, $enter, 'wait', withinSeats: true);
+            $this->enrollments->enroll($courseId, $enter, 'wait', withinSeats: true, pay: new HandPay(alone: true));
             if ($tell !== []) {
                 DB::table('course_waitlist')->where('course_id', $courseId)->whereIn('student_id', $tell)->update(['told_at' => now()]);
                 $title = (string) DB::table('course_versions')->where('id', $course->published_version_id)->selectRaw("snapshot->'course'->>'title' as title")->value('title');

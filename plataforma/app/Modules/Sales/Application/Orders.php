@@ -261,9 +261,10 @@ final readonly class Orders
                 $id = (string) $open->id;
             } else {
                 $open === null || $this->close($open, 'CANCELLED', self::BY_HAND);
-                $id = $this->create($student, $this->person->id(), $product, new Terms($product->price, $product->maxParts), byHand: true, from: $startsOn);
+                $id = $this->create($student, $pay->alone ? $student : $this->person->id(), $product, new Terms($product->price, $product->maxParts), byHand: true, from: $startsOn);
             }
-            $this->audit->note('sale.by_modules', 'sale', $id, $noted);
+            // Quien entró con la clave ya quedó anotado al entrar
+            $pay->alone || $this->audit->note('sale.by_modules', 'sale', $id, $noted);
 
             return;
         }
