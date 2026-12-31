@@ -1,10 +1,11 @@
 import { type ReactNode, useState } from 'react';
 
 import type { LearnerTask, QuizCover } from '../../grades/api';
-import { questionsIn } from '../../grades/exam';
+import { modeOf, questionsIn } from '../../grades/exam';
 import { Cover } from '../../grades/Quiz';
 import { Task } from '../../grades/Task';
 import { asApiError } from '../../http';
+import { GameItem } from '../../live/GameItem';
 import type { AskedQuestion, SharedSettings, VideoState } from '../../participation/api';
 import { Choice } from '../../participation/Choice';
 import { Forum } from '../../participation/Forum';
@@ -17,6 +18,7 @@ import { Wall } from '../../participation/Wall';
 import { type Board, type Prompt, type QuestionInput, questions } from '../../questions/api';
 import { toScene } from '../../questions/board/lookOnly';
 import { newSeed, Preview } from '../../questions/Preview';
+import { FaceContext, faceOf } from '../../questions/presentation';
 import type { Picked } from '../../questions/QuestionPicker';
 import { PackageLook } from '../../scorm/PackageLook';
 import { Cover as ToolCover } from '../../tools/ToolItem';
@@ -190,6 +192,21 @@ function Shown({
         </Still>
       );
     }
+    case 'GAME':
+      return (
+        <Still>
+          <GameItem
+            {...at}
+            sample={{
+              staff: false,
+              text: (v.shared as SharedSettings['GAME']).text,
+              closed: false,
+              done: false,
+              games: [],
+            }}
+          />
+        </Still>
+      );
     case 'LIVE': {
       const live = v.shared as SharedSettings['LIVE'];
       if (live.starts_at === null) return <Missing>{t.noDate}</Missing>;
@@ -243,6 +260,8 @@ function Shown({
           partial: v.quiz.partial,
           max_exits: Number(v.quiz.max_exits) || null,
           extra: false,
+          question_seconds:
+            modeOf(v.quiz) === 'FORWARD' ? Number(v.quiz.question_seconds) || null : null,
         },
       };
       const nothing = () => Promise.resolve();
@@ -255,7 +274,9 @@ function Shown({
             <p className="text-muted">{t.random(questionsIn(v.quiz) - v.quiz.questions.length)}</p>
           )}
           {(v.quiz.questions.length > 0 || v.quiz.picks.length === 0) && (
-            <Questions list={v.quiz.questions} />
+            <FaceContext value={faceOf(v.quiz)}>
+              <Questions list={v.quiz.questions} />
+            </FaceContext>
           )}
         </div>
       );
@@ -276,7 +297,11 @@ function Shown({
       );
     }
     case 'ACTIVITY':
-      return <Questions list={v.chosen} />;
+      return (
+        <FaceContext value={faceOf(v.face)}>
+          <Questions list={v.chosen} />
+        </FaceContext>
+      );
     case 'PRACTICE':
       return (
         <div className="grid gap-5">

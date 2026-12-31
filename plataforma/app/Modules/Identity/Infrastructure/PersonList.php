@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Identity\Infrastructure;
 
 use App\Modules\Identity\Domain\Role;
+use Closure;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -23,9 +24,9 @@ final class PersonList
      */
     public function search(?Role $role, string $text, bool $pending = false, array $filter = []): LengthAwarePaginator
     {
-        $query = $this->query()->when($role !== null, fn (Builder $q) => $q->where('r.base_role', $role?->value))
+        $query = $this->query()->when($role !== null, fn (Builder $q) => $q->whereExists(self::holds('r2.base_role', (string) $role?->value)))
             ->when(! ($filter['admins'] ?? true), fn (Builder $q) => $q->where('r.base_role', '<>', Role::Administrator->value))
-            ->when($filter['role_id'] ?? null, fn (Builder $q, string $id) => $q->where('r.id', $id))
+            ->when($filter['role_id'] ?? null, fn (Builder $q, string $id) => $q->whereExists(self::holds('r2.id', $id)))
             ->when($filter['status'] ?? null, fn (Builder $q, string $status) => $q->where('u.status', $status))
             ->when($filter['since'] ?? null, fn (Builder $q, string $day) => $q->where('u.created_at', '>=', $day))
             ->when($filter['seen'] ?? null, fn (Builder $q, string $seen) => $seen === 'NEVER' ? $q->whereNull('u.last_seen_at')
@@ -67,10 +68,18 @@ final class PersonList
     {
         return DB::table('users as u')
             ->join('learner_profiles as p', 'p.user_id', '=', 'u.id')
-            ->join('user_roles as x', 'x.user_id', '=', 'u.id')
-            ->join('roles as r', 'r.id', '=', 'x.role_id')
+            // Cada persona una sola vez, aunque tenga dos roles. El del personal manda: con él se protege su cuenta
+            ->joinLateral(DB::table('user_roles as x')->join('roles as r1', 'r1.id', '=', 'x.role_id')->whereColumn('x.user_id', 'u.id')
+                ->orderByRaw("array_position(array['COORDINATOR','TEACHER','STUDENT','PARENT'], r1.base_role::text)")->limit(1)->select(['r1.id', 'r1.name', 'r1.base_role']), 'r')
             ->leftJoin('consents as c', fn ($join) => $join->on('c.subject_user_id', '=', 'u.id')->where('c.purpose', 'MINOR_PROCESSING')->whereNull('c.revoked_at'))
             ->select(['u.id', 'u.first_name', 'u.last_name', 'u.email', 'u.status', 'u.last_login_at', 'u.created_at', 'u.last_seen_at', 'u.phone', 'u.phone_full', 'u.document_type', 'u.document_number', 'p.birth_date', 'p.student_code', 'r.base_role', 'r.id as role_id', 'r.name as role_name', 'c.guardian_name', 'c.guardian_relationship', 'c.guardian_document'])
-            ->selectRaw('app.needs_authorization(u.id) as needs_authorization');
+            ->selectRaw('app.needs_authorization(u.id) as needs_authorization')
+            ->selectRaw("(select json_agg(json_build_object('id', r2.id, 'name', r2.name, 'role', r2.base_role) order by array_position(array['STUDENT','TEACHER','COORDINATOR','PARENT'], r2.base_role::text)) from user_roles x2 join roles r2 on r2.id = x2.role_id where x2.user_id = u.id) as roles");
+    }
+
+    /** @return Closure(Builder): Builder que tenga ese rol, sea o no el único */
+    private static function holds(string $column, string $value): Closure
+    {
+        return fn (Builder $q): Builder => $q->from('user_roles as x2')->join('roles as r2', 'r2.id', '=', 'x2.role_id')->whereColumn('x2.user_id', 'u.id')->where($column, $value);
     }
 }

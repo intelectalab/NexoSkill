@@ -156,7 +156,15 @@ it('con la cuenta de la institución no habla de saldo ni de comprar', async () 
 });
 
 it('la llave se escribe sin verse, se manda una vez y después solo queda su final', async () => {
-  replies['GET /institution/ai-key'] = () => [200, { data: null, open: false }];
+  replies['GET /institution/ai-key'] = () => [
+    200,
+    {
+      data: null,
+      open: false,
+      default: 'anthropic',
+      providers: [{ id: 'anthropic', name: 'Anthropic', begins: 'sk-ant-', pdf: true }],
+    },
+  ];
   replies['PUT /institution/ai-key'] = () => [
     422,
     { message: 'x', errors: { secret_key: ['El proveedor no reconoce esta llave.'] } },
@@ -171,11 +179,26 @@ it('la llave se escribe sin verse, se manda una vez y después solo queda su fin
   expect(onOpen).not.toHaveBeenCalled();
   replies['PUT /institution/ai-key'] = () => [
     200,
-    { data: { secret_last: 'WXYZ', connected_at: '2026-12-30T10:00:00Z' }, open: true },
+    {
+      data: {
+        provider: 'anthropic',
+        secret_last: 'WXYZ',
+        connected_at: '2026-12-30T10:00:00Z',
+      },
+      open: true,
+      default: 'anthropic',
+      providers: [{ id: 'anthropic', name: 'Anthropic', begins: 'sk-ant-', pdf: true }],
+    },
   ];
   await userEvent.click(screen.getByRole('button', { name: 'Probar y guardar' }));
-  expect(await screen.findByText('Conectada. La llave termina en WXYZ.')).toBeInTheDocument();
-  expect(sent.at(-1)?.body).toEqual({ secret_key: 'sk-ant-inventada', teacher_limit: 300 });
+  expect(
+    await screen.findByText('Conectada con Anthropic. La llave termina en WXYZ.'),
+  ).toBeInTheDocument();
+  expect(sent.at(-1)?.body).toEqual({
+    provider: 'anthropic',
+    secret_key: 'sk-ant-inventada',
+    teacher_limit: 300,
+  });
   expect(document.body.innerHTML).not.toContain('sk-ant-inventada');
   expect(onOpen).toHaveBeenCalledWith({ ai: true });
 });

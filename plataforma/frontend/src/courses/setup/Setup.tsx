@@ -8,13 +8,14 @@ import { type CourseOffer, eachPart, money, sales } from '../../sales/api';
 import { texts as moduleTexts } from '../../sales/moduleTexts';
 import { useFeature, useSay } from '../../template';
 import { levelOfStudents } from '../../theme/level';
-import { Button } from '../../ui/Button';
 import { Check } from '../../ui/Check';
 import { Notice } from '../../ui/Notice';
-import { useAutosave } from '../../ui/useAutosave';
+import { SaveState } from '../../ui/SaveState';
+import { type Autosave, mostUrgent, useAutosave } from '../../ui/useAutosave';
 import { useLoad } from '../../ui/useLoad';
 import { useSubmit } from '../../ui/useSubmit';
 import { courses, type Draft } from '../api';
+import { BringDialog } from '../BringDialog';
 import { CourseCard } from '../CourseCard';
 import { factsOf } from '../facts';
 import { Basic } from './Basic';
@@ -46,6 +47,10 @@ export function Setup({ course, onSaved }: { course: Draft; onSaved: (next: Draf
   const auto = useAutosave<Values>(async (change) =>
     onSaved(await courses.settings(course.id, toInput(change))),
   );
+  /** «Venta y pagos» guarda por su lado: arriba se dice cómo van las dos. */
+  const [saleAuto, setSaleAuto] = useState<Autosave | null>(null);
+  const [bringing, setBringing] = useState(false);
+  const [brought, setBrought] = useState(false);
   const set = (change: Partial<Values>) => {
     setV({ ...v, ...change });
     auto.change(change);
@@ -100,6 +105,7 @@ export function Setup({ course, onSaved }: { course: Draft; onSaved: (next: Draf
           free={v.self_enroll}
           onFree={(self_enroll) => set({ self_enroll })}
           onChange={setOffer}
+          onAuto={setSaleAuto}
           onModules={() => void courses.get(course.id).then(onSaved, () => undefined)}
         />
       ),
@@ -134,21 +140,7 @@ export function Setup({ course, onSaved }: { course: Draft; onSaved: (next: Draf
     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_17rem]">
       <div className="grid min-w-0 gap-3">
         <div className="bg-page sticky top-15 z-10 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 py-1">
-          <span className="flex flex-wrap items-center gap-3">
-            <span
-              role="status"
-              className={auto.state === 'failed' ? 'text-bad font-semibold' : 'text-muted'}
-            >
-              {auto.state === 'failed'
-                ? `${texts.states.failed}: ${auto.message ?? ''}`
-                : texts.states[auto.state] || texts.autosave}
-            </span>
-            {auto.state === 'failed' && (
-              <Button look="plain" onClick={() => void auto.flush()}>
-                {texts.retry}
-              </Button>
-            )}
-          </span>
+          <SaveState auto={saleAuto ? mostUrgent(auto, saleAuto) : auto} idle={texts.autosave} />
           <button
             type="button"
             onClick={() => show(whole ? [] : steps)}
@@ -185,7 +177,44 @@ export function Setup({ course, onSaved }: { course: Draft; onSaved: (next: Draf
               {seen.includes(key) && pages[key]()}
             </Part>
           ))}
+          {/* El que es solo de simulacros no tiene módulos */}
+          {v.mode !== 'MOCKS' && (
+            <section className="hover:bg-soft relative grid min-h-14 items-center gap-x-6 px-5 py-2.5 sm:grid-cols-[14rem_minmax(0,1fr)]">
+              <h2 className="text-lg font-bold">
+                <button
+                  type="button"
+                  aria-haspopup="dialog"
+                  onClick={() => {
+                    setBrought(false);
+                    setBringing(true);
+                  }}
+                  className="text-left after:absolute after:inset-0"
+                >
+                  {say(texts.bring.name)}
+                </button>
+              </h2>
+              <p
+                role="status"
+                className={`text-[0.9375rem] ${brought ? 'text-ok font-semibold' : 'text-muted'}`}
+              >
+                {brought ? texts.bring.done : texts.bring.about}
+              </p>
+            </section>
+          )}
         </div>
+        {bringing && (
+          <BringDialog
+            course={course}
+            section={null}
+            level={course.level ?? levelOfStudents()}
+            onBrought={(next) => {
+              onSaved(next);
+              setBringing(false);
+              setBrought(true);
+            }}
+            onClose={() => setBringing(false)}
+          />
+        )}
       </div>
       <aside
         aria-label={texts.preview}

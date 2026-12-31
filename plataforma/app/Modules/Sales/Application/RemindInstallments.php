@@ -45,8 +45,8 @@ final class RemindInstallments implements ShouldBeUnique, ShouldQueue
     {
         $today = $calendar->today();
         $due = DB::table('sales_orders as o')->where('o.status', 'PENDING')->where('o.due_on', '<=', $calendar->today(3))
-            // La primera cuota se paga al comprar: mientras nadie pagó nada, no hay deuda
-            ->whereExists(fn ($q) => $q->from('sales_orders as p')->whereColumn('p.plan_id', 'o.plan_id')->where('p.status', 'PAID'))
+            // La primera cuota se paga al comprar: mientras nadie pagó nada, no hay deuda. A quien matricularon a mano ya se le cobra
+            ->where(fn ($w) => $w->where('o.by_hand', true)->orWhereExists(fn ($q) => $q->from('sales_orders as p')->whereColumn('p.plan_id', 'o.plan_id')->where('p.status', 'PAID')))
             ->get(['o.id', 'o.student_id', 'o.kind', 'o.part', 'o.parts', 'o.due_on', 'o.total', 'o.bundle_title']);
         $titles = DB::table('sales_order_items')->whereIn('order_id', $due->pluck('id'))->pluck('title', 'order_id');
         $opens = DB::table('sales_order_modules')->whereIn('order_id', $due->pluck('id'))->orderBy('title')->get(['order_id', 'title'])->groupBy('order_id');

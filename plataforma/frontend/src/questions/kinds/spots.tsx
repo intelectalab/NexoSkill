@@ -7,6 +7,7 @@ import { type Image, sampleImage } from '../images';
 import { texts } from '../texts';
 import { type Chip, define, removeAt, replaceAt } from './define';
 import { Rows } from './rows';
+import { Scenes } from './scenes';
 import { type Point, SpotBoard, type Zone } from './SpotBoard';
 
 const t = texts.spots;
@@ -14,21 +15,24 @@ const t = texts.spots;
 interface Spot extends Zone {
   name: string;
 }
-interface Spots {
+export interface Spots {
   image: Image | null;
   spots: Spot[];
 }
 const spot = (name: string, x: number, y: number, r: number): Spot => ({ name, x, y, r });
 
 /** Se toca la imagen y aparece un punto; después se le pone nombre. */
-function SpotsForm({
+export function SpotsForm({
   value,
   onChange,
   errors,
+  sized = true,
 }: {
   value: Spots;
   onChange: (next: Spots) => void;
   errors: Record<string, string>;
+  /** Sin esto son solo puntos: no hay una zona que tocar. */
+  sized?: boolean;
 }) {
   const { image, spots } = value;
   const [moving, setMoving] = useState<number | null>(null);
@@ -52,7 +56,9 @@ function SpotsForm({
             image={image}
             label={t.board}
             marks={spots.map((s, i) => ({
-              ...s,
+              x: s.x,
+              y: s.y,
+              ...(sized && { r: s.r }),
               text: String(i + 1),
               look: moving === i ? 'chosen' : 'mine',
             }))}
@@ -97,17 +103,19 @@ function SpotsForm({
                   error={errors[`spots.${String(i)}.name`] ?? errors[`spots.${String(i)}.x`]}
                 />
                 <div className="flex items-end gap-3">
-                  <label className="grid flex-1 gap-1">
-                    <span className="font-semibold">{t.size(i + 1)}</span>
-                    <input
-                      type="range"
-                      min={2}
-                      max={40}
-                      value={row.r}
-                      onChange={(e) => set({ r: Number(e.target.value) })}
-                      className="accent-brand h-12 w-full"
-                    />
-                  </label>
+                  {sized && (
+                    <label className="grid flex-1 gap-1">
+                      <span className="font-semibold">{t.size(i + 1)}</span>
+                      <input
+                        type="range"
+                        min={2}
+                        max={40}
+                        value={row.r}
+                        onChange={(e) => set({ r: Number(e.target.value) })}
+                        className="accent-brand h-12 w-full"
+                      />
+                    </label>
+                  )}
                   <button
                     type="button"
                     aria-pressed={moving === i}
@@ -266,7 +274,12 @@ export const findImage = define<
       ],
     },
   },
-  Form: SpotsForm,
+  Form: (props) => (
+    <>
+      <Scenes {...props} />
+      <SpotsForm {...props} />
+    </>
+  ),
   Answer: ({ prompt: { image, total }, value, onChange, disabled }) => {
     const points = value?.points ?? [];
     return (

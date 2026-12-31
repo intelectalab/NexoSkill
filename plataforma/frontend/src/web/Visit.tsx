@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import type { Institution } from '../institution/api';
 import { useHead } from '../landing/head';
 import { askInstitution } from '../leads/api';
-import { AskForm } from '../leads/AskForm';
+import { AskedInterest, AskForm } from '../leads/AskForm';
 import { Dialog } from '../ui/Dialog';
 import { Loaded } from '../ui/Loaded';
 import { plain } from '../ui/plain';
@@ -62,30 +62,32 @@ function Shown({
   const wanted = asking?.wanted ?? null;
   return (
     <TextFiles value="/api/v1/web/files/">
-      <PublicPage
-        owner={institution}
-        page={page}
-        stock={stock}
-        onEnter={onEnter}
-        onBuy={onBuy}
-        onAsk={(next) => setAsking({ wanted: next })}
-        onLegal={setReading}
-        send={(lead) => askInstitution(lead, null)}
-        country={institution.country ?? 'PE'}
-      />
-      {asking && (
-        <Dialog title={wanted ? t.askAbout(wanted.title) : t.ask} onClose={() => setAsking(null)}>
-          <AskForm
-            country={institution.country ?? 'PE'}
-            send={(lead) => askInstitution(lead, wanted)}
-          />
-        </Dialog>
-      )}
-      {reading && (
-        <Dialog title={texts.whole[reading]} size="full" onClose={() => setReading(null)}>
-          <RichText text={page[reading] ?? ''} />
-        </Dialog>
-      )}
+      <AskedInterest value={stock.asks ?? null}>
+        <PublicPage
+          owner={institution}
+          page={page}
+          stock={stock}
+          onEnter={onEnter}
+          onBuy={onBuy}
+          onAsk={(next) => setAsking({ wanted: next })}
+          onLegal={setReading}
+          send={(lead) => askInstitution(lead, null)}
+          country={institution.country ?? 'PE'}
+        />
+        {asking && (
+          <Dialog title={wanted ? t.askAbout(wanted.title) : t.ask} onClose={() => setAsking(null)}>
+            <AskForm
+              country={institution.country ?? 'PE'}
+              send={(lead) => askInstitution(lead, wanted)}
+            />
+          </Dialog>
+        )}
+        {reading && (
+          <Dialog title={texts.whole[reading]} size="full" onClose={() => setReading(null)}>
+            <RichText text={page[reading] ?? ''} />
+          </Dialog>
+        )}
+      </AskedInterest>
     </TextFiles>
   );
 }

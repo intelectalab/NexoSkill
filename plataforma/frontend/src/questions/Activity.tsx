@@ -9,6 +9,7 @@ import { Notice } from '../ui/Notice';
 import { PenScore } from '../ui/Pen';
 import { useSubmit } from '../ui/useSubmit';
 import { activity, type ActivityQuestion, type ActivityState } from './api';
+import { faceOf } from './presentation';
 import { QuestionRun } from './QuestionRun';
 import type { Stage } from './stage';
 import { texts } from './texts';
@@ -64,6 +65,7 @@ export function Activity({
   return (
     <QuestionRun
       questions={state.questions}
+      face={faceOf(state)}
       finished={state.finished}
       stage={stage}
       onAnswer={async (id, key, response) => {

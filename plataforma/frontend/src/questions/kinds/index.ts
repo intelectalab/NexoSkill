@@ -6,6 +6,7 @@ import { circuit } from './circuit';
 import { classify } from './classify';
 import { clinicalCase } from './clinical';
 import { compareImages } from './compare';
+import { compareDocs } from './compareDocs';
 import { crossword } from './crossword';
 import { curveDrag } from './curve';
 import type { AnyKind } from './define';
@@ -14,6 +15,7 @@ import { stepwise, symbolic, workedSolution } from './formulas';
 import { foldBox } from './foldBox';
 import { memoryPairs, recallCards, timeAttack } from './games';
 import { heartSound, traceMark, traceMeasure } from './heart';
+import { labelImage } from './labelImage';
 import { safeLadder } from './ladder';
 import { markWords } from './markWords';
 import { matchChart } from './matchChart';
@@ -23,7 +25,9 @@ import { multi, single } from './options';
 import { ordering } from './ordering';
 import { paintParts } from './paint';
 import { multiStage, quantity } from './quantity';
+import { criticalOrder, priorityOrder } from './procedure';
 import { audioDialog, audioSingle, reading } from './questionnaire';
+import { rangeCheck } from './rangeCheck';
 import { findImage, touchImage } from './spots';
 import { branchedStory, pausedScene } from './story';
 import { surface } from './surface';
@@ -31,13 +35,14 @@ import { tangent } from './tangent';
 import { timeline } from './timeline';
 import { trueFalse } from './trueFalse';
 import { caseTrueFalse, integral, letterFormula, typicalOptions } from './typical';
+import { unitCalc } from './unitCalc';
 import { equationFunction, interval, splitQuantity, valueSet } from './values';
 import { dictation, speak } from './voice';
 import { timeFunction } from './wave';
 import { wordSearch } from './wordSearch';
 import { essay, numeric, shortText } from './written';
 
-/** Los grupos, con sus 58 tipos. Las básicas van primero. */
+/** Los grupos, con sus 64 tipos. Las básicas van primero. */
 export const groups: { name: string; kinds: Record<string, AnyKind> }[] = [
   {
     name: 'Para cualquier curso',
@@ -89,6 +94,17 @@ export const groups: { name: string; kinds: Record<string, AnyKind> }[] = [
       surface_3d: surface,
       time_function: timeFunction,
       satisfies: equationFunction,
+    },
+  },
+  {
+    name: 'Trabajo y procedimientos',
+    kinds: {
+      unit_calc: unitCalc,
+      compare_docs: compareDocs,
+      critical_order: criticalOrder,
+      priority_order: priorityOrder,
+      range_check: rangeCheck,
+      label_image: labelImage,
     },
   },
   {

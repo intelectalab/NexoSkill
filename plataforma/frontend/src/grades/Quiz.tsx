@@ -5,6 +5,7 @@ import { asApiError } from '../http';
 import { kinds } from '../questions/kinds';
 import type { AnyKind } from '../questions/kinds/define';
 import { Closed } from '../questions/Player';
+import { FaceContext, faceOf } from '../questions/presentation';
 import { StageContext } from '../questions/stage';
 import { Stem } from '../questions/Stem';
 import { Button } from '../ui/Button';
@@ -122,10 +123,11 @@ export function Cover({
     rules.expired === 'GRACE' && rules.grace !== null && x.grace(rules.grace),
     rules.expired === 'DISCARD' && x.discard,
     rules.sequential && x.forward,
+    rules.question_seconds ? x.each(rules.question_seconds) : false,
     rules.behaviour !== 'DEFERRED' && x[rules.behaviour],
     rules.wrong_penalty > 0 && x.penalty(rules.wrong_penalty),
     rules.max_exits === null ? x.noted : x.exits(rules.max_exits),
-  ].filter((text) => text !== false);
+  ].filter((text) => typeof text === 'string');
   return (
     <section className={card}>
       <div className="grid gap-1 text-lg">
@@ -238,9 +240,17 @@ function Finished({ attempt }: { attempt: QuizAttempt }) {
           <p className="text-muted">{t.hidden[attempt.answers]}</p>
         )}
       </section>
-      {attempt.questions.map((q) => (
-        <Seen key={q.id} question={q} total={attempt.total} shown={attempt.answers_shown} />
-      ))}
+      <FaceContext
+        value={{
+          ...faceOf(attempt.rules),
+          // Aquí el veredicto va junto a la opción: sin verde ni rojo que se confundan con él
+          style: faceOf(attempt.rules).style === 'PLAIN' ? 'PLAIN' : 'VIVID',
+        }}
+      >
+        {attempt.questions.map((q) => (
+          <Seen key={q.id} question={q} total={attempt.total} shown={attempt.answers_shown} />
+        ))}
+      </FaceContext>
     </div>
   );
 }

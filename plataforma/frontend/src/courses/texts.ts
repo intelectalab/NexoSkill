@@ -18,28 +18,44 @@ export const texts = {
   down: 'Bajar',
   edit: 'Editar',
   types: {
-    LABEL: ['Texto', 'Se lee directo en el curso, sin abrir nada'],
-    DOCUMENT: ['Archivo', 'PDF, Word, Excel, presentación o imagen'],
-    VIDEO: ['Video', 'Con preguntas en el camino'],
-    AUDIO: ['Audio', 'Una grabación tuya o un archivo'],
-    LINK: ['Enlace', 'Una página de otro sitio'],
-    TEXT: ['Página', 'Texto con títulos, listas y enlaces'],
-    FOLDER: ['Carpeta', 'Varios archivos juntos'],
-    BOOK: ['Libro', 'Capítulos con índice'],
-    SLIDES: ['Láminas', 'Dibujos, fotos y textos para mirar'],
-    FORUM: ['Foro', 'Preguntas y respuestas del grupo'],
-    WALL: ['Muro para compartir', 'Cada uno publica textos, fotos o archivos'],
-    CHOICE: ['Elección', 'Una pregunta para votar o formar grupos'],
-    SURVEY: ['Encuesta', 'Opinión, sin nota'],
-    GLOSSARY: ['Glosario', 'Palabras del curso; el alumno también aporta'],
-    LIVE: ['Clase en vivo', 'Zoom, Meet o Teams'],
-    ACTIVITY: ['Actividad interactiva', 'Preguntas y juegos, sin nota'],
-    PRACTICE: ['Práctica por niveles', 'El alumno elige hasta dónde llegar'],
-    QUIZ: ['Cuestionario', 'Con tiempo, intentos y nota'],
-    TASK: ['Tarea', 'Entrega de archivos con nota'],
-    SCORM: ['Paquete SCORM', 'Hecho en un programa de autor'],
-    EXTERNAL: ['Herramienta externa', 'Un laboratorio o simulador de otra plataforma'],
-    CERTIFICATE: ['Certificado', 'Se entrega al cumplir lo que pides'],
+    LABEL: ['Texto', 'Se lee directo en el curso, sin abrir nada. No pone nota.'],
+    DOCUMENT: [
+      'Archivo',
+      'PDF, Word, Excel, presentación o imagen, tal como lo tienes. No pone nota.',
+    ],
+    VIDEO: ['Video', 'Con preguntas en el camino. No pone nota.'],
+    AUDIO: ['Audio', 'Una grabación tuya o un archivo, para escuchar. No pone nota.'],
+    LINK: ['Enlace', 'Abre una página de otro sitio. No pone nota.'],
+    TEXT: ['Página', 'Una lectura con títulos, listas y enlaces. No pone nota.'],
+    FOLDER: ['Carpeta', 'Varios archivos juntos, para ver o descargar. No pone nota.'],
+    BOOK: ['Libro', 'Una lectura larga, en capítulos con índice. No pone nota.'],
+    SLIDES: ['Láminas', 'Láminas para mirar, como un libro ilustrado. No pone nota.'],
+    FORUM: ['Foro', 'El grupo pregunta y se responde. Pone nota solo si tú lo pides.'],
+    WALL: [
+      'Muro para compartir',
+      'Cada uno publica textos, fotos o archivos y todos los ven. No pone nota.',
+    ],
+    CHOICE: ['Elección', 'Una pregunta para votar o formar grupos. No pone nota.'],
+    SURVEY: ['Encuesta', 'Varias preguntas para saber qué opinan. No pone nota.'],
+    GLOSSARY: ['Glosario', 'Palabras del curso; el alumno también aporta. No pone nota.'],
+    LIVE: ['Clase en vivo', 'Por Zoom, Meet o Teams, con su día y su hora. No pone nota.'],
+    GAME: ['Partida en vivo', 'Todo el curso responde a la vez, con reloj y podio. No pone nota.'],
+    ACTIVITY: ['Actividad interactiva', 'Preguntas y juegos para practicar. No pone nota.'],
+    PRACTICE: [
+      'Práctica por niveles',
+      'El alumno practica y elige hasta dónde llegar. No pone nota.',
+    ],
+    QUIZ: ['Cuestionario', 'Preguntas con tiempo e intentos, que se corrigen solas. Pone nota.'],
+    TASK: ['Tarea', 'Entregan un trabajo y tú lo calificas. Pone nota.'],
+    SCORM: ['Paquete SCORM', 'Hecho en un programa de autor. Pone nota solo si tú lo pides.'],
+    EXTERNAL: [
+      'Herramienta externa',
+      'Un laboratorio o simulador de otra plataforma. Pone nota solo si tú lo pides.',
+    ],
+    CERTIFICATE: [
+      'Certificado',
+      'Dice cuánto le falta al alumno y se entrega al cumplirlo. No pone nota.',
+    ],
   } satisfies Record<ItemType, [string, string]>,
   /** Los tres grupos de «Añadir actividad o recurso». */
   families: [
@@ -63,7 +79,7 @@ export const texts = {
     {
       name: 'Actividades para participar',
       detail: 'El alumno opina, pregunta o comparte',
-      types: ['FORUM', 'WALL', 'CHOICE', 'SURVEY', 'GLOSSARY', 'LIVE'],
+      types: ['FORUM', 'WALL', 'CHOICE', 'SURVEY', 'GLOSSARY', 'LIVE', 'GAME'],
     },
     {
       name: 'Actividades para practicar y evaluar',
@@ -118,6 +134,7 @@ export const texts = {
       GLOSSARY:
         'Para los términos del curso, y que el alumno también aporte los suyos. A diferencia de ponerlos en una «Página», aquí se buscan por palabra y crecen con el curso. Por ejemplo: el vocabulario técnico que aparece en las normas.',
       LIVE: 'Para una clase por Zoom, Meet o Teams con su fecha, que queda en el calendario del alumno. A diferencia de pegar el enlace en un «Texto», avisa cuándo es y recuerda que se acerca. Por ejemplo: la asesoría de los miércoles antes del examen.',
+      GAME: 'Para jugar todos juntos en clase: tú abres la partida y cada alumno responde en su teléfono. Queda hecha al responder, así que puede ser condición para abrir lo que sigue. A diferencia de «Cuestionario», no pone nota ni se hace a solas. Por ejemplo: diez preguntas para cerrar el módulo 2 antes de pasar al 3.',
       ACTIVITY:
         'Para que practiquen lo recién visto con preguntas que eliges tú una por una de tu banco, sin que cuenten para la nota. A diferencia de «Práctica por niveles», donde eliges una categoría y el alumno decide hasta dónde llegar; y de «Cuestionario», que lleva tiempo, intentos y nota. Por ejemplo: seis preguntas al terminar la clase de fracciones, sin presión.',
       PRACTICE:
@@ -247,7 +264,20 @@ export const texts = {
       ACTIVE: 'Activos',
       DRAFT: 'Ocultos',
       OVER: 'Terminados',
+      TEMPLATE: 'Cursos patrón',
+      WEB: 'En la página pública',
     },
+    onWeb: 'En la página pública',
+    onWebFirst: 'En la página pública, entre los primeros',
+    putOnWeb: 'Mostrar en la página pública',
+    takeOffWeb: 'Quitar de la página pública',
+    some: (shown: number, total: number) =>
+      `Se muestran ${String(shown)} de ${String(total)} cursos. Busca el que falta por su nombre o su nombre corto.`,
+    template: 'Patrón',
+    makeTemplate: 'Convertir en patrón',
+    dropTemplate: 'Quitar de los patrones',
+    noTemplates:
+      'Todavía no hay cursos patrón. En las acciones de un curso, elige «Convertir en patrón».',
     actions: (title: string) => `Acciones de ${title}`,
     editIt: 'Editar',
     duplicate: 'Duplicar',
@@ -355,11 +385,46 @@ export const texts = {
     closes: (iso: string) => `Cierra el ${when(iso)}`,
     after: (title: string) => `Después de «${title}»`,
   },
+  /** Elegir un curso entre todos. */
+  finder: {
+    change: 'Cambiar',
+    template: 'Patrón',
+    starts: (on: string) => `Empieza el ${on}`,
+    nothing: 'Ningún curso coincide con tu búsqueda.',
+    some: (shown: number, total: number) =>
+      `Se muestran ${String(shown)} de ${String(total)} cursos. Escribe para encontrar el tuyo.`,
+    total: (n: number, searched: boolean) =>
+      searched
+        ? n === 1
+          ? '1 curso encontrado'
+          : `${String(n)} cursos encontrados`
+        : n === 1
+          ? '1 curso en total'
+          : `${String(n)} cursos en total`,
+  },
+  /** Una pestaña del curso apagada, dicho donde se arma lo que va en ella. */
+  tabOff: {
+    off: {
+      mocks:
+        'La pestaña «Simulacros» está apagada en los ajustes de este curso: tus alumnos no los ven.',
+      practice:
+        'La pestaña «Practicar» está apagada en los ajustes de este curso: tus alumnos no practican estos temas.',
+    },
+    turn: { mocks: 'Encender «Simulacros»', practice: 'Encender «Practicar»' },
+    on: {
+      mocks: 'La pestaña «Simulacros» ya está encendida. Tus alumnos la ven cuando publicas uno.',
+      practice:
+        'La pestaña «Practicar» ya está encendida. Tus alumnos la ven cuando un tema tiene preguntas publicadas.',
+    },
+  },
   bring: {
     title: (section: string) => `Traer a «${section}»`,
+    anywhere: 'Traer contenido de otro curso',
+    goes: (title: string) => `«${title}» va a`,
+    fresh: (title: string) => `Un módulo nuevo: «${title}»`,
     detail: 'Se copian con sus ajustes y sus preguntas. No vienen alumnos, entregas ni notas.',
     course: 'Curso',
-    choose: 'Elige un curso',
+    choose: 'Búscalo por su nombre o su nombre corto.',
     none: 'Todavía no tienes otro curso de donde traer.',
     empty: 'Ese curso no tiene nada que se pueda traer aquí.',
     whole: (title: string) => `Todo: ${title}`,
@@ -381,6 +446,8 @@ export const texts = {
     resumed: 'Seguimos donde lo dejaste.',
     restart: 'Empezar de nuevo',
     begin: 'Empieza con:',
+    /** En un cuestionario no son formas de mostrarlo: fijan intentos, tiempo y corrección. */
+    beginRules: 'Reglas: parte de…',
     whereToBegin: '¿Por dónde empezar?',
     template: 'Empieza con una plantilla',
     blank: 'En blanco',
@@ -410,6 +477,7 @@ export const texts = {
       SURVEY: '¿Qué te pareció el curso?',
       GLOSSARY: 'Palabras del curso',
       LIVE: 'Clase de dudas',
+      GAME: 'Repaso del módulo 2',
       ACTIVITY: 'Reconoce el riesgo',
       PRACTICE: 'Practica: señales',
       QUIZ: 'Prueba del módulo 1',
@@ -515,6 +583,7 @@ export const texts = {
       CHOICE: 'Al votar',
       SURVEY: 'Al responder',
       LIVE: 'Al entrar a la clase o ver la grabación',
+      GAME: 'Al responder en la partida. A quien faltó se la marcas tú',
       SCORM: 'Cuando el paquete dice que terminó o aprobó',
       EXTERNAL: 'Cuando la herramienta avisa que terminó. Sin nota, al abrirla',
     } as Partial<Record<ItemType, string>>,
@@ -581,6 +650,11 @@ export const texts = {
     behind: 'Tiene un pago vencido',
     search: 'Buscar alumno por nombre, correo o código',
     noMatch: 'Ningún alumno coincide.',
+    onlyStudent: 'Por ahora solo es alumno.',
+    giveRole: 'Darle el rol de docente',
+    giveRoleDetail: (name: string) =>
+      `${name} solo es alumno. Con el rol de docente podrá dictar este curso y seguirá como alumno en los que estudia.`,
+    giveRoleYes: 'Dar el rol y agregar',
     addOne: 'Agregar',
     paste: 'O pega una lista de correos o códigos, uno por línea',
     addList: 'Agregar la lista',
@@ -716,6 +790,7 @@ export const texts = {
     certificates: 'Ver mis certificados',
     module: { OPEN: 'Abierto', DONE: 'Aprobado' },
     payModule: 'Pagar',
+    payAndGo: 'Pagar y seguir',
     self: {
       number: (n: number) => `Módulo ${String(n)}`,
       start: 'Empezar',
@@ -732,7 +807,7 @@ export const texts = {
       if (lock.reason === 'AFTER') return `Primero termina «${lock.item}»`;
       if (lock.reason === 'CONDITIONS') return conditionTexts.opens(lock);
       if (lock.reason === 'TRIAL') return 'Se abre al comprar el curso';
-      if (lock.reason === 'MODULE') return sale.learn[lock.company ? 'company' : 'mine'](lock.at);
+      if (lock.reason === 'MODULE') return sale.learn[lock.company ? 'company' : 'mine'](lock);
       if (lock.reason === 'PREVIOUS')
         return lock.percent
           ? `Se abre al aprobar «${lock.item}» con ${String(lock.percent)}\u00a0% o más`

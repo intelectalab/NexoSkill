@@ -59,6 +59,7 @@ const empty: SharedSettings = {
     pauses: [],
   },
   LIVE: { text: '', url: '', starts_at: null, minutes: 60, recording_url: null, cancelled: false },
+  GAME: { text: '' },
 };
 
 /** Lo guardado, o en blanco. Los momentos de un video se escriben «1:30». */
@@ -150,6 +151,8 @@ export function SharedFields({
       return <VideoFields {...(props as Props<'VIDEO'>)} courseId={courseId} />;
     case 'LIVE':
       return <LiveFields {...(props as Props<'LIVE'>)} />;
+    case 'GAME':
+      return <GameFields {...(props as Props<'GAME'>)} />;
   }
 }
 
@@ -237,6 +240,7 @@ function ForumFields({ value, onChange, errors }: Props<'FORUM'>) {
 }
 
 function WallFields({ value, onChange, errors, kinder }: Props<'WALL'> & { kinder: boolean }) {
+  const say = useSay();
   const columns = value.columns ?? [];
   const setColumns = (next: typeof columns) => onChange({ ...value, columns: next });
   return (
@@ -271,6 +275,15 @@ function WallFields({ value, onChange, errors, kinder }: Props<'WALL'> & { kinde
           />
         )}
       </Rows>
+      {!kinder && columns.length > 1 && (
+        <Check
+          hint={t.moveHint}
+          checked={value.move === 'AUTHOR'}
+          onChange={(e) => onChange({ ...value, move: e.target.checked ? 'AUTHOR' : 'TEACHER' })}
+        >
+          {say(t.move)}
+        </Check>
+      )}
       {!kinder && (
         <Select
           label={t.accepts}
@@ -740,6 +753,20 @@ function VideoFields({ value, onChange, errors, courseId }: Props<'VIDEO'> & { c
         </Check>
         {value.no_skip && <p className="text-muted">{v.noSkipHint}</p>}
       </div>
+    </>
+  );
+}
+
+function GameFields({ value, onChange, errors }: Props<'GAME'>) {
+  const say = useSay();
+  return (
+    <>
+      <Instructions
+        value={value.text}
+        onChange={(text) => onChange({ text })}
+        error={errors['shared.text']}
+      />
+      <p className="text-muted">{say(t.gameNote)}</p>
     </>
   );
 }

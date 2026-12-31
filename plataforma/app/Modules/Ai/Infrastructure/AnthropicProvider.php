@@ -21,6 +21,7 @@ use App\Modules\Ai\Application\Answer;
 use App\Modules\Ai\Application\Ask;
 use App\Modules\Ai\Application\Spent;
 use App\Modules\Ai\Domain\AccountProblem;
+use App\Modules\Ai\Domain\Vendor;
 use GuzzleHttp\Client as Http;
 use JsonException;
 use LogicException;
@@ -44,14 +45,14 @@ final readonly class AnthropicProvider implements AiProvider
 
     public function for(string $jobId): self
     {
-        return new self($this->accounts, $this->accounts->of($jobId));
+        return new self($this->accounts, $this->accounts->of($jobId, Vendor::Anthropic));
     }
 
     public function tryKey(#[SensitiveParameter] string $key): ?AccountProblem
     {
         try {
             // Que conteste basta: también dice si hay saldo y si puede usar el modelo que escribe
-            $this->client($key, false)->beta->messages->create(maxTokens: 16, messages: [['role' => 'user', 'content' => 'Hola']], model: config()->string('services.ai.model'), outputConfig: ['effort' => 'low']);
+            $this->client($key, false)->beta->messages->create(maxTokens: 16, messages: [['role' => 'user', 'content' => 'Hola']], model: Vendor::Anthropic->model('WRITE'), outputConfig: ['effort' => 'low']);
         } catch (APIException $e) {
             return self::problem($e) ?? throw new AiFailed('El proveedor de IA no contestó: '.$e::class);
         }
@@ -63,7 +64,7 @@ final readonly class AnthropicProvider implements AiProvider
     {
         // Sin decir de quién es el pedido no se paga con ninguna cuenta: la de la plataforma no es la de repuesto
         $account = $this->account ?? throw new LogicException('Primero se dice para qué pedido es.');
-        $model = config()->string($ask->task === 'CHECK' ? 'services.ai.check_model' : 'services.ai.model');
+        $model = Vendor::Anthropic->model($ask->task);
         try {
             $message = $this->client($account->key, $ask->task === 'READ')->beta->messages->create(
                 maxTokens: $ask->maxTokens,
@@ -124,12 +125,10 @@ final readonly class AnthropicProvider implements AiProvider
         return new Client(apiKey: $key, requestOptions: ['transporter' => new Http(['timeout' => $isLong ? self::LONG_WAIT : self::WAIT, 'connect_timeout' => 10]), 'maxRetries' => $isLong ? 0 : 1]);
     }
 
-    /** En dólares. De un modelo sin precio anotado se supone el más caro: el tope del día nunca se queda corto. */
+    /** En dólares. */
     private static function cost(string $model, BetaUsage $usage): float
     {
-        /** @var array<string, array{float|int, float|int}> $prices dólares por millón: lo que entra y lo que sale */
-        $prices = config()->array('services.ai.prices');
-        [$in, $out] = $prices[$model] ?? [max([0, ...array_column($prices, 0)]), max([0, ...array_column($prices, 1)])];
+        [$in, $out] = Vendor::Anthropic->price($model);
 
         return ($usage->inputTokens * $in + ($usage->cacheCreationInputTokens ?? 0) * $in * 1.25 + ($usage->cacheReadInputTokens ?? 0) * $in * 0.1 + $usage->outputTokens * $out) / 1_000_000;
     }

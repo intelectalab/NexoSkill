@@ -402,7 +402,11 @@ export function Leads({
         {showing === 'fields' && setup && (
           <OwnFieldsDialog
             about="leads"
-            page={{ data: setup.fields ?? [], asks_birth_date: true }}
+            page={{
+              data: setup.fields ?? [],
+              asks_birth_date: true,
+              categories: setup.areas ?? [],
+            }}
             onSaved={() => {
               setShowing(null);
               reload();
@@ -524,6 +528,12 @@ function FilterRow({
         {whose === 'platform'
           ? pick('plan', f.plan, plain(setup?.plans ?? []))
           : pick('plan', f.interest, plain(setup?.interests ?? []), plain(setup?.others ?? []))}
+        {(setup?.areas?.length ?? 0) > 0 &&
+          pick(
+            'area',
+            f.area,
+            (setup?.areas ?? []).map((a): [string, string] => [a.id, a.name]),
+          )}
         {(setup?.campaigns?.length ?? 0) > 0 &&
           pick('campaign', f.campaign, plain(setup?.campaigns ?? []))}
         {(filters.country || (setup?.countries?.length ?? 0) > 1) &&

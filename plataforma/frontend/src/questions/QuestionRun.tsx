@@ -8,6 +8,7 @@ import { Tick } from '../ui/Pen';
 import { Sheet } from '../ui/Sheet';
 import type { ActivityQuestion, Played, Result } from './api';
 import { Player } from './Player';
+import { type Face, FaceContext, faceOf } from './presentation';
 import { type Stage, StageContext } from './stage';
 import { texts } from './texts';
 
@@ -44,6 +45,7 @@ export function QuestionRun({
   onMove,
   note,
   whole,
+  face = faceOf(null),
   children,
 }: {
   questions: ActivityQuestion[];
@@ -56,6 +58,8 @@ export function QuestionRun({
   note?: (id: string) => ReactNode;
   /** A pantalla completa: arriba, salir, el avance y dónde está; abajo, el botón. */
   whole?: Whole;
+  /** La maqueta y el estilo que eligió el docente. */
+  face?: Face;
   /** La pantalla del resultado. Recibe cómo ir a una pregunta. */
   children: (go: (at: number) => void) => ReactNode;
 }) {
@@ -92,34 +96,37 @@ export function QuestionRun({
       key={at}
       ref={view}
       tabIndex={-1}
+      data-face={question && !child ? face.style : undefined}
       className={`grid gap-4 outline-none ${question || at === -2 ? '' : 'justify-items-start'}`}
     >
       {question ? (
         <>
           {!child && <p className="text-muted">{t.question(at + 1, total)}</p>}
           {whole?.aside?.(question.id)}
-          <StageContext value={stage(question.id)}>
-            <Player
-              kind={question.kind}
-              prompt={question.prompt}
-              response={question.response}
-              result={question.result}
-              review={question.review}
-              board={question.board}
-              {...(onMove && {
-                onMove: (turn: number, next: object) => onMove(question.id, turn, next),
-              })}
-              onCheck={(response) => check(question.id, response)}
-              said={note?.(question.id)}
-            >
-              <Button
-                className="justify-self-start"
-                onClick={() => setAt(last ? -1 : nextOf(questions, finished, at))}
+          <FaceContext value={face}>
+            <StageContext value={stage(question.id)}>
+              <Player
+                kind={question.kind}
+                prompt={question.prompt}
+                response={question.response}
+                result={question.result}
+                review={question.review}
+                board={question.board}
+                {...(onMove && {
+                  onMove: (turn: number, next: object) => onMove(question.id, turn, next),
+                })}
+                onCheck={(response) => check(question.id, response)}
+                said={note?.(question.id)}
               >
-                {last ? t.finish : t.next}
-              </Button>
-            </Player>
-          </StageContext>
+                <Button
+                  className="justify-self-start"
+                  onClick={() => setAt(last ? -1 : nextOf(questions, finished, at))}
+                >
+                  {last ? t.finish : t.next}
+                </Button>
+              </Player>
+            </StageContext>
+          </FaceContext>
         </>
       ) : at === -2 ? (
         <>

@@ -26,6 +26,7 @@ export interface Values {
   openings: Record<string, string | null>;
   gates: Record<string, Gate>;
   has_ranking: boolean;
+  is_template: boolean;
   starts_on: string;
   ends_on: string;
   enroll_from: string;
@@ -36,6 +37,8 @@ export interface Values {
   seats: string;
   enroll_key: string;
   self_enroll: boolean;
+  is_public: boolean;
+  is_featured: boolean;
 }
 
 /** Con cuánto se aprueba un módulo si no se dice otra cosa. */
@@ -67,6 +70,7 @@ export const valuesOf = (c: Draft): Values => ({
     ]),
   ),
   has_ranking: c.has_ranking ?? false,
+  is_template: c.is_template ?? false,
   starts_on: c.starts_on ?? '',
   ends_on: c.ends_on ?? '',
   enroll_from: c.enroll_from ?? '',
@@ -77,6 +81,8 @@ export const valuesOf = (c: Draft): Values => ({
   seats: String(c.seats ?? ''),
   enroll_key: c.enroll_key ?? '',
   self_enroll: c.self_enroll ?? false,
+  is_public: c.is_public ?? false,
+  is_featured: c.is_featured ?? false,
 });
 
 const numbers = ['hours', 'access_days', 'after_days', 'seats', 'modules'];

@@ -411,12 +411,31 @@ it('la cuenta de IA se abre por su dirección, sin volver a «Conexiones»', asy
   routes = {
     'GET /institution': school,
     'GET /session': () => json(me('COORDINATOR')),
-    'GET /institution/ai-key': () => json({ data: null, open: false }),
+    'GET /institution/ai-key': () =>
+      json({
+        data: null,
+        open: false,
+        providers: [{ id: 'anthropic', name: 'Anthropic', begins: 'sk-ant-', pdf: true }],
+        default: 'anthropic',
+      }),
   };
   render(<InstitutionPage />);
   expect(await screen.findByRole('link', { name: /Conexiones/, current: false })).toBeVisible();
   await screen.findAllByRole('heading', { level: 1 });
   expect(location.pathname).toBe('/integraciones/ia');
+});
+
+it('los límites de la IA se abren por su dirección, y al docente avisado le salen solo sus avisos', async () => {
+  history.replaceState(null, '', '/creditos-ia/limites');
+  routes = {
+    'GET /institution': () =>
+      json({ data: { name: 'Colegio Uno', brand_color: '#0b6f5a', level: 'SCHOOL', ai: true } }),
+    'GET /session': () => json(me('TEACHER')),
+    'GET /ai/alerts': () => json({ data: [] }),
+  };
+  render(<InstitutionPage />);
+  expect(await screen.findByText('No hay avisos.')).toBeInTheDocument();
+  expect(location.pathname).toBe('/creditos-ia/limites');
 });
 
 it('la cuenta es una pantalla con su dirección, y ahí se cambia la contraseña', async () => {

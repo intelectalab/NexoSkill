@@ -246,10 +246,10 @@ final readonly class PublishCourse
                 ItemType::Slides => ['slides' => $item['slides']],
                 // Solo cuáles: su contenido lo entrega el motor, sin la respuesta
                 ItemType::Quiz, ItemType::Task => GradedItemSnapshot::of($item['graded'] ?? []),
-                ItemType::Forum, ItemType::Wall, ItemType::Choice, ItemType::Survey, ItemType::Glossary, ItemType::Video, ItemType::Live, ItemType::Scorm, ItemType::External => $shared,
+                ItemType::Forum, ItemType::Wall, ItemType::Choice, ItemType::Survey, ItemType::Glossary, ItemType::Video, ItemType::Live, ItemType::Game, ItemType::Scorm, ItemType::External => $shared,
                 ItemType::Practice => ['practice' => $item['practice'], 'text' => $item['text']],
                 ItemType::Certificate => ['certificate_id' => $item['certificate_id']],
-                ItemType::Activity => ['question_ids' => array_column($item['questions'], 'id')],
+                ItemType::Activity => ['question_ids' => array_column($item['questions'], 'id'), 'layout' => $item['layout'], 'style' => $item['style']],
             },
         ];
     }

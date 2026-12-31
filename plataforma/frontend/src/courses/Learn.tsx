@@ -5,6 +5,7 @@ import { PageTitle } from '../ui/PageTitle';
 import { useEffect, useRef, useState } from 'react';
 
 import { MyAttendance } from '../agenda/Attendance';
+import { StudentChat } from '../ai/chat/StudentChat';
 import { MyCertificate } from '../certificates/MyCertificate';
 import { dayOf } from '../dates';
 import { mine } from '../grades/api';
@@ -309,6 +310,9 @@ export function CourseView({ id }: { id: string }) {
       <div className="mb-5 empty:hidden">
         <LiveNow course={id} />
       </div>
+      <div className="mb-5 empty:hidden">
+        <StudentChat course={id} />
+      </div>
       {tab === 'content' && <LearnerContent course={shown} />}
       {tab === 'practice' && <PracticePages place={inCourse(id)} />}
       {tab === 'mocks' && (
@@ -431,7 +435,7 @@ export function LearnerContent({
                 )
               }
             >
-              {sells && at?.reason === 'MODULE' && !at.company && (
+              {sells && at?.reason === 'MODULE' && !at.company && !at.paid && (
                 <Link
                   to="/catalogo/compras"
                   aria-label={`${t.payModule}: ${section.title}`}

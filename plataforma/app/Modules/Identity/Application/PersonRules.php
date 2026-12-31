@@ -35,9 +35,10 @@ final class PersonRules
     /**
      * @param  array<string, mixed>  $data
      * @param  bool  $birth  si la institución exige la fecha de nacimiento
+     * @param  bool  $staff  es alumno y además del personal: necesita su correo
      * @return array{array<string, string|null>, array<string, string>} datos limpios y el primer error de cada campo
      */
-    public static function check(array $data, Role $role, bool $birth = true): array
+    public static function check(array $data, Role $role, bool $birth = true, bool $staff = false): array
     {
         $clean = [];
         foreach (['first_name', 'last_name', 'email', 'code', 'birth_date', 'guardian_name', 'guardian_relationship', 'guardian_document', 'phone', 'phone_country', 'document_type', 'document_number'] as $field) {
@@ -63,7 +64,7 @@ final class PersonRules
         $validator = Validator::make($clean, [
             'first_name' => ['required', 'string', 'max:80'],
             'last_name' => ['required', 'string', 'max:80'],
-            'email' => [$student ? 'required_without:code' : 'required', 'nullable', 'string', 'email', 'max:254'],
+            'email' => [$student && ! $staff ? 'required_without:code' : 'required', 'nullable', 'string', 'email', 'max:254'],
             'code' => ['nullable', 'string', 'regex:/^[A-Z0-9][A-Z0-9._-]{2,39}$/D'],
             'birth_date' => [$student && $birth ? 'required' : 'nullable', 'nullable', 'date_format:Y-m-d', 'before:today', 'after:1900-01-01'],
             'phone' => ['nullable', 'string', 'regex:/^\+?\d{6,19}$/D'],

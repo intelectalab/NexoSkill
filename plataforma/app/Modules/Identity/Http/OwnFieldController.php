@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Identity\Http;
 
+use App\Modules\Courses\Application\Contracts\CourseCategories;
 use App\Modules\Identity\Application\Contracts\AuditTrail;
 use App\Modules\Identity\Application\KeepOwnFields;
 use App\Modules\Identity\Application\People;
@@ -16,11 +17,11 @@ final readonly class OwnFieldController
 {
     private const array ABOUT = ['people' => 'PERSON', 'leads' => 'LEAD'];
 
-    public function __construct(private KeepOwnFields $fields, private People $people, private AuditTrail $audit) {}
+    public function __construct(private KeepOwnFields $fields, private People $people, private AuditTrail $audit, private CourseCategories $categories) {}
 
     public function index(string $about): JsonResponse
     {
-        return new JsonResponse(['data' => $this->fields->all(self::ABOUT[$about]), 'asks_birth_date' => $this->people->asksBirthDate()]);
+        return new JsonResponse(['data' => $this->fields->all(self::ABOUT[$about]), 'asks_birth_date' => $this->people->asksBirthDate(), 'categories' => array_map(fn (array $c): array => ['id' => $c['id'], 'name' => $c['name']], $this->categories->all())]);
     }
 
     /** Lo que la propia persona ve en su perfil. */

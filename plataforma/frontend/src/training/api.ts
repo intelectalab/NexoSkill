@@ -73,6 +73,40 @@ export interface ReportRow {
   valid_until: string | null;
 }
 
+export type RecordKind = 'TRAINING' | 'INDUCTION' | 'PRACTICE' | 'DRILL';
+/** NO_EXAM: el curso no evalúa. UNKNOWN: lo llevó otra vez y la nota de esa vez no se guarda. */
+export type RecordResult = 'PASSED' | 'FAILED' | 'REVIEW' | 'NOT_TAKEN' | 'NO_EXAM' | 'UNKNOWN';
+interface RecordPerson {
+  last_name: string;
+  first_name: string;
+  document: string | null;
+  area: string | null;
+  result: RecordResult;
+  grade: string | null;
+}
+export interface RecordSession {
+  course_id: string;
+  title: string;
+  hours: number | null;
+  trainers: string[];
+  first_on: string | null;
+  last_on: string | null;
+  attendees: (RecordPerson & {
+    date: string;
+    time: string;
+    valid_until: string | null;
+    renewal: 'SOON' | 'EXPIRED' | null;
+  })[];
+  missing: (RecordPerson & { percent: number; due_on: string | null })[];
+}
+/** Lo que no se sabe es null, nunca supuesto. */
+export interface TrainingRecord {
+  employer: Record<'name' | 'tax_id' | 'address' | 'activity', string | null>;
+  sessions: RecordSession[];
+  courses: { id: string; title: string }[];
+  areas: { id: string; title: string }[];
+}
+
 /** Lo que le toca a quien está mirando. */
 export interface MyCourse {
   course_id: string;
@@ -116,6 +150,8 @@ export const training = {
   removeMember: (area: string, person: string) =>
     request<Data<Member[]>>('DELETE', `/training/areas/${area}/members/${person}`).then(data),
   report: () => request<Data<ReportRow[]>>('GET', '/training/report').then(data),
+  record: (query: string, signal: AbortSignal) =>
+    request<Data<TrainingRecord>>('GET', `/training/record?${query}`, { signal }).then(data),
   mine: (signal: AbortSignal) =>
     request<Data<Mine>>('GET', '/training/mine', { signal }).then(data),
   renew: (course: string) =>

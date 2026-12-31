@@ -7,7 +7,7 @@ namespace App\Modules\Identity\Application\Contracts;
 /**
  * Los datos que cada institución agrega a sus personas (PERSON) y a sus interesados (LEAD). El mismo mecanismo para los dos.
  *
- * @phpstan-type Field array{id: string, name: string, kind: 'TEXT'|'NUMBER'|'DATE'|'CHOICE', choices: list<string>, required: bool, seen: bool}
+ * @phpstan-type Field array{id: string, name: string, kind: 'TEXT'|'NUMBER'|'DATE'|'CHOICE', choices: list<string>, required: bool, seen: bool, recommends: bool, links: list<array{choice: string, category: string}>}
  */
 interface OwnFields
 {
@@ -37,6 +37,13 @@ interface OwnFields
      * @return list<string>|null
      */
     public function having(array $wanted): ?array;
+
+    /**
+     * El dato que dice qué le interesa estudiar a cada quien. Null: la institución no eligió ninguno.
+     *
+     * @return array{id: string, name: string, choices: list<string>, links: list<array{choice: string, category: string, name: string}>}|null `links`: las categorías de cursos de cada opción
+     */
+    public function recommending(string $about): ?array;
 
     /** @return list<array{name: string, value: string, kind: string}> los de quien pregunta, si la institución los dejó a la vista */
     public function mine(): array;

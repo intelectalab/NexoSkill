@@ -12,7 +12,7 @@ enum Completion: string
     case Manual = 'MANUAL';
     /** Al llegar al último capítulo de un libro */
     case Read = 'READ';
-    /** Al terminar la actividad, votar, responder la encuesta o entrar a la clase */
+    /** Al terminar la actividad, votar, responder la encuesta, entrar a la clase o responder en una partida */
     case Submit = 'SUBMIT';
     /** Al escribir en un foro, un muro o un glosario */
     case Post = 'POST';

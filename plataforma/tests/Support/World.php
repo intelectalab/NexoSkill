@@ -137,6 +137,10 @@ final class World
         $this->add('ai_usage', null, ['job_id' => $this->id['pedido_ia'], 'task' => 'WRITE', 'model' => 'x', 'prompt_version' => 1, 'input_tokens' => 1, 'output_tokens' => 1, 'cost_usd' => 0.01]);
         $this->add('ai_credit_settings', null, ['low_balance' => 20]);
         $this->add('ai_own_keys', null, ['secret_enc' => 'x', 'secret_last' => 'x']);
+        $this->add('ai_chat_turns', null, ['user_id' => $this->id['ana'], 'course_id' => $this->id['curso'], 'for_staff' => false, 'job_id' => $this->id['pedido_ia'], 'asked_enc' => 'x']);
+        $this->add('ai_word_lists', null, ['course_id' => $this->id['curso'], 'words_json' => '["x"]']);
+        $this->add('ai_guard_settings', null, ['chat_on' => true]);
+        $this->add('ai_risk_alerts', null, ['user_id' => $this->id['ana'], 'course_id' => $this->id['curso'], 'told' => '{'.$this->id['admin'].'}']);
         $this->add('ai_credit_requests', null, ['user_id' => $this->id['docente'], 'needed' => 5]);
         $this->add('automatic_mails', null, ['kind' => 'GRADE', 'is_on' => false]);
         $this->add('certificates', 'certificado', [...$inCourse, 'student_id' => $this->id['ana'], 'code' => 'AAAA-BBBB-CCCC', 'student_name' => 'Ana Prueba', 'course_title' => 'Matemática', 'institution_name' => 'x']);
@@ -237,6 +241,8 @@ final class World
             $add('sales_leads', 'interesado', ['name' => 'Rocío', 'first_name' => 'Rocío', 'phone' => '999', 'source' => 'WEB', 'stage_id' => $this->id['etapa'], 'owner_id' => $this->id['docente']]);
             $add('own_fields', 'dato_propio', ['about' => 'PERSON', 'name' => 'Sede']);
             $add('own_values', null, ['field_id' => $this->id['dato_propio'], 'user_id' => $this->id['ana'], 'value' => 'Norte']);
+            $add('own_choice_categories', null, ['field_id' => $this->id['dato_propio'], 'choice' => 'Ciencias', 'category_id' => $this->id['categoria']]);
+            $add('popups', null, ['title' => 'Ciclo de verano', 'kind' => 'IMAGE_TEXT', 'body' => 'x', 'position' => 'CENTER', 'course_id' => $this->id['curso'], 'created_by' => $this->id['admin']]);
             $add('sales_leads_notes', null, ['lead_id' => $this->id['interesado'], 'author' => 'x', 'body' => 'x']);
             $add('sales_leads_tasks', null, ['lead_id' => $this->id['interesado'], 'title' => 'Llamar', 'due_on' => '2026-12-21']);
             $add('sales_leads_contacts', null, ['lead_id' => $this->id['interesado'], 'name' => 'Rosa']);

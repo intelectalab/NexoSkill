@@ -8,6 +8,7 @@ use App\Modules\Agenda\Application\Contracts\OpenCampuses;
 use App\Modules\Files\Application\Contracts\FileCatalog;
 use App\Modules\Files\Application\Contracts\TextFiles;
 use App\Modules\Sales\Application\InstitutionLeads;
+use App\Modules\Sales\Application\Interests;
 use App\Modules\Sales\Application\Offers;
 use App\Modules\Sales\Application\Plans;
 use App\Modules\Sales\Application\WebCourses;
@@ -31,7 +32,7 @@ use Symfony\Component\HttpFoundation\Response;
 /** La página que cualquiera abre, sin cuenta. Solo lo publicado, y solo si la institución la encendió; sus avisos legales, siempre. */
 final readonly class WebController
 {
-    public function __construct(private InstitutionLeads $leads, private Offers $offers, private Features $features, private TenantContext $context, private Plans $plans, private WebPages $pages, private WebCourses $courses) {}
+    public function __construct(private InstitutionLeads $leads, private Offers $offers, private Features $features, private TenantContext $context, private Plans $plans, private WebPages $pages, private WebCourses $courses, private Interests $interests) {}
 
     public function show(OpenCampuses $campuses): JsonResponse
     {
@@ -41,16 +42,16 @@ final readonly class WebController
         $kinds = array_column($sections, 'kind');
 
         return new JsonResponse(['data' => $this->context->elevate(function () use ($page, $kinds, $campuses): array {
-            $sells = in_array('COURSES', $kinds, true);
+            $lists = in_array('COURSES', $kinds, true);
             $show = WebBody::shownOfCourses($page);
-            $plans = $sells ? $this->plans->listed() : [];
+            $plans = $this->features->sells() && $lists ? $this->plans->listed() : [];
             // Entre los cursos, los planes tampoco dicen su precio. En su propia sección, sí: es para eso
             if (! in_array('PRICE', $show, true) && ! in_array('PLANS', $kinds, true)) {
                 $plans = array_map(fn (array $p): array => [...$p, 'price' => null], $plans);
             }
 
-            return ['page' => $page, 'sells' => $this->features->sells(), ...($sells ? $this->courses->all(true, $show) : ['courses' => [], 'bundles' => []]),
-                'plans' => $plans, 'campuses' => in_array('CAMPUSES', $kinds, true) ? $campuses->all() : []];
+            return ['page' => $page, 'sells' => $this->features->sells(), ...($lists ? $this->courses->all(true, $show) : ['courses' => [], 'bundles' => []]),
+                'plans' => $plans, 'campuses' => in_array('CAMPUSES', $kinds, true) ? $campuses->all() : [], 'asks' => $this->interests->asked()];
         })]);
     }
 
@@ -82,7 +83,8 @@ final readonly class WebController
         $course = $this->shared($request->query('curso'), array_column($page['sections'], 'kind'));
         if ($course !== null) {
             $title = "{$course['title']} · $name";
-            $description = Str::limit((string) preg_replace('/\s+/u', ' ', Marks::plain((string) $course['summary'])), 160) ?: $description;
+            $summary = in_array('SUMMARY', WebBody::shownOfCourses($page), true) ? (string) $course['summary'] : '';
+            $description = Str::limit((string) preg_replace('/\s+/u', ' ', Marks::plain($summary)), 160) ?: $description;
         }
         $picture = $course['cover']['image']['id'] ?? null;
         $picture = is_string($picture) ? "$url/api/v1/web/pictures/$picture" : ($image === null ? null : "$url/api/v1/web/files/$image");
@@ -106,16 +108,16 @@ final readonly class WebController
     private function shared(mixed $id, array $kinds): ?array
     {
         return ! is_string($id) || ! in_array('COURSES', $kinds, true) ? null
-            : $this->context->elevate(fn (): ?array => array_column($this->offers->catalog([], [], open: true)['data'], null, 'id')[$id] ?? null);
+            : $this->context->elevate(fn (): ?array => array_column($this->offers->catalog([], [], open: true, web: true)['data'], null, 'id')[$id] ?? null);
     }
 
-    /** Las fotos de las portadas de lo que está en venta, y ninguna otra de la biblioteca. */
+    /** Las fotos de las portadas de los cursos que se muestran, y ninguna otra de la biblioteca. */
     public function picture(string $picture, FileCatalog $files): Response
     {
-        abort_unless($this->features->showsWeb() && $this->features->sells(), 404);
+        abort_unless($this->features->showsWeb(), 404);
 
         return $this->context->elevate(function () use ($picture, $files): Response {
-            $covers = json_encode(array_column($this->offers->catalog([], [], open: true)['data'], 'cover'), JSON_THROW_ON_ERROR);
+            $covers = json_encode(array_column($this->offers->catalog([], [], open: true, web: true)['data'], 'cover'), JSON_THROW_ON_ERROR);
             abort_unless(str_contains($covers, "\"id\":\"$picture\""), 404);
 
             return $files->openPicture($picture) ?? abort(404);
@@ -147,9 +149,9 @@ final readonly class WebController
         $lead = LeadWork::read($request, fromWeb: true);
         $this->context->elevate(fn () => DB::transaction(function () use ($request, $lead): void {
             $wanted = $request->string('product_id')->value();
-            $title = $wanted === '' ? null : ($this->offers->listed($wanted, $request->boolean('bundle'))->title ?? array_column($this->plans->listed(), 'title', 'id')[$wanted] ?? null);
-            $lead['interest'] = $title === null ? null : mb_substr($title, 0, 160);
-            $id = (new LeadWork(new LeadBook($this->leads)))->add($lead, ['country' => $request->string('phone_country')->value() ?: null, 'product' => $title !== null && $this->isOffered($wanted) ? $wanted : null]);
+            $title = $wanted === '' ? null : ($this->offers->listed($wanted, $request->boolean('bundle'))->title ?? array_column($this->plans->listed(), 'title', 'id')[$wanted] ?? $this->shared($wanted, ['COURSES'])['title'] ?? null);
+            $lead['interest'] = is_string($title) ? mb_substr($title, 0, 160) : null;
+            $id = (new LeadWork(new LeadBook($this->leads)))->add($lead, ['country' => $request->string('phone_country')->value() ?: null, 'product' => $title !== null && $this->isOffered($wanted) ? $wanted : null, 'own' => $this->interests->answered($request->string('choice')->value())]);
             DB::afterCommit(fn () => event(new LeadArrived($id, (string) $lead['name'], $lead['interest'])));
         }));
 

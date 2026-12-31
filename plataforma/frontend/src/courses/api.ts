@@ -6,6 +6,7 @@ import type { Level } from '../theme/palette';
 import type { AnySettings, SharedType } from '../participation/api';
 import type { ActivityState, Level as PracticeLevel } from '../questions/api';
 import type { Scene } from '../questions/board/draft';
+import type { Layout, Style } from '../questions/presentation';
 import type { Picked } from '../questions/QuestionPicker';
 import type { ScormSettings } from '../scorm/api';
 import type { ExternalSettings } from '../tools/api';
@@ -104,6 +105,9 @@ export interface DraftItem {
   slides?: Slide[];
   practice?: PracticeSettings | null;
   questions: Picked[];
+  /** Cómo se ven las de una actividad. */
+  layout?: Layout;
+  style?: Style;
   /** Solo en cuestionarios y tareas. */
   graded?: QuizSettings | TaskSettings | null;
   /** Solo en lo que lleva «Participar», los videos y las clases. */
@@ -121,6 +125,8 @@ export interface Person {
   last_name: string;
   email: string | null;
   code: string | null;
+  /** Se le buscó para enseñar y todavía solo estudia. */
+  needs_role?: boolean;
 }
 
 /** Con docente, a su ritmo o solo simulacros: sin clases. */
@@ -146,6 +152,7 @@ export type SetupInput = Partial<
     | 'has_practice'
     | 'has_mocks'
     | 'has_ranking'
+    | 'is_template'
     | 'hours'
     | 'starts_on'
     | 'ends_on'
@@ -157,6 +164,8 @@ export type SetupInput = Partial<
     | 'seats'
     | 'enroll_key'
     | 'self_enroll'
+    | 'is_public'
+    | 'is_featured'
   > & {
     modules: number;
     /** Cuándo se abre cada módulo; el que falta, desde el inicio. */
@@ -196,6 +205,8 @@ export interface Draft {
   has_practice?: boolean;
   has_mocks?: boolean;
   has_ranking?: boolean;
+  /** Sirve de punto de partida para otros. Se dicta como cualquiera. */
+  is_template?: boolean;
   hours?: number | null;
   /** Días sin hora, como «2027-01-12». Rigen apenas se guardan; no esperan a publicar. */
   starts_on?: string | null;
@@ -210,6 +221,9 @@ export interface Draft {
   enroll_key?: string | null;
   /** Gratuito: cualquiera de la institución se inscribe por su cuenta. */
   self_enroll?: boolean;
+  /** Se muestra en la página pública, y va primero ahí. */
+  is_public?: boolean;
+  is_featured?: boolean;
   /** Las formas de entrar que permite la institución. */
   ways?: ('SELF' | 'KEY')[];
   /** Se vende por módulos y estas cuotas todavía no abren ninguno. */
@@ -241,6 +255,7 @@ export interface CourseSummary {
   id: string;
   title: string;
   short_name?: string | null;
+  is_template?: boolean;
   summary: string | null;
   /** Null: el de la institución. */
   level?: Level | null;
@@ -258,6 +273,9 @@ export interface CourseSummary {
   state?: 'ACTIVE' | 'DRAFT' | 'OVER';
   archived?: boolean;
   students: number;
+  /** Se muestra en la página pública, y va primero ahí. */
+  is_public?: boolean;
+  is_featured?: boolean;
   published: boolean;
   has_changes: boolean;
 }
@@ -277,6 +295,8 @@ export interface ItemInput {
   pages?: Page[];
   slides?: Slide[];
   question_ids?: string[];
+  layout?: Layout;
+  style?: Style;
   graded?: QuizSettings | TaskSettings;
   shared?: AnySettings;
   /** Una clase que se repite: se crean todas de una vez. */
@@ -341,7 +361,15 @@ export type Lock =
   /** Solo lo está probando: se abre al comprarlo. */
   | { reason: 'TRIAL' }
   /** Se vende por módulos y falta su pago. `at` es el día en que vence; null, falta completar los pagos. */
-  | { reason: 'MODULE'; at: string | null; company: boolean }
+  | {
+      reason: 'MODULE';
+      at: string | null;
+      company: boolean;
+      /** Qué cuota lo abre: 0 es el pago inicial. */
+      part?: number | null;
+      /** Ya la pagó: el curso lleva su ritmo y espera a su fecha. */
+      paid?: boolean;
+    }
   /** Le falta algo de lo que se pide para abrirlo: todo, o cualquiera. */
   | { reason: 'CONDITIONS'; any: boolean; missing: Missing[] }
   /** Primero se aprueba el módulo anterior. */
@@ -504,6 +532,11 @@ export interface Participant extends Person {
 }
 /** El curso se paga por partes: quien entra a mano lo tiene todo abierto. */
 export type InParts = 'MODULES' | 'PARTS' | null;
+/** Cómo paga quien se matricula a mano en un curso por módulos. Vacío: no se elige, y se cobra por módulos. */
+export interface Paying {
+  charge?: 'MODULES' | 'PAID' | 'FREE';
+  method?: string;
+}
 
 export interface AddResult {
   added: number;
@@ -531,10 +564,24 @@ export const courses = {
   /** Para elegir uno. Los archivados solo están en su lista. */
   list: (q: string, signal: AbortSignal) =>
     courses.cards(q, signal).then((r) => r.data.filter((c) => !c.archived)),
-  cards: (q: string, signal: AbortSignal) =>
-    request<Data<CourseSummary[]> & { categories?: string[] }>(
+  /** `total`: cuántos hay, aunque no quepan todos en la respuesta. */
+  cards: (
+    q: string,
+    signal: AbortSignal,
+    {
+      templates = false,
+      limit,
+      except,
+    }: { templates?: boolean; limit?: number; except?: string } = {},
+  ) =>
+    request<Data<CourseSummary[]> & { categories?: string[]; total?: number }>(
       'GET',
-      `/courses?${new URLSearchParams({ q }).toString()}`,
+      `/courses?${new URLSearchParams({
+        q,
+        ...(templates ? { templates: '1' } : {}),
+        ...(limit ? { limit: String(limit) } : {}),
+        ...(except ? { except } : {}),
+      }).toString()}`,
       { signal },
     ),
   /** Empezar desde otro: todo menos sus alumnos, sus entregas y sus notas. */
@@ -542,7 +589,7 @@ export const courses = {
     id: string,
     title: string,
     starts_on: string | null,
-    more: { short_name?: string | null; visible?: boolean } = {},
+    more: { short_name?: string | null; visible?: boolean; is_public?: boolean } = {},
   ) =>
     request<Data<Draft>>('POST', `/courses/${id}/copy`, {
       body: { title, starts_on, ...more },
@@ -558,6 +605,7 @@ export const courses = {
     short_name?: string | null;
     category?: string | null;
     visible?: boolean;
+    is_public?: boolean;
   }) => request<Data<Draft>>('POST', '/courses', { body }).then(draft),
   visible: (id: string, visible: boolean) =>
     request<Data<Draft>>('PUT', `/courses/${id}/visible`, { body: { visible } }).then(draft),
@@ -594,6 +642,12 @@ export const courses = {
     request<Data<Draft>>('POST', `/courses/${id}/bring`, {
       body: { from, section_id, items },
     }).then(draft),
+  /** Lo mismo, con cada cosa a su módulo. Sin módulo, a uno nuevo con ese título. */
+  bringTo: (
+    id: string,
+    from: string,
+    places: { section_id: string | null; title: string; items: string[] }[],
+  ) => request<Data<Draft>>('POST', `/courses/${id}/bring`, { body: { from, places } }).then(draft),
   hideSection: (id: string, hidden: boolean) =>
     request<Data<Draft>>('PUT', `/sections/${id}/visibility`, { body: { hidden } }).then(draft),
   setConditions: (id: string, conditions: Conditions | null) =>
@@ -684,17 +738,17 @@ export const courses = {
     body: ({ student_ids: string[] } | { list: string }) & {
       starts_on?: string | null;
       ends_on?: string | null;
-    },
+    } & Paying,
   ) => request<Data<AddResult>>('POST', `/courses/${id}/participants`, { body }).then(data),
   unenroll: (id: string, student: string) =>
     request<undefined>('DELETE', `/courses/${id}/participants/${student}`),
   unwait: (id: string, student: string) =>
     request<undefined>('DELETE', `/courses/${id}/waitlist/${student}`),
   destroy: (id: string) => request<undefined>('DELETE', `/courses/${id}`),
-  linkGroup: (id: string, group_id: string) =>
-    request<Data<{ added: number }>>('POST', `/courses/${id}/groups`, { body: { group_id } }).then(
-      data,
-    ),
+  linkGroup: (id: string, group_id: string, paying: Paying = {}) =>
+    request<Data<{ added: number }>>('POST', `/courses/${id}/groups`, {
+      body: { group_id, ...paying },
+    }).then(data),
   unlinkGroup: (id: string, group: string) =>
     request<undefined>('DELETE', `/courses/${id}/groups/${group}`),
   people: (role: 'STUDENT' | 'TEACHER', q: string, signal: AbortSignal) =>
@@ -715,7 +769,7 @@ export const groups = {
     request<undefined>('PUT', `/groups/${id}`, { body: { name } }),
   remove: (id: string) => request<undefined>('DELETE', `/groups/${id}`),
   members: (id: string) => request<Data<Person[]>>('GET', `/groups/${id}/members`).then(data),
-  add: (id: string, body: { student_ids: string[] } | { list: string }) =>
+  add: (id: string, body: ({ student_ids: string[] } | { list: string }) & Paying) =>
     request<Data<AddResult>>('POST', `/groups/${id}/members`, { body }).then(data),
   removeMember: (id: string, student: string) =>
     request<undefined>('DELETE', `/groups/${id}/members/${student}`),

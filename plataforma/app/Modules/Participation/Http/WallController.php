@@ -53,6 +53,14 @@ final readonly class WallController
         return response()->noContent();
     }
 
+    public function move(Request $request, string $course, string $item, string $post): Response
+    {
+        $request->validate(['column_id' => ['required', 'uuid']], ['column_id.*' => 'Elige a qué columna va.']);
+        $this->wall->move($this->rooms->enter($course, $item, 'WALL'), $post, $request->string('column_id')->value());
+
+        return response()->noContent();
+    }
+
     public function like(Request $request, string $course, string $item, string $post): Response
     {
         $request->validate(['on' => ['required', 'boolean']]);

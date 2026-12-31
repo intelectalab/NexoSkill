@@ -28,7 +28,7 @@ export function MySections({
       d.kind === 'SECTION' &&
       (!ONCE.includes(d.body.section.kind) ||
         sections.every((s) => s.kind !== d.body.section.kind)) &&
-      (sells || !['COURSES', 'PLANS', 'ASK'].includes(d.body.section.kind)),
+      (sells || !['PLANS', 'ASK'].includes(d.body.section.kind)),
   );
   if (mine.length === 0) return null;
   return (

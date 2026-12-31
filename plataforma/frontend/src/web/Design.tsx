@@ -1,6 +1,7 @@
 import { Bookmark, Copy, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 
+import { NEUTRAL } from '../theme/palette';
 import type { Section } from './api';
 import { LOOKS, nameOf } from './sections';
 import { texts } from './texts';
@@ -142,8 +143,39 @@ const swatch = {
   SOFT: 'bg-soft',
   TINT: 'bg-brand-tint',
   BRAND: 'bg-brand',
+  ACCENT: 'bg-accent',
   DARK: 'bg-frame',
 };
+
+/** Aparte de los que vienen de la marca: es el único que no cambia con ella. */
+function OwnColor({
+  section: { tone, color },
+  onChange,
+}: {
+  section: Section;
+  onChange: (change: Partial<Section>) => void;
+}) {
+  const on = tone === 'OWN';
+  return (
+    <label className="border-line hover:bg-soft mt-1 flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border-t pt-2 text-[0.9375rem]">
+      <input
+        type="color"
+        value={color ?? NEUTRAL}
+        // Volver al que ya se había elegido no pide escogerlo otra vez
+        onClick={() => color && !on && onChange({ tone: 'OWN' })}
+        onChange={(e) => onChange({ tone: 'OWN', color: e.target.value })}
+        className={`size-10 shrink-0 cursor-pointer rounded-full ${on ? 'outline-brand-ink outline-3 outline-offset-2' : ''}`}
+      />
+      <span className="grid leading-tight">
+        <span className={on ? 'font-semibold' : ''}>
+          {t.tones.OWN}
+          {on && <span className="sr-only"> ({t.chosen})</span>}
+        </span>
+        <span className="text-muted text-sm">{t.ownHint}</span>
+      </span>
+    </label>
+  );
+}
 
 /** Todo lo del diseño de una sección en un solo lugar, y la página cambia al tocarlo. */
 export function Design({
@@ -218,19 +250,26 @@ export function Design({
       {section.kind !== 'HERO' &&
         group(
           t.tone,
-          <div className="flex flex-wrap gap-2">
-            {(Object.keys(swatch) as (keyof typeof swatch)[]).map((tone) => (
-              <button
-                key={tone}
-                type="button"
-                aria-label={t.tones[tone]}
-                title={t.tones[tone]}
-                aria-pressed={section.tone === tone}
-                onClick={() => onChange({ tone })}
-                className={`border-line aria-pressed:outline-brand-ink size-10 rounded-full border-2 aria-pressed:outline-3 aria-pressed:outline-offset-2 ${swatch[tone]}`}
-              />
-            ))}
-          </div>,
+          <>
+            <div className="grid grid-cols-3 gap-x-1 gap-y-2">
+              {(Object.keys(swatch) as (keyof typeof swatch)[]).map((tone) => (
+                <button
+                  key={tone}
+                  type="button"
+                  aria-pressed={section.tone === tone}
+                  onClick={() => onChange({ tone })}
+                  className="group/tone hover:bg-soft grid content-start justify-items-center gap-1 rounded-lg py-1.5 text-sm leading-tight aria-pressed:font-semibold"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`border-line group-aria-pressed/tone:outline-brand-ink size-10 rounded-full border-2 group-aria-pressed/tone:outline-3 group-aria-pressed/tone:outline-offset-2 ${swatch[tone]}`}
+                  />
+                  {t.tones[tone]}
+                </button>
+              ))}
+            </div>
+            <OwnColor section={section} onChange={onChange} />
+          </>,
         )}
       {group(t.size, pill('size', t.sizes))}
       {/* La portada «Centrada» ya lo está */}

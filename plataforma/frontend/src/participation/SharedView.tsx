@@ -1,11 +1,13 @@
 import { ArrowLeft } from 'lucide-react';
 import { PageTitle } from '../ui/PageTitle';
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 
 import { courses, type DraftItem } from '../courses/api';
 import { Content, isMaterial } from '../courses/Content';
 import { ExamBoard } from '../grades/ExamBoard';
 import { TaskBoard } from '../grades/TaskBoard';
+import { GameItem } from '../live/GameItem';
+import { Permissions, within } from '../permissions';
 import { PackageResults } from '../scorm/PackageResults';
 import { ToolResults } from '../tools/ToolResults';
 import { Link } from '../ui/Link';
@@ -45,6 +47,8 @@ export function SharedView({
       return <Glossary {...at} />;
     case 'LIVE':
       return <LiveClass {...at} />;
+    case 'GAME':
+      return <GameItem {...at} />;
     case 'VIDEO':
       return <Video {...at} title={title} />;
   }
@@ -95,6 +99,7 @@ function Material({ courseId, item }: { courseId: string; item: DraftItem }) {
 /** Lo mismo que ve el alumno, para su docente: el material, o con quién participó y qué falta revisar. */
 export function StaffItem({ courseId, itemId }: { courseId: string; itemId: string }) {
   const [course, error] = useLoad((signal) => courses.get(courseId, signal), courseId);
+  const mine = useContext(Permissions);
   const item = course?.sections.flatMap((s) => s.items).find((i) => i.id === itemId);
   const material = item !== undefined && isMaterial(item.type);
   const shared = item && isShared(item.type) && item.type !== 'VIDEO' ? item.type : null;
@@ -132,7 +137,9 @@ export function StaffItem({ courseId, itemId }: { courseId: string; itemId: stri
           ) : exam ? (
             <ExamBoard courseId={courseId} itemId={itemId} />
           ) : shared ? (
-            <SharedView type={shared} title={item.title} courseId={courseId} itemId={itemId} />
+            <Permissions value={within(mine, course?.my_role)}>
+              <SharedView type={shared} title={item.title} courseId={courseId} itemId={itemId} />
+            </Permissions>
           ) : (
             <Material courseId={courseId} item={item} />
           )}

@@ -195,7 +195,7 @@ export function People({
         [...head, ...fields.map((f) => f.name)],
         ...all.map((p) => [
           `${p.last_name}, ${p.first_name}`,
-          p.role_name,
+          rolesOf(p),
           access(p),
           p.document_number ?? '',
           p.phone ?? '',
@@ -519,7 +519,7 @@ function Cell({
   }
   switch (column as Column) {
     case 'role':
-      return <span className="break-words">{say(person.role_name)}</span>;
+      return <span className="break-words">{say(rolesOf(person))}</span>;
     case 'access':
       return <span className="text-muted break-all">{access(person)}</span>;
     case 'document':
@@ -538,6 +538,10 @@ function Cell({
       );
   }
 }
+
+/** Quien tiene dos los muestra: «Alumno · Docente». */
+const rolesOf = (person: Person) =>
+  person.roles?.map((r) => r.name).join(' · ') ?? person.role_name;
 
 function StatusBadge({ person }: { person: Person }) {
   const [text, tone]: [string, Tone] =

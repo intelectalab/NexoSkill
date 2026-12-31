@@ -50,16 +50,30 @@ export const peopleTexts = {
   noOrder: 'Sin orden',
   byHand: {
     title: '¿Matricular sin pago?',
-    detail: {
-      MODULES:
-        'Este curso se vende por módulos. Matriculado a mano, el alumno tendrá todos los módulos abiertos sin pagar.',
-      PARTS:
-        'Este curso se vende en cuotas. Matriculado a mano, el alumno lo tendrá todo abierto sin pagar.',
-    },
+    detail:
+      'Este curso se vende en cuotas. Matriculado a mano, el alumno lo tendrá todo abierto sin pagar.',
     section: (titles: string[]) =>
       `Esta sección lleva a ${titles.map((c) => `«${c}»`).join(', ')}, que se paga por partes. Quien entre a la sección lo tendrá todo abierto sin pagar.`,
     yes: 'Matricular sin pagar',
     sell: 'Crear la orden de venta',
+  },
+  /** En un curso por módulos, quien entra a mano también los paga. */
+  paying: {
+    title: '¿Cómo paga?',
+    label: 'Cómo paga',
+    options: {
+      MODULES: 'Cobrar por módulos',
+      PAID: 'Pagado completo',
+      FREE: 'Exonerado',
+    },
+    are: {
+      MODULES:
+        'Se crean sus cuotas. Cada módulo se abre al confirmar su pago, también en efectivo.',
+      PAID: 'Entra a todo. El pago queda registrado hoy.',
+      FREE: 'Entra a todo sin pagar. Queda anotado quién lo decidió.',
+    },
+    method: 'Cómo pagó',
+    yes: 'Matricular',
   },
   period: 'Fechas',
   from: (a: string) => `Desde el ${a}`,

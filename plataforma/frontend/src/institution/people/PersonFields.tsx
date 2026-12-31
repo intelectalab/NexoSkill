@@ -10,12 +10,15 @@ const t = texts.person;
 
 export function PersonFields({
   role,
+  staff = false,
   value,
   errors,
   asks,
   onChange,
 }: {
   role: Role;
+  /** Estudia y además es del personal: su correo no es opcional. */
+  staff?: boolean;
   /** Qué pide la institución. Null: todavía no se sabe. */
   asks: OwnFieldsPage | null;
   value: PersonInput;
@@ -36,7 +39,7 @@ export function PersonFields({
       <Field label={t.lastName} maxLength={80} autoComplete="off" {...field('last_name')} />
       {student && birth && <Field label={t.birthDate} type="date" {...field('birth_date')} />}
       <Field
-        label={student ? t.emailOptional : t.email}
+        label={student && !staff ? t.emailOptional : t.email}
         type="email"
         autoComplete="off"
         {...field('email')}

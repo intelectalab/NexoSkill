@@ -25,8 +25,10 @@ use App\Modules\Courses\Application\Contracts\CourseStanding;
 use App\Modules\Courses\Application\Contracts\DatedItems;
 use App\Modules\Courses\Application\Contracts\OpenCourses;
 use App\Modules\Courses\Application\Contracts\Placement;
+use App\Modules\Courses\Application\Contracts\PublicCourses;
 use App\Modules\Courses\Application\Contracts\Waiting;
 use App\Modules\Courses\Application\CourseLookup;
+use App\Modules\Courses\Application\CourseSetup;
 use App\Modules\Courses\Application\DraftModules;
 use App\Modules\Courses\Application\Enrollments;
 use App\Modules\Courses\Application\ItemDates;
@@ -79,6 +81,7 @@ final class CoursesServiceProvider extends ServiceProvider
         $this->app->bind(CourseCategories::class, Categories::class);
         $this->app->bind(Placement::class, PlaceStudents::class);
         $this->app->bind(OpenCourses::class, SelfEnrollment::class);
+        $this->app->bind(PublicCourses::class, CourseSetup::class);
     }
 
     public function boot(): void
@@ -135,6 +138,7 @@ final class CoursesServiceProvider extends ServiceProvider
                 Route::get('courses', [CourseController::class, 'index']);
                 Route::post('courses', [CourseController::class, 'store'])->middleware('may:courses.create');
                 Route::get('course-people', [CourseController::class, 'people']);
+                Route::get('course-looks', [CourseController::class, 'looks']);
                 Route::get('groups', [GroupController::class, 'index']);
 
                 Route::prefix('courses/{course}')->whereUuid('course')->group(function (): void {

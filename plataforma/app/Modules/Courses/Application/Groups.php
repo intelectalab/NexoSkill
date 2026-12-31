@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Courses\Application;
 
 use App\Modules\Courses\Application\Contracts\CourseSales;
+use App\Modules\Courses\Application\Contracts\HandPay;
 use App\Modules\Identity\Application\Contracts\AuditTrail;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Shared\Tenancy\TenantContext;
@@ -70,9 +71,9 @@ final readonly class Groups
      * @param  list<string>  $studentIds
      * @return int cuántos entraron
      */
-    public function addMembers(string $id, array $studentIds): int
+    public function addMembers(string $id, array $studentIds, HandPay $pay = new HandPay): int
     {
-        return DB::transaction(function () use ($id, $studentIds): int {
+        return DB::transaction(function () use ($id, $studentIds, $pay): int {
             $added = 0;
             foreach (array_chunk(array_values(array_unique($studentIds)), 500) as $chunk) {
                 $added += DB::table('group_members')->insertOrIgnore(array_map(fn (string $user): array => [
@@ -81,7 +82,7 @@ final readonly class Groups
             }
 
             foreach (DB::table('course_groups')->where('group_id', $id)->pluck('course_id') as $courseId) {
-                $this->enrollments->enroll($courseId, $studentIds, 'group');
+                $this->enrollments->enroll($courseId, $studentIds, 'group', pay: $pay);
             }
 
             return $added;
@@ -97,7 +98,7 @@ final readonly class Groups
     /**
      * @return array{added: int, unknown: list<string>}
      */
-    public function addList(string $id, string $text): array
+    public function addList(string $id, string $text, HandPay $pay = new HandPay): array
     {
         $lines = array_values(array_unique(array_filter(array_map(
             fn (string $line): string => trim((string) preg_replace('/[\t;,].*$/u', '', $line)),
@@ -106,7 +107,7 @@ final readonly class Groups
         $found = $this->students->findStudents(array_slice($lines, 0, 2000));
 
         return [
-            'added' => $this->addMembers($id, array_values(array_filter($found))),
+            'added' => $this->addMembers($id, array_values(array_filter($found)), $pay),
             'unknown' => array_keys(array_filter($found, fn (?string $v): bool => $v === null)),
         ];
     }

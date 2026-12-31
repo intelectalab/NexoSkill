@@ -14,7 +14,10 @@ import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
 import { grading } from '../grades/api';
 import { Bell } from '../notices/Bell';
+import { isTab } from '../courses/tabs';
 import { EntryNotice } from '../notices/EntryNotice';
+import { placeOf } from '../notices/popups/place';
+import { Popups } from '../notices/popups/Popups';
 import { navigate, usePath } from '../router';
 import { sales } from '../sales/api';
 import { institutionBook, institutionDesk } from '../support/api';
@@ -24,8 +27,9 @@ import { initials } from '../ui/initials';
 import { Link } from '../ui/Link';
 import { Menu } from '../ui/Menu';
 import { learnerTools, staffTools, TextToolsContext } from '../ui/text/upload';
+import { useSay } from '../template';
 import { useLoad } from '../ui/useLoad';
-import type { Institution, Me } from './api';
+import type { Institution, Me, Role } from './api';
 import { BandSlot } from './band';
 import { Create } from './Create';
 import { useFinderKey } from '../ui/FinderBox';
@@ -35,6 +39,7 @@ import { HowToButton } from './HowTo';
 import { type Group, groupIcons, groupName, type MenuItem, menuOf, screensOf } from './menus';
 import { ACCOUNT_PATH, isAccount } from './paths';
 import { texts } from './texts';
+import { otherRole, RoleSwitch } from './TwoRoles';
 import { Head, ScreenIcon, ScreenName } from '../ui/PageTitle';
 
 const t = texts.shell;
@@ -256,12 +261,15 @@ export function Shell({
   me,
   current,
   onSignOut,
+  onTurn,
   children,
 }: {
   institution: Institution;
   me: Me;
   current: string;
   onSignOut: () => void;
+  /** Quien tiene dos roles pasa del uno al otro. */
+  onTurn?: (role: Role) => void;
   children: ReactNode;
 }) {
   // A los más pequeños no se les llena de recuadros
@@ -272,6 +280,8 @@ export function Shell({
   const [band, setBand] = useState<HTMLElement | null>(null);
   const drawer = useRef<HTMLDialogElement>(null);
   const items = menuOf(me, institution.template);
+  const say = useSay();
+  const other = otherRole(me);
   const path = usePath();
   // Quien entró con un apodo o mira para ayudar no busca, no crea ni recibe avisos
   const guest = me.guest === true || me.moodle === true || Boolean(me.visit);
@@ -315,6 +325,7 @@ export function Shell({
       <aside className="bg-frame clean:border-line clean:border-r sticky top-0 hidden h-dvh grid-rows-[auto_1fr_auto_auto] lg:grid print:hidden!">
         <Brand institution={institution} small={small} />
         <div className="overflow-y-auto py-1">
+          {!small && onTurn && <RoleSwitch me={me} onChoose={onTurn} />}
           <Nav
             items={items}
             level={institution.level}
@@ -362,6 +373,7 @@ export function Shell({
             <X aria-hidden="true" />
           </button>
         </div>
+        {onTurn && <RoleSwitch me={me} onChoose={onTurn} />}
         <Nav
           items={items}
           level={institution.level}
@@ -447,6 +459,9 @@ export function Shell({
             label={t.account}
             actions={[
               { label: t.profile, run: () => navigate(ACCOUNT_PATH) },
+              ...(other && onTurn
+                ? [{ label: t.turn.to(say(other.name)), run: () => onTurn(other.role) }]
+                : []),
               { label: texts.home.signOut, run: onSignOut },
             ]}
             triggerClass="hover:bg-soft aria-expanded:bg-soft flex min-h-11 min-w-11 items-center justify-center gap-2.5 rounded-xl xl:px-2"
@@ -486,6 +501,12 @@ export function Shell({
         </main>
       </div>
       {!guest && !child && dialog === null && <EntryNotice />}
+      {!guest && !child && (
+        <Popups
+          viewer={me.role}
+          place={placeOf(path, { kinder: institution.level === 'KINDER', isTab })}
+        />
+      )}
       {dialog === 'find' && (
         <Finder me={me} template={institution.template} onClose={() => setDialog(null)} />
       )}

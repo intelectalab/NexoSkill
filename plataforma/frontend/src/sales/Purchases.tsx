@@ -185,8 +185,8 @@ function Purchase({
             <Button look={order.online ? 'plain' : 'main'} onClick={() => setOpen('report')}>
               {t.report}
             </Button>
-            {/* Un mes que ya corre no se anula suelto: se cancela el plan */}
-            {!inside && !(order.subscription_id && order.due_on) && (
+            {/* Un mes que ya corre no se anula suelto: se cancela el plan. Lo que puso la institución, lo quita ella */}
+            {!inside && !order.by_hand && !(order.subscription_id && order.due_on) && (
               <Button look="plain" onClick={() => setOpen('cancel')}>
                 {t.cancel}
               </Button>

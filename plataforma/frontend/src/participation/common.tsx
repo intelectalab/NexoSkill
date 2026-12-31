@@ -74,15 +74,12 @@ export function Tag({
   return <Status tone={bad ? 'bad' : warn ? 'warn' : ok ? 'ok' : 'plain'}>{children}</Status>;
 }
 
+export const quiet =
+  'text-brand-ink hover:bg-soft inline-flex min-h-11 items-center gap-2 rounded-full px-3 font-semibold disabled:opacity-50';
+
 /** Un botón discreto, para lo que va al pie de una publicación. */
 export function Quiet({ className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
-  return (
-    <button
-      type="button"
-      className={`text-brand-ink hover:bg-soft inline-flex min-h-11 items-center gap-2 rounded-full px-3 font-semibold disabled:opacity-50 ${className}`}
-      {...props}
-    />
-  );
+  return <button type="button" className={`${quiet} ${className}`} {...props} />;
 }
 
 export function Like({

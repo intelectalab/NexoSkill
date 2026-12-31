@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Questions\Http;
 
+use App\Modules\Billing\Application\Contracts\Plan;
 use App\Modules\Questions\Application\Banks;
 use App\Modules\Questions\Application\Import\ExportQuestions;
 use App\Modules\Questions\Application\Import\ImportQuestions;
@@ -133,12 +134,26 @@ final readonly class ImportController
         return new JsonResponse(['data' => $rules->of($kind)]);
     }
 
+    /** Lo que el catálogo dice de cada tipo antes de elegirlo: cuáles caben en Excel y cuáles no trae el plan, con el motivo. */
+    public function kinds(Plan $plan): JsonResponse
+    {
+        $locked = [];
+        foreach (KindCatalog::BY_PLAN as $key => $codes) {
+            $why = $plan->refusal($key);
+            $locked += $why === null ? [] : array_fill_keys($codes, $why);
+        }
+
+        return new JsonResponse(['data' => ['sheet' => QuestionSheet::kinds(), 'locked' => (object) $locked]]);
+    }
+
     public function template(Request $request): BinaryFileResponse
     {
+        $request->validate(['kind' => ['nullable', Rule::in(QuestionSheet::kinds())]], ['kind.*' => 'Ese tipo no se trae en Excel.']);
+        $kind = $request->filled('kind') ? $request->string('kind')->value() : null;
         $path = (string) tempnam(sys_get_temp_dir(), 'plantilla');
         $isWord = $request->query('format') === 'docx';
-        $isWord ? WordTemplate::write($path) : QuestionSheet::template($path);
+        $isWord ? WordTemplate::write($path) : QuestionSheet::template($path, $kind);
 
-        return response()->download($path, 'plantilla-preguntas.'.($isWord ? 'docx' : 'xlsx'))->deleteFileAfterSend();
+        return response()->download($path, 'plantilla-'.($isWord || $kind === null ? 'preguntas' : Str::slug(QuestionSheet::nameOf($kind))).($isWord ? '.docx' : '.xlsx'))->deleteFileAfterSend();
     }
 }

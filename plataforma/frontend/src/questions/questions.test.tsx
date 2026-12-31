@@ -81,6 +81,7 @@ it('la página de tipos muestra los grupos y las cantidades aprobadas', () => {
     ['Lectura e idiomas', 5],
     ['Matemática', 12],
     ['Ingeniería', 12],
+    ['Trabajo y procedimientos', 6],
     ['Salud y trabajo', 6],
     ['Juegos que enseñan', 7],
     ['Explorar y decidir', 7],
@@ -109,6 +110,111 @@ const cases: Record<
   string,
   { prompt: object; solution: unknown; act: (user: User) => unknown; sends: unknown }
 > = {
+  unit_calc: {
+    prompt: {
+      unit: 'write',
+      units: [],
+      table: {
+        title: 'Factor de goteo',
+        rows: [
+          { text: 'Macrogoteo', value: '20' },
+          { text: 'Microgoteo', value: '60' },
+        ],
+        mine: 'Microgoteo',
+      },
+    },
+    solution: { text: '120 gotas/min' },
+    act: async (user) => {
+      expect(screen.getByRole('table', { name: 'Factor de goteo' })).toBeInTheDocument();
+      expect(screen.getByText('Tu caso:')).toHaveTextContent('Tu caso: Microgoteo');
+      await user.type(screen.getByLabelText('Tu respuesta'), '120');
+      await user.type(screen.getByLabelText('Unidad'), 'gotas/min');
+    },
+    sends: { value: '120', unit: 'gotas/min' },
+  },
+  compare_docs: {
+    prompt: {
+      left: 'Factura',
+      right: 'Guía',
+      rows: [
+        { ...chip('p'), left: '120 kg', right: '210 kg' },
+        { ...chip('d'), left: 'Callao', right: 'Callao' },
+      ],
+    },
+    solution: { fields: ['p'] },
+    act: async (user) => {
+      const all = screen.getByRole('checkbox', { name: /^Todo cuadra/ });
+      await user.click(all);
+      screen.getByRole('checkbox', { name: 'No cuadra: P' }).focus();
+      await user.keyboard(' ');
+      // Las dos cosas a la vez no pueden ser
+      expect(all).not.toBeChecked();
+    },
+    sends: { matches: false, fields: ['p'] },
+  },
+  critical_order: {
+    prompt: { items: [chip('b'), chip('x'), chip('a')], spare: true },
+    solution: { sequence: ['a', 'b'], critical: ['b'] },
+    act: async (user) => {
+      await press('Sacar: X')(user);
+      await press('Sacar: A')(user);
+      await press('Devolver: A')(user);
+      await press('Subir: A')(user);
+    },
+    sends: { sequence: ['a', 'b'] },
+  },
+  priority_order: {
+    prompt: { items: [chip('b'), chip('a'), chip('c')] },
+    solution: { sequence: ['a', 'b', 'c'] },
+    act: async (user) => {
+      screen.getByRole('button', { name: 'Subir: A' }).focus();
+      await user.keyboard('{Enter}');
+      expect(screen.queryByRole('button', { name: /^Sacar/ })).toBeNull();
+    },
+    sends: { sequence: ['a', 'b', 'c'] },
+  },
+  range_check: {
+    prompt: {
+      rows: [
+        { ...chip('k'), case: 'Adulto', value: 6.8, unit: 'mmol/L', low: 3.5, high: 5 },
+        { ...chip('g'), case: '', value: 90, unit: '', low: null, high: 99 },
+      ],
+    },
+    solution: {
+      states: { k: 'critical', g: 'in' },
+      limits: { k: { critical_low: 2.5, critical_high: 6.5 }, g: {} },
+    },
+    act: async (user) => {
+      expect(screen.getByText(/Normal: de 3.5 a 5 mmol\/L/)).toBeInTheDocument();
+      expect(screen.getByText(/Normal: hasta 99/)).toBeInTheDocument();
+      const radio = (group: string, name: string) =>
+        within(screen.getByRole('radiogroup', { name: group })).getByRole('radio', { name });
+      await user.click(radio('K · Adulto', 'Crítico'));
+      await user.click(radio('G', 'Dentro'));
+    },
+    sends: { states: { k: 'critical', g: 'in' } },
+  },
+  label_image: {
+    prompt: {
+      image: picture('i'),
+      points: [
+        { id: 'p1', x: 20, y: 30 },
+        { id: 'p2', x: 60, y: 70 },
+      ],
+      labels: [chip('m'), chip('f'), chip('z')],
+    },
+    solution: { labels: { p1: 'm', p2: 'f' } },
+    act: async (user) => {
+      await press('M')(user);
+      await press('Punto 1: vacío')(user);
+      screen.getByRole('button', { name: 'F' }).focus();
+      await user.keyboard('{Enter}');
+      screen.getByRole('button', { name: 'Punto 2: vacío' }).focus();
+      await user.keyboard('{Enter}');
+      expect(screen.getByRole('button', { name: 'Punto 2: F' })).toBeInTheDocument();
+    },
+    sends: { labels: { p1: 'm', p2: 'f' } },
+  },
   board: {
     prompt: {
       background: 'meadow',
@@ -1209,9 +1315,10 @@ it('un juego se prueba en la vista previa enviando todas las jugadas', async () 
   await press('Probar: Tarjetas')(user);
   await user.click(await screen.findByRole('button', { name: 'Ver respuesta' }));
   await user.click(await screen.findByRole('button', { name: 'La sabía' }));
-  await vi.waitFor(() => expect(calls).toHaveLength(3));
-  expect(calls[0]?.body).not.toHaveProperty('moves');
-  expect(calls[2]?.body).toMatchObject({
+  const tried = () => calls.filter((c) => c.key === 'POST /questions/preview');
+  await vi.waitFor(() => expect(tried()).toHaveLength(3));
+  expect(tried()[0]?.body).not.toHaveProperty('moves');
+  expect(tried()[2]?.body).toMatchObject({
     kind: 'recall_cards',
     moves: [{ move: { flip: true } }, { move: { known: true } }],
   });
@@ -1246,7 +1353,8 @@ it.each(Object.entries(cases))(
     );
     const button = screen.getByRole('button', { name: /^(Comprobar|Enviar)/ });
     // Ordenar ya empieza con un orden; en los demás no se envía nada vacío
-    if (kind !== 'order') expect(button).toBeDisabled();
+    if (!['order', 'critical_order', 'priority_order'].includes(kind))
+      expect(button).toBeDisabled();
     await act(user);
     await user.click(button);
     expect(onCheck).toHaveBeenCalledWith(sends);

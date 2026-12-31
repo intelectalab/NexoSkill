@@ -14,6 +14,7 @@ import {
   Clock,
   CreditCard,
   Database,
+  FileCheck,
   FileWarning,
   Filter,
   FlaskConical,
@@ -31,6 +32,7 @@ import {
   MapPin,
   Medal,
   Megaphone,
+  MessageSquareShare,
   MessageCircle,
   Network,
   Notebook,
@@ -78,7 +80,7 @@ interface Screen {
   only?: 'personal' | 'institution';
   /** En qué tipos de institución existe; sin escribirlo, en todos. */
   levels?: Level[];
-  /** Solo donde se puede crear con IA. */
+  /** Solo donde se puede crear con IA. Quien administra la ve siempre: desde ahí conecta la cuenta propia. */
   ai?: true;
 }
 
@@ -209,7 +211,7 @@ const screens: Record<Role, Record<string, Screen>> = {
     '/tipos': {
       icon: Shapes,
       label: 'Tipos de actividad',
-      about: 'Los 58 tipos, para probarlos y crear los tuyos.',
+      about: 'Los 64 tipos, para probarlos y crear los tuyos.',
       need: 'bank.edit',
     },
     '/presentar': {
@@ -268,6 +270,12 @@ const screens: Record<Role, Record<string, Screen>> = {
     '/': { icon: LayoutDashboard, label: 'Inicio', about: 'Cómo va la institución.' },
     '/calendario': { ...calendar, about: 'Feriados, reuniones y fechas de toda la institución.' },
     '/anuncios': { ...announcements, about: 'Escribe a toda la institución o a un curso.' },
+    '/avisos-emergentes': {
+      icon: MessageSquareShare,
+      label: 'Avisos emergentes',
+      about: 'Promociones que salen encima de la pantalla, a quien tú elijas.',
+      need: 'announcements.send',
+    },
     '/ventas/precios': {
       icon: Tag,
       label: 'Precios de los cursos',
@@ -355,6 +363,13 @@ const screens: Record<Role, Record<string, Screen>> = {
       label: 'Cumplimiento',
       about: 'Quién completó la capacitación obligatoria, por área.',
       need: 'courses.enroll',
+      feature: 'training',
+    },
+    '/capacitacion/registro': {
+      icon: FileCheck,
+      label: 'Registro para inspección',
+      about: 'El registro de capacitación, para imprimirlo o llevarlo en Excel.',
+      need: 'reports.view',
       feature: 'training',
     },
     '/secciones': {
@@ -659,6 +674,7 @@ const sells = (level: Level): Entry[] => [
   '/ventas/paquetes',
   '/ventas/cupones',
   '/ventas/prospectos',
+  '/avisos-emergentes',
   '/ventas/empresas',
 ];
 const attends: Entry[] = ['/soporte', '/reclamaciones'];
@@ -680,7 +696,7 @@ const settings: Entry[] = [
 const accounts: Entry[] = ['/usuarios', '/roles'];
 // Alumnos y docentes son la misma lista, con otro filtro puesto: sus direcciones abren igual
 const everyone: Entry[] = ['/usuarios', '/familias', '/mensajes', '/roles'];
-const assigning: Entry[] = ['/capacitacion', '/capacitacion/areas'];
+const assigning: Entry[] = ['/capacitacion', '/capacitacion/areas', '/capacitacion/registro'];
 const prizes: Entry[] = ['/certificados', '/retos/insignias'];
 type Office = Record<'academic' | 'people', Entry[]>;
 
@@ -798,7 +814,9 @@ export function screensOf({ role, permissions }: Who, template: Template = PLAIN
         // Con un apodo se entra a un curso, y nada más
         (!guest || path === '/cursos') &&
         (!visiting || VISIT_SCREENS.includes(path)) &&
-        (!ai || template.ai === true) &&
+        (!ai ||
+          template.ai === true ||
+          (role === 'COORDINATOR' && allows(permissions, 'institution.manage'))) &&
         (levels === undefined || levels.includes(template.level ?? 'SCHOOL')) &&
         (need === undefined || allows(permissions, need)) &&
         (feature === undefined || uses(template, feature)),

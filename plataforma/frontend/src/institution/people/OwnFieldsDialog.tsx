@@ -15,7 +15,31 @@ import { api, type OwnField, type OwnFieldsPage } from '../api';
 import { texts } from '../texts';
 
 const t = texts.ownFields;
-type Row = Omit<OwnField, 'id' | 'choices'> & { id?: string; key: string; choices: string };
+type Row = Omit<OwnField, 'id' | 'choices' | 'links'> & {
+  id?: string;
+  key: string;
+  choices: string;
+  /** Las categorías de cada opción que alguien ya tocó. Las demás van con la que se llame igual. */
+  links: Record<string, string[]>;
+};
+type Category = NonNullable<OwnFieldsPage['categories']>[number];
+
+const rowOf = (f: OwnField): Row => ({
+  ...f,
+  key: f.id,
+  choices: f.choices.join('\n'),
+  links: f.recommends
+    ? Object.fromEntries(
+        f.choices.map((c) => [
+          c,
+          (f.links ?? []).filter((l) => l.choice === c).map((l) => l.category),
+        ]),
+      )
+    : {},
+});
+const linked = (row: Row, choice: string, categories: Category[]) =>
+  row.links[choice] ??
+  categories.filter((c) => c.name.toLowerCase() === choice.toLowerCase()).map((c) => c.id);
 
 let made = 0;
 const blank = (): Row => ({
@@ -25,6 +49,7 @@ const blank = (): Row => ({
   choices: '',
   required: false,
   seen: false,
+  links: {},
 });
 
 /** Qué se le pide a cada persona o interesado, además de lo de siempre. */
@@ -39,11 +64,8 @@ export function OwnFieldsDialog({
   onSaved: (page: OwnFieldsPage) => void;
   onClose: () => void;
 }) {
-  const [rows, setRows] = useState<Row[]>(
-    page.data.length > 0
-      ? page.data.map((f) => ({ ...f, key: f.id, choices: f.choices.join('\n') }))
-      : [blank()],
-  );
+  const [rows, setRows] = useState<Row[]>(page.data.length > 0 ? page.data.map(rowOf) : [blank()]);
+  const categories = page.categories ?? [];
   const [birth, setBirth] = useState(page.asks_birth_date);
   const form = useSubmit(async () => {
     if (about === 'people' && birth !== page.asks_birth_date) await api.askBirthDate(birth);
@@ -52,14 +74,24 @@ export function OwnFieldsDialog({
         about,
         rows
           .filter((r) => r.name.trim() !== '')
-          .map(({ id, name, kind, required, seen, choices }) => ({
-            ...(id ? { id } : {}),
-            name,
-            kind,
-            required,
-            seen,
-            choices: kind === 'CHOICE' ? lines(choices) : [],
-          })),
+          .map((r) => {
+            const choices = r.kind === 'CHOICE' ? lines(r.choices) : [];
+            const recommends = r.kind === 'CHOICE' && r.recommends === true;
+            return {
+              ...(r.id ? { id: r.id } : {}),
+              name: r.name,
+              kind: r.kind,
+              required: r.required,
+              seen: r.seen,
+              choices,
+              recommends,
+              links: recommends
+                ? choices.flatMap((choice) =>
+                    linked(r, choice, categories).map((category) => ({ choice, category })),
+                  )
+                : [],
+            };
+          }),
       ),
     );
   });
@@ -124,6 +156,24 @@ export function OwnFieldsDialog({
                   onChange={(e) => set(r.key, { choices: e.target.value })}
                 />
               )}
+              {r.kind === 'CHOICE' && (
+                <Check
+                  checked={r.recommends === true}
+                  // Solo uno sirve para eso
+                  onChange={(e) =>
+                    setRows(rows.map((x) => ({ ...x, recommends: x === r && e.target.checked })))
+                  }
+                >
+                  {t.recommends[about]}
+                </Check>
+              )}
+              {r.kind === 'CHOICE' && r.recommends && (
+                <Links
+                  row={r}
+                  categories={categories}
+                  onChange={(links) => set(r.key, { links })}
+                />
+              )}
               <div className="flex flex-wrap gap-x-6">
                 <Check
                   checked={r.required}
@@ -183,6 +233,56 @@ export function OwnFieldsDialog({
         </div>
       </form>
     </Dialog>
+  );
+}
+
+/** Quien elige «Ciencias» ve los cursos de estas categorías. */
+function Links({
+  row,
+  categories,
+  onChange,
+}: {
+  row: Row;
+  categories: Category[];
+  onChange: (links: Row['links']) => void;
+}) {
+  if (categories.length === 0) return <p className="text-muted">{t.noCategories}</p>;
+  return (
+    <fieldset className="bg-soft grid gap-1 rounded-xl px-4 py-2">
+      <legend className="sr-only">{t.links}</legend>
+      <p aria-hidden="true" className="pt-1 font-semibold">
+        {t.links}
+      </p>
+      {lines(row.choices).map((choice) => {
+        const mine = linked(row, choice, categories);
+        const names = categories.filter((c) => mine.includes(c.id)).map((c) => c.name);
+        return (
+          <details key={choice}>
+            <summary className="min-h-11 cursor-pointer content-center break-words">
+              {t.linkOf(choice, names.join(', ') || t.noLink)}
+            </summary>
+            <div className="flex flex-wrap gap-x-6 pb-2">
+              {categories.map((c) => (
+                <Check
+                  key={c.id}
+                  checked={mine.includes(c.id)}
+                  onChange={(e) =>
+                    onChange({
+                      ...row.links,
+                      [choice]: e.target.checked
+                        ? [...mine, c.id]
+                        : mine.filter((id) => id !== c.id),
+                    })
+                  }
+                >
+                  {c.name}
+                </Check>
+              ))}
+            </div>
+          </details>
+        );
+      })}
+    </fieldset>
   );
 }
 

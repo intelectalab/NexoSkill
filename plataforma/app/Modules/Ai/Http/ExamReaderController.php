@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Modules\Ai\Http;
 
+use App\Modules\Ai\Application\Accounts;
 use App\Modules\Ai\Application\Credits;
 use App\Modules\Ai\Application\PdfPages;
 use App\Modules\Ai\Application\ReadExam;
+use App\Modules\Ai\Infrastructure\DeepSeekProvider;
 use App\Modules\Files\Application\Contracts\ImageStore;
 use App\Modules\Questions\Application\Contracts\WrittenQuestions;
 use App\Shared\Files\UnreadableFile;
@@ -33,7 +35,7 @@ final readonly class ExamReaderController
     /** Con menos, la letra pequeña no se lee. */
     private const int SIDE = 2400;
 
-    public function __invoke(Request $request, TenantContext $context, Credits $credits, WrittenQuestions $banks, ImageStore $images): JsonResponse
+    public function __invoke(Request $request, TenantContext $context, Credits $credits, WrittenQuestions $banks, ImageStore $images, Accounts $accounts): JsonResponse
     {
         $request->validate([
             'key' => ['required', 'uuid'], 'bank_id' => ['required', 'uuid'], 'most' => ['required', Rule::in(self::MOST)],
@@ -48,6 +50,8 @@ final readonly class ExamReaderController
         switch (mb_strtolower($file->getClientOriginalExtension())) {
             case 'pdf':
                 [$mime, $bytes] = ['application/pdf', (string) $file->get()];
+                // Antes de apartar nada: ese archivo no se va a poder leer
+                $accounts->vendor()->readsPdf() || self::refuse(DeepSeekProvider::NO_PDF);
                 $pages = PdfPages::count($bytes);
                 $pages > 0 || self::refuse('No pudimos abrir ese PDF. Quítale la clave, vuelve a guardarlo como PDF o sube fotos de sus páginas.');
                 $pages <= self::PAGES || self::refuse('Ese PDF tiene más de '.self::PAGES.' páginas. Divídelo en varios.');

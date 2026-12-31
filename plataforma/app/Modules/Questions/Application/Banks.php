@@ -65,6 +65,22 @@ final readonly class Banks
         return $bank->course_id;
     }
 
+    /**
+     * Quien enseña y además estudia no ve, con su respuesta, lo que le pueden tomar en los cursos que estudia. Las que escribió, sí.
+     *
+     * @param  Builder  $query  con la pregunta como «q»
+     */
+    public function withoutTheirExams(Builder $query): Builder
+    {
+        $exams = $this->person->isAdministrator() ? null : $this->courses->examsOf($this->person->id());
+        if ($exams === null || ($exams['questions'] === [] && $exams['topics'] === [])) {
+            return $query;
+        }
+
+        return $query->where(fn (Builder $w) => $w->where('q.created_by', $this->person->id())
+            ->orWhere(fn (Builder $o) => $o->whereNotIn('q.id', $exams['questions'])->whereNotIn('q.skill_id', $this->branch($exams['topics']))));
+    }
+
     /** ¿Puede cambiar algo de este banco que creó otra persona? */
     public function canChange(?string $courseId, ?string $author): bool
     {

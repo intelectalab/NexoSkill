@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 
 import { useMay } from '../../permissions';
 import { navigate } from '../../router';
-import { useSay } from '../../template';
+import { TemplateContext, useSay } from '../../template';
 import { Button } from '../../ui/Button';
 import { Cancel } from '../../ui/Cancel';
 import { Field } from '../../ui/Field';
@@ -13,7 +13,8 @@ import { Select } from '../../ui/Select';
 import { Switch } from '../../ui/Switch';
 import { useLoad } from '../../ui/useLoad';
 import { useSubmit } from '../../ui/useSubmit';
-import { courses } from '../api';
+import { type CourseSummary, courses } from '../api';
+import { CourseFinder } from '../CourseFinder';
 import { texts as common } from '../texts';
 import { CategoryField } from './CategoryField';
 import { Pair } from './controls';
@@ -35,19 +36,24 @@ function Start() {
   const [title, setTitle] = useState('');
   const [short, setShort] = useState('');
   const [category, setCategory] = useState('');
-  const [from, setFrom] = useState('');
+  const [source, setSource] = useState<CourseSummary | null>(null);
   const [starts, setStarts] = useState('');
-  const [list] = useLoad((signal) => courses.cards('', signal), 'desde');
-  const source = list?.data.find((c) => c.id === from);
+  // Los patrones, que son pocos. Sin ninguno, o si se pide, se busca entre todos
+  const [list] = useLoad((signal) => courses.cards('', signal, { templates: true }), 'desde');
+  const patterns = list?.data ?? [];
+  const [all, setAll] = useState(false);
   const shows = useMay('courses.publish');
   const [picked, setPicked] = useState<boolean | null>(null);
   // Una copia trae contenido y fechas de otra edición: si no se dice otra cosa, primero se revisa
-  const visible = shows && (picked ?? from === '');
+  const visible = shows && (picked ?? source === null);
+  const [outside, setOutside] = useState(false);
+  const { personal = false } = useContext(TemplateContext);
   const form = useSubmit(async () => {
     const short_name = short.trim() || null;
-    const { id } = await (from
-      ? courses.copy(from, title, starts || null, { short_name, visible })
-      : courses.create({ title, short_name, category: category || null, visible }));
+    const web = outside ? { is_public: true } : {};
+    const { id } = await (source
+      ? courses.copy(source.id, title, starts || null, { short_name, visible, ...web })
+      : courses.create({ title, short_name, category: category || null, visible, ...web }));
     navigate(`/cursos/${id}`, { replace: true, open: 'edit' });
   });
   return (
@@ -96,17 +102,44 @@ function Start() {
               error={form.fields.category}
             />
           )}
-          {list !== null && list.data.length > 0 && (
+          {list !== null && (
             <div className="grid gap-1">
-              <Select
-                label={t.from}
-                options={{
-                  '': say(t.blank),
-                  ...Object.fromEntries(list.data.map((c) => [c.id, c.title])),
-                }}
-                value={from}
-                onChange={(e) => setFrom(e.target.value)}
-              />
+              {patterns.length > 0 && !all ? (
+                <Select
+                  label={t.from}
+                  options={{
+                    '': say(t.blank),
+                    ...Object.fromEntries(
+                      patterns.map((c) => [
+                        c.id,
+                        [c.title, c.short_name].filter(Boolean).join(' · '),
+                      ]),
+                    ),
+                  }}
+                  value={source?.id ?? ''}
+                  onChange={(e) => setSource(patterns.find((c) => c.id === e.target.value) ?? null)}
+                />
+              ) : (
+                <CourseFinder
+                  label={t.from}
+                  hint={t.fromAny}
+                  value={source}
+                  onPick={setSource}
+                  open={all}
+                />
+              )}
+              {patterns.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAll(!all);
+                    setSource(null);
+                  }}
+                  className="text-brand-ink min-h-11 justify-self-start text-left font-semibold"
+                >
+                  {say(all ? t.onlyTemplates : t.searchAll)}
+                </button>
+              )}
               {source && <p className="text-muted">{say(t.fromHint)}</p>}
             </div>
           )}
@@ -133,6 +166,12 @@ function Start() {
             )}
           </p>
         </div>
+        {shows && !personal && (
+          <div>
+            <Switch label={texts.visible.outside} on={outside} onChange={setOutside} />
+            <p className="text-muted">{texts.visible.outsideHint}</p>
+          </div>
+        )}
         <div className="flex flex-wrap items-start gap-3">
           <Button
             type="submit"

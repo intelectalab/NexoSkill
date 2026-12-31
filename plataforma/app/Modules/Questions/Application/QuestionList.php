@@ -39,7 +39,7 @@ final readonly class QuestionList implements QuestionCatalog
         $brought = fn (Builder $q): Builder => $q->from('course_bank_questions as cb')->whereColumn('cb.question_id', 'q.id')->where('cb.course_id', $course);
         $like = '%'.addcslashes($filter['q'], '%_\\').'%';
 
-        return DB::table('questions as q')->join('skills as t', 't.id', '=', 'q.skill_id')
+        return $this->banks->withoutTheirExams(DB::table('questions as q'))->join('skills as t', 't.id', '=', 'q.skill_id')
             // La última versión, publicada o no: es la que el docente está escribiendo
             ->join('question_versions as v', fn (JoinClause $j) => $j->on('v.question_id', '=', 'q.id')
                 ->whereRaw('v.version_number = (select max(x.version_number) from question_versions x where x.tenant_id = v.tenant_id and x.question_id = v.question_id)'))
@@ -105,6 +105,21 @@ final readonly class QuestionList implements QuestionCatalog
             ->mapWithKeys(fn (object $q): array => [$q->id => ['id' => $q->id, 'kind' => $q->kind, 'stem' => $q->stem]])->all();
     }
 
+    /**
+     * Lo que dicen sus opciones, para saber si caben en fichas. No dice cuál es la correcta.
+     *
+     * @param  list<string>  $ids
+     * @return list<array{kind: string, options: list<array{text: string}>}>
+     */
+    public function options(string $courseId, array $ids): array
+    {
+        return array_values(DB::table('questions as q')->join('skills as t', 't.id', '=', 'q.skill_id')->join('question_banks as b', 'b.id', '=', 't.bank_id')
+            ->join('question_versions as v', 'v.id', '=', 'q.current_version_id')
+            ->whereIn('q.id', $ids)->whereIn('v.kind', ['single', 'multi'])->where(fn (Builder $w) => $w->whereNull('b.course_id')->orWhere('b.course_id', $courseId))
+            ->get(['v.kind', DB::raw("v.prompt_json->'options' as options")])
+            ->map(fn (object $q): array => ['kind' => (string) $q->kind, 'options' => array_map(fn (array $o): array => ['text' => (string) $o['text']], array_values(json_decode($q->options ?? '[]', true)))])->all());
+    }
+
     public function describe(array $ids): array
     {
         return $ids === [] ? [] : DB::table('questions as q')->join('question_versions as v', 'v.id', '=', 'q.current_version_id')->whereIn('q.id', $ids)
@@ -128,7 +143,7 @@ final readonly class QuestionList implements QuestionCatalog
     public function bring(string $courseId, array $ids): void
     {
         $this->courses->authorize($courseId);
-        $general = DB::table('questions as q')->join('skills as t', 't.id', '=', 'q.skill_id')->join('question_banks as b', 'b.id', '=', 't.bank_id')
+        $general = $this->banks->withoutTheirExams(DB::table('questions as q'))->join('skills as t', 't.id', '=', 'q.skill_id')->join('question_banks as b', 'b.id', '=', 't.bank_id')
             ->whereIn('q.id', $ids)->whereNull('b.course_id')->where('q.status', 'PUBLISHED')->pluck('q.id')->all();
 
         DB::table('course_bank_questions')->insertOrIgnore(array_map(fn (string $id): array => [

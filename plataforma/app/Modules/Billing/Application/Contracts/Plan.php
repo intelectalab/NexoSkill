@@ -18,6 +18,9 @@ interface Plan
     /** Cuántos más caben; null es sin límite. */
     public function left(string $key): ?int;
 
+    /** Por qué no, para decirlo antes de que alguien lo intente. Null: el plan la incluye. */
+    public function refusal(string $key): ?string;
+
     /**
      * Sigue solo si el plan incluye esta función.
      *

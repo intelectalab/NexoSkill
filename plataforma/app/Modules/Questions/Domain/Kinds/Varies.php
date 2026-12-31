@@ -33,9 +33,10 @@ trait Varies
 
     /**
      * @param  array<string, mixed>  $clean
+     * @param  list<array{name: string, from: float, to: float, step: float, values: non-empty-list<float>}>  $tables  las que toman su valor de una tabla
      * @return array{variables: list<array{name: string, from: float, to: float, step: float}>, rules: string, variants: non-empty-list<array{values: array<string, float>}>}
      */
-    private static function variants(array $clean, Ids $ids, int $max = Variants::MAX): array
+    private static function variants(array $clean, Ids $ids, int $max = Variants::MAX, array $tables = []): array
     {
         $variables = array_map(fn (array $v): array => ['name' => $v['name'], 'from' => (float) $v['from'], 'to' => (float) $v['to'], 'step' => (float) $v['step']], array_values($clean['variables'] ?? []));
         foreach ($variables as $i => $v) {
@@ -48,7 +49,7 @@ trait Varies
         }
         $rules = self::text($clean['rules'] ?? null);
         try {
-            $rows = Variants::combine($variables, $rules, $ids, $max);
+            $rows = Variants::combine([...$variables, ...$tables], $rules, $ids, $max);
         } catch (FormulaError $e) {
             self::fail('rules', $e->getMessage());
         }

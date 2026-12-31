@@ -81,6 +81,7 @@ export function Content({
     case 'GLOSSARY':
     case 'VIDEO':
     case 'LIVE':
+    case 'GAME':
     case 'PRACTICE':
     case 'SCORM':
     case 'EXTERNAL':

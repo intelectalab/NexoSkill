@@ -3,8 +3,9 @@ import { useState } from 'react';
 
 import { type Draft, newKey } from '../questions/board/draft';
 import { Editor } from '../questions/board/Editor';
-import { blank, slideTemplates, toDraft } from '../questions/board/lookOnly';
+import { blank, slideTemplatesFor, toDraft } from '../questions/board/lookOnly';
 import { SceneView } from '../questions/board/SceneView';
+import type { Level } from '../theme/palette';
 import type { Slide } from './api';
 import { texts } from './texts';
 
@@ -24,10 +25,13 @@ export const startSlides = (saved: Slide[] = []): EditedSlide[] =>
 /** Una o varias láminas: arriba, todas en pequeño; debajo, la que se está editando. */
 export function SlidesField({
   value,
+  level,
   onChange,
   errors,
 }: {
   value: EditedSlide[];
+  /** El de los alumnos del curso: a los adultos, primero fotos y esquemas. */
+  level: Level;
   onChange: (next: EditedSlide[]) => void;
   errors: Record<string, string>;
 }) {
@@ -167,7 +171,7 @@ export function SlidesField({
         value={current.scene}
         onChange={(scene) => patch({ scene })}
         errors={mine}
-        still={{ templates: slideTemplates }}
+        still={{ templates: slideTemplatesFor(level), level }}
       />
       <label className="grid gap-1">
         <span className="font-semibold">{t.text}</span>

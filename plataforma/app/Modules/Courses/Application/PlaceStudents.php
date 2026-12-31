@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Courses\Application;
 
 use App\Modules\Courses\Application\Contracts\CourseSales;
+use App\Modules\Courses\Application\Contracts\HandPay;
 use App\Modules\Courses\Application\Contracts\Placement;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -52,7 +53,9 @@ final readonly class PlaceStudents implements Placement
         // Quien entra a una sección entra también a sus cursos
         array_push($ids, ...array_map(strval(...), DB::table('course_groups')->whereIn('group_id', array_unique($groups))->pluck('course_id')->all()));
 
-        return array_values(array_intersect_key($courses, $this->sales->inParts(array_values(array_unique($ids)))));
+        $sold = array_intersect_key($this->sales->inParts(array_values(array_unique($ids))), $courses);
+
+        return array_map(fn (string $id, string $how): array => ['title' => $courses[$id], 'how' => $how], array_keys($sold), array_values($sold));
     }
 
     public function withoutSeat(array $asked, array $who): array
@@ -85,9 +88,9 @@ final readonly class PlaceStudents implements Placement
         return $refused;
     }
 
-    public function place(array $asked, array $who): array
+    public function place(array $asked, array $who, HandPay $pay = new HandPay): array
     {
-        return DB::transaction(function () use ($asked, $who): array {
+        return DB::transaction(function () use ($asked, $who, $pay): array {
             $courses = $this->courses();
             $sections = $this->sections();
             $inCourse = $inSection = $new = [];
@@ -112,10 +115,10 @@ final readonly class PlaceStudents implements Placement
             $done = ['sections' => [], 'courses' => []];
             // Primero los cursos: una sección ya vinculada a uno los inscribiría y la cuenta saldría en cero
             foreach ($inCourse as $course => $ids) {
-                $done['courses'][] = ['title' => $courses[$course], 'added' => $this->enrollments->enroll($course, $ids, 'list', withinSeats: true)];
+                $done['courses'][] = ['title' => $courses[$course], 'added' => $this->enrollments->enroll($course, $ids, 'list', withinSeats: true, pay: $pay)];
             }
             foreach ($inSection as $section => $ids) {
-                $done['sections'][] = ['name' => $sections[$section], 'added' => $this->groups->addMembers($section, $ids), 'created' => isset($new[$section])];
+                $done['sections'][] = ['name' => $sections[$section], 'added' => $this->groups->addMembers($section, $ids, $pay), 'created' => isset($new[$section])];
             }
 
             return $done;
@@ -143,6 +146,25 @@ final readonly class PlaceStudents implements Placement
         /** @var list<array{id: string, title: string, role: string}> */
         return $teaches->unionAll(DB::table('enrollments as e')->join('courses as c', 'c.id', '=', 'e.course_id')->where('e.student_id', $personId)->where('e.status', 'ACTIVE')->selectRaw("c.id, c.title, 'STUDENT'"))
             ->orderBy('title')->get()->map(fn (object $c): array => (array) $c)->all();
+    }
+
+    public function roleIn(string $personId, string $courseId): ?string
+    {
+        return match (true) {
+            DB::table('enrollments')->where('course_id', $courseId)->where('student_id', $personId)->whereIn('status', Enrollments::INSIDE)->exists() => 'STUDENT',
+            DB::table('course_teachers')->where('course_id', $courseId)->where('user_id', $personId)->exists() => 'TEACHER',
+            default => null,
+        };
+    }
+
+    public function studies(string $personId): int
+    {
+        return DB::table('enrollments')->where('student_id', $personId)->whereIn('status', Enrollments::INSIDE)->count();
+    }
+
+    public function stopTeaching(string $personId): void
+    {
+        DB::table('course_teachers')->where('user_id', $personId)->delete();
     }
 
     /** @return array<string, string> */

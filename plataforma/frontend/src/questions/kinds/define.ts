@@ -22,8 +22,8 @@ export interface KindView<C, P, R, S, B = never> {
     value: C;
     onChange: (next: C) => void;
     errors: Record<string, string>;
-    /** Propone qué escribir en la pregunta. No cambia lo que el docente ya escribió. */
-    onStem?: (stem: string) => void;
+    /** Propone qué escribir en la pregunta, y su pista y explicación. No cambia lo que el docente ya escribió. */
+    onStem?: (stem: string, about?: { hint: string; explanation: string }) => void;
   }>;
   Answer: ComponentType<{
     prompt: P;

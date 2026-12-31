@@ -1,0 +1,95 @@
+import type { RecordKind, RecordResult } from './api';
+
+const many = (n: number, one: string, more: string) => `${String(n)} ${n === 1 ? one : more}`;
+
+export const texts = {
+  title: 'Registro de capacitación',
+  detail:
+    'El registro que pide una inspección de seguridad y salud en el trabajo, con los campos del formato de la R.M. 050-2013-TR. Lleva documentos de identidad: compártelo solo con quien corresponde.',
+  from: 'Desde',
+  to: 'Hasta',
+  area: 'Área',
+  allAreas: 'Toda la empresa',
+  course: 'Tema',
+  allCourses: 'Todos los cursos',
+  kind: 'Se marca como',
+  kinds: {
+    TRAINING: 'Capacitación',
+    INDUCTION: 'Inducción',
+    PRACTICE: 'Entrenamiento',
+    DRILL: 'Simulacro de emergencia',
+  } satisfies Record<RecordKind, string>,
+  excel: 'Descargar Excel',
+  print: 'Imprimir',
+  empty: 'Nadie terminó un curso en estas fechas. Prueba con otro periodo.',
+  badDates: 'La fecha «Hasta» tiene que ser igual o posterior a «Desde».',
+  gaps: {
+    title: 'Falta completar',
+    detail: 'Estos datos salen en blanco. No los inventamos.',
+    employer: (what: string) => `Del empleador: ${what}. Escríbelo en`,
+    institution: 'Mi institución',
+    names: {
+      name: 'la razón social',
+      tax_id: 'el RUC',
+      address: 'el domicilio',
+      activity: 'la actividad económica',
+    },
+    documents: (n: number) =>
+      `${many(n, 'persona no tiene', 'personas no tienen')} su documento de identidad. Agrégalo en su ficha, en`,
+    people: 'Personas',
+    hours: (courses: string) =>
+      `Las horas de ${courses}. Abre el curso y, en «Ajustes», escribe «Horas en total».`,
+    trainers: (courses: string) =>
+      `Quién capacita en ${courses}. Abre el curso y, en «Ajustes», agrega a su docente.`,
+    exams: (courses: string) =>
+      `La evaluación de ${courses}: el curso no tiene un cuestionario ni una tarea. Agrégale uno para comprobar que se entendió.`,
+    before: (n: number) =>
+      `El resultado de ${many(n, 'persona que ya llevó', 'personas que ya llevaron')} el curso otra vez: la nota de esa vez no queda guardada. Descarga el registro al cerrar cada periodo.`,
+    hand: 'A mano, en la hoja impresa: el número de registro, cuántos trabajadores hay en el centro laboral, las firmas, las observaciones y el responsable.',
+  },
+  sheet: {
+    title: 'Registro de inducción, capacitación, entrenamiento y simulacros de emergencia',
+    number: 'N.º de registro',
+    employer: 'Datos del empleador',
+    name: 'Razón social o denominación social',
+    tax: 'RUC',
+    address: 'Domicilio',
+    activity: 'Actividad económica',
+    workers: 'N.º de trabajadores en el centro laboral',
+    mark: 'Marcar (X)',
+    subject: 'Tema',
+    date: 'Fecha',
+    between: (from: string, to: string) => (from === to ? from : `Del ${from} al ${to}`),
+    trainer: 'Capacitador o entrenador',
+    hours: 'N.º de horas',
+    people: 'Apellidos y nombres de los capacitados',
+    document: 'N.º DNI',
+    area: 'Área',
+    ended: 'Terminó',
+    exam: 'Evaluación',
+    valid: 'Vale hasta',
+    signature: 'Firma',
+    notes: 'Observaciones',
+    responsible: 'Responsable del registro',
+    lines: ['Nombre', 'Cargo', 'Fecha', 'Firma'],
+    nobody: 'Nadie lo terminó en estas fechas.',
+    scroll: (course: string) => `Participantes de ${course}`,
+  },
+  results: {
+    PASSED: 'Aprobó',
+    FAILED: 'No aprobó',
+    REVIEW: 'Por calificar',
+    NOT_TAKEN: 'No la rindió',
+    NO_EXAM: '',
+    UNKNOWN: '',
+  } satisfies Record<RecordResult, string>,
+  renewal: { SOON: 'Le toca renovar', EXPIRED: 'Vencida' },
+  missing: {
+    title: 'No aprobaron o no terminaron',
+    failed: (n: number) => many(n, 'no aprobó', 'no aprobaron'),
+    open: (percent: number) => `Va en ${String(percent)} %`,
+    late: (day: string) => `el plazo venció el ${day}`,
+    renew: (n: number) => (n === 1 ? '1 entra en renovación' : `${String(n)} entran en renovación`),
+    done: (n: number) => many(n, 'persona capacitada', 'personas capacitadas'),
+  },
+};

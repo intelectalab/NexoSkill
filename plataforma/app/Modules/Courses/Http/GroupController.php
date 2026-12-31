@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Courses\Http;
 
+use App\Modules\Courses\Application\Contracts\HandPay;
 use App\Modules\Courses\Application\Groups;
+use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -52,22 +54,23 @@ final readonly class GroupController
         return new JsonResponse(['data' => $this->groups->members($group)]);
     }
 
-    public function addMembers(Request $request, string $group, StudentDirectory $people): JsonResponse
+    public function addMembers(Request $request, string $group, StudentDirectory $people, CurrentPerson $person): JsonResponse
     {
         $this->exists($group);
         $request->validate([
             'student_ids' => ['required_without:list', 'array', 'max:2000'], 'student_ids.*' => ['string'],
             'list' => ['required_without:student_ids', 'string', 'max:100000'],
         ], ['list.*' => 'Pega los correos o códigos, uno por línea.']);
+        $pay = HandPay::of($request, $person);
 
         if ($request->has('list')) {
-            return new JsonResponse(['data' => $this->groups->addList($group, $request->string('list')->value())]);
+            return new JsonResponse(['data' => $this->groups->addList($group, $request->string('list')->value(), $pay)]);
         }
 
         /** @var list<string> $ids */
         $ids = $request->input('student_ids');
 
-        return new JsonResponse(['data' => ['added' => $this->groups->addMembers($group, $people->only($ids)), 'unknown' => []]]);
+        return new JsonResponse(['data' => ['added' => $this->groups->addMembers($group, $people->only($ids), $pay), 'unknown' => []]]);
     }
 
     public function removeMember(string $group, string $student): JsonResponse

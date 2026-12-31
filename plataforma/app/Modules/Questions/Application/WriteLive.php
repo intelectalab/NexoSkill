@@ -1,0 +1,98 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Questions\Application;
+
+use App\Modules\Questions\Application\Contracts\LiveWriting;
+use App\Modules\Questions\Application\Import\Found;
+use App\Modules\Questions\Application\Import\ImportQuestions;
+use App\Modules\Questions\Application\Import\QuestionText;
+use App\Modules\Questions\Application\Import\Wanted;
+use App\Shared\Files\UnreadableFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+final readonly class WriteLive implements LiveWriting
+{
+    /** La categoría del banco del curso donde quedan, para encontrarlas después. */
+    private const string TOPIC = 'Partidas en vivo';
+
+    public function __construct(private Banks $banks, private ImportQuestions $import) {}
+
+    public function look(string $courseId, string $text): array
+    {
+        [$found, $problems] = self::read($text);
+        $ready = 0;
+        if ($found !== []) {
+            $seen = $this->run($courseId, $found, save: false);
+            $ready = count($seen['ready']) + count(self::known($seen['repeats']));
+            foreach ($seen['errors'] as $e) {
+                $problems[] = ['line' => $e['line'], 'name' => $e['name'], 'message' => $e['message']];
+            }
+        }
+        usort($problems, fn (array $a, array $b): int => $a['line'] <=> $b['line']);
+
+        return ['ready' => $ready, 'problems' => $problems];
+    }
+
+    public function keep(string $courseId, string $text): array
+    {
+        [$found] = self::read($text);
+        if ($found === []) {
+            return [];
+        }
+        $seen = $this->run($courseId, $found, save: true);
+        /** @var array<string, string> $versions */
+        $versions = DB::table('question_versions')->whereIn('question_id', array_column($seen['ready'], 'id'))->pluck('id', 'question_id')->all();
+        $kept = self::known($seen['repeats']);
+        foreach ($seen['ready'] as $q) {
+            $kept[(int) $q['number']] = $versions[(string) $q['id']];
+        }
+        ksort($kept);
+
+        return array_values(array_unique($kept));
+    }
+
+    /**
+     * @param  non-empty-list<Found>  $found
+     * @return array{ready: list<array<string, mixed>>, errors: list<array{number: int, line: int|null, name: string, message: string, before: string}>, repeats: list<array{number: int, line: int|null, name: string, version: string}>}
+     */
+    private function run(string $courseId, array $found, bool $save): array
+    {
+        return ($this->import)($this->banks->idFor($courseId), $found, new Wanted(save: $save, topic: self::TOPIC, source: self::TOPIC));
+    }
+
+    /**
+     * Las que ya están en el banco. La que se escribió dos veces en el mismo cuadro no cuenta otra vez.
+     *
+     * @param  list<array{number: int, line: int|null, name: string, version: string}>  $repeats
+     * @return array<int, string>
+     */
+    private static function known(array $repeats): array
+    {
+        return array_filter(array_column($repeats, 'version', 'number'), fn (string $version): bool => $version !== '');
+    }
+
+    /** @return array{list<Found>, list<array{line: int|null, name: string, message: string}>} las que se pueden jugar, y las que no */
+    private static function read(string $text): array
+    {
+        try {
+            $all = QuestionText::read($text);
+        } catch (UnreadableFile $e) {
+            throw ValidationException::withMessages(['written' => $e->getMessage()]);
+        }
+        $playable = $others = [];
+        foreach ($all as $one) {
+            $kind = $one->data['kind'] ?? null;
+            if ($kind === null || in_array($kind, RunLive::KINDS, true)) {
+                $playable[] = $one;
+            } else {
+                $others[] = ['line' => $one->line, 'name' => $one->name, 'message' => $kind === 'essay' ? 'Le faltan las opciones. Escríbelas debajo, con un asterisco (*) en la correcta.'
+                    : 'Este tipo no se puede jugar en vivo. Aquí entran opción única, varias respuestas y verdadero o falso.'];
+            }
+        }
+
+        return [$playable, $others];
+    }
+}

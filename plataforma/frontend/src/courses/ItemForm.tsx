@@ -1,6 +1,8 @@
 import { useContext, useEffect, useState } from 'react';
 
 import { WriteMaterial } from '../ai/WriteMaterial';
+import { HowToButton } from '../institution/HowTo';
+import { guideForItem } from '../institution/itemGuides';
 import type { SharedSettings } from '../participation/api';
 import { Survey } from '../participation/Survey';
 import { SurveySettings } from '../participation/SurveyFields';
@@ -109,6 +111,8 @@ export function ItemForm({
     conditions && conditionTexts.summary(conditions, titles, groups),
   ].filter((one) => typeof one === 'string');
   const [name, detail] = texts.types[type];
+  // El curso solo lo arma quien enseña o administra: la ayuda es la misma para los dos
+  const guide = guideForItem('TEACHER', type);
   const blank: Starter = {
     name: t.blank,
     values: (now) => {
@@ -139,7 +143,10 @@ export function ItemForm({
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <p className="text-muted break-words">{course.title}</p>
-          <h1 className="text-3xl font-bold">{name}</h1>
+          <div className="flex flex-wrap items-center gap-x-3">
+            <h1 className="text-3xl font-bold">{name}</h1>
+            {guide && <HowToButton guide={guide} name={name} />}
+          </div>
           <p className="text-muted">{say(detail)}</p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -219,7 +226,13 @@ export function ItemForm({
           <TextWriterContext value={ai ? writer : null}>
             <div className="grid min-w-0 gap-5">
               {choices && type !== 'TEXT' && (
-                <Begin list={begin} used={used} big={survey !== null} onPick={pick} />
+                <Begin
+                  list={begin}
+                  used={used}
+                  big={survey !== null}
+                  label={type === 'QUIZ' ? t.beginRules : t.begin}
+                  onPick={pick}
+                />
               )}
               <Field
                 label={t.title}
@@ -238,6 +251,7 @@ export function ItemForm({
                 courseId={course.id}
                 type={type}
                 kinder={kinder}
+                level={kinder ? 'KINDER' : (course.level ?? levelOfStudents())}
                 fresh={item === null}
                 values={v}
                 opens={opens}
@@ -315,11 +329,13 @@ function Begin({
   list,
   used,
   big,
+  label,
   onPick,
 }: {
   list: Starter[];
   used: string | null;
   big: boolean;
+  label: string;
   onPick: (starter: Starter) => void;
 }) {
   if (big)
@@ -346,13 +362,14 @@ function Begin({
       </section>
     );
   return (
-    <div role="group" aria-label={t.begin} className="flex flex-wrap items-center gap-2">
-      <span className="font-semibold">{t.begin}</span>
+    <div role="group" aria-label={label} className="flex flex-wrap items-center gap-2">
+      <span className="font-semibold">{label}</span>
       {list.map((s) => (
         <Button
           key={s.name}
           look="plain"
           className="px-4"
+          title={s.detail}
           aria-pressed={used === s.name}
           onClick={() => onPick(s)}
         >

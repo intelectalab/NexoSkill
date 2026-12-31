@@ -60,7 +60,7 @@ final readonly class ImportQuestions
 
     /**
      * @param  list<Found>  $found
-     * @return array{saved: bool, import: string|null, published: bool, ready: list<array<string, mixed>>, errors: list<array{number: int, line: int|null, name: string, message: string, before: string}>, repeated: int, repeats: list<array{number: int, line: int|null, name: string}>, replaced: int, new_topics: list<string>, images: int, people: bool}
+     * @return array{saved: bool, import: string|null, published: bool, ready: list<array<string, mixed>>, errors: list<array{number: int, line: int|null, name: string, message: string, before: string}>, repeated: int, repeats: list<array{number: int, line: int|null, name: string, version: string}>, replaced: int, new_topics: list<string>, images: int, people: bool}
      *
      * @throws UnreadableFile
      */
@@ -89,7 +89,7 @@ final readonly class ImportQuestions
     /**
      * @param  list<Found>  $found
      * @param  array<string, array{id: string, ratio: float}>  $stored  las imágenes guardadas, por su huella
-     * @return array{saved: bool, import: string|null, published: bool, ready: list<array<string, mixed>>, errors: list<array{number: int, line: int|null, name: string, message: string, before: string}>, repeated: int, repeats: list<array{number: int, line: int|null, name: string}>, replaced: int, new_topics: list<string>, images: int, people: bool}
+     * @return array{saved: bool, import: string|null, published: bool, ready: list<array<string, mixed>>, errors: list<array{number: int, line: int|null, name: string, message: string, before: string}>, repeated: int, repeats: list<array{number: int, line: int|null, name: string, version: string}>, replaced: int, new_topics: list<string>, images: int, people: bool}
      */
     private function run(string $bankId, array $found, Wanted $wanted, array &$stored): array
     {
@@ -150,7 +150,7 @@ final readonly class ImportQuestions
             $before = $known[$print] ?? null;
             $replaces = $before !== null && $wanted->repeated === 'replace' && $before['id'] !== '';
             if ($before !== null && $wanted->repeated !== 'keep' && ! $replaces) {
-                $repeats[] = ['number' => $one->number, 'line' => $one->line, 'name' => $one->name];
+                $repeats[] = ['number' => $one->number, 'line' => $one->line, 'name' => $one->name, 'version' => $before['version']];
 
                 continue;
             }
@@ -159,7 +159,7 @@ final readonly class ImportQuestions
 
                 continue;
             }
-            $known[$print] ??= ['id' => '', 'course' => null, 'author' => null];
+            $known[$print] ??= ['id' => '', 'version' => '', 'course' => null, 'author' => null];
             $replaced += (int) $replaces;
             // Las que ya dicen quién las hizo no preguntan nada
             $prints = [...$prints, ...array_fill_keys(array_map(fn (array $p): string => hash('sha256', $p['bytes']), array_filter([...$one->pictures, ...array_values($one->media)], fn (array $p): bool => ! isset($p['about']))), true)];
@@ -427,6 +427,12 @@ final readonly class ImportQuestions
             'recall_cards' => array_map(fn (array $c): array => [...$line($c['front'] ?: 'Imagen'), 'to' => $c['back'] ?: 'Imagen'], $content['cards']),
             'timeline' => array_map(fn (array $e): array => [...$line($e['text']), 'to' => (string) $e['year']], $content['events']),
             'build_chart' => array_map(fn (array $b): array => [...$line($b['label']), 'to' => trim(Formula::show((float) $b['value'])." {$content['unit']}")], $content['bars']),
+            'unit_calc' => [$line("{$content['formula']} {$content['unit']}", true)],
+            'compare_docs' => array_map(fn (array $r): array => [...$line("{$r['field']}: {$r['left']}"), 'to' => $r['right']], $content['rows']),
+            'critical_order' => array_map(fn (array $s): array => $line($s['text'].($s['critical'] ? ' (crítico)' : '')), $content['steps']),
+            'priority_order' => array_map(fn (array $c): array => $line($c['text']), $content['cases']),
+            'range_check' => array_map(fn (array $r): array => [...$line(trim("{$r['name']} {$r['case']}")), 'to' => trim(Formula::show((float) $r['value'])." {$r['unit']}")], $content['rows']),
+            'label_image' => array_map(fn (array $s): array => $line($s['name']), $content['spots']),
             default => [],
         };
 
@@ -465,7 +471,7 @@ final readonly class ImportQuestions
      * Las del banco que tienen el mismo enunciado que alguna del archivo, por su huella.
      *
      * @param  list<Found>  $found
-     * @return array<string, array{id: string, course: string|null, author: string|null}>
+     * @return array<string, array{id: string, version: string, course: string|null, author: string|null}>
      */
     private function known(string $bankId, array $found): array
     {
@@ -477,7 +483,7 @@ final readonly class ImportQuestions
         $known = [];
         foreach ($same->chunk(500) as $ids) {
             $rows = $query()->join('question_version_secrets as s', 's.question_version_id', '=', 'v.id')->whereIn('v.id', $ids->all())
-                ->get(['q.id', 'q.created_by', 'b.course_id', 'v.kind', 'v.prompt_json', 's.answer_key_json', 's.distractor_feedback_json', 's.hints_json', 's.explanation_text']);
+                ->get(['q.id', 'v.id as version', 'q.created_by', 'b.course_id', 'v.kind', 'v.prompt_json', 's.answer_key_json', 's.distractor_feedback_json', 's.hints_json', 's.explanation_text']);
             $versions = $rows->map(fn (stdClass $row): array => QuestionStore::decode($row));
             $contents = $versions->map(fn (array $v): array => KindCatalog::get($v['kind'])->form($v['prompt'], $v['secret'], $v['feedback']));
             $alts = $this->images->alts($contents->all());
@@ -485,7 +491,7 @@ final readonly class ImportQuestions
             foreach ($rows as $i => $row) {
                 $version = $versions[$i];
                 $print = self::print($version['kind'], $version['prompt']['stem'], self::described($contents[$i], $alts), array_map(fn (array $f): string => $f['print'] ?? $sums[$f['image']['id']] ?? '', $version['prompt']['figures'] ?? []));
-                $known[$print] = ['id' => $row->id, 'course' => $row->course_id, 'author' => $row->created_by];
+                $known[$print] = ['id' => $row->id, 'version' => $row->version, 'course' => $row->course_id, 'author' => $row->created_by];
             }
         }
 

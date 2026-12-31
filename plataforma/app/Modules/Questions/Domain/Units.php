@@ -26,7 +26,7 @@ final class Units
 
     private const array PREFIXES = ['da' => 10, 'k' => 1e3, 'M' => 1e6, 'G' => 1e9, 'h' => 100, 'd' => 0.1, 'c' => 0.01, 'm' => 1e-3, 'µ' => 1e-6, 'u' => 1e-6, 'n' => 1e-9, 'p' => 1e-12];
 
-    private const array WRITTEN = ["\u{2126}" => 'Ω', 'ohmios' => 'Ω', 'ohmio' => 'Ω', 'ohms' => 'Ω', 'ohm' => 'Ω', "\u{03BC}" => 'µ', 'º' => '°', '²' => '^2', '³' => '^3', '⁻¹' => '^-1', '⁻²' => '^-2', '·' => '*', '⋅' => '*', '×' => '*', '−' => '-', 'seg' => 's', 'hr' => 'h', 'lt' => 'L'];
+    private const array WRITTEN = ["\u{2126}" => 'Ω', 'ohmios' => 'Ω', 'ohmio' => 'Ω', 'ohms' => 'Ω', 'ohm' => 'Ω', "\u{03BC}" => 'µ', 'mcg' => 'µg', 'º' => '°', '²' => '^2', '³' => '^3', '⁻¹' => '^-1', '⁻²' => '^-2', '·' => '*', '⋅' => '*', '×' => '*', '−' => '-', 'seg' => 's', 'hr' => 'h', 'lt' => 'L'];
 
     /** @return array{float, list<int>}|null null si no la conocemos */
     public static function read(string $text): ?array
@@ -47,6 +47,16 @@ final class Units
         [$x, $y] = [self::read($a), self::read($b)];
 
         return $x !== null && $y !== null ? $x[1] === $y[1] : PlainText::same($a, $b, false);
+    }
+
+    /** ¿Es la misma unidad, y no solo una que mide lo mismo? «mL» y «ml» sí; «mL» y «L» no. */
+    public static function alike(string $a, string $b): bool
+    {
+        $tidy = fn (string $text): string => (string) preg_replace(['/[\s\p{Z}]+/u', '/(?<!\p{L})([dcmµ]?)l(?!\p{L})/u'], ['', '$1L'], strtr($text, self::WRITTEN));
+        [$x, $y] = [$tidy($a), $tidy($b)];
+
+        // En las conocidas la mayúscula importa: «Mg» no es «mg»
+        return $x === $y || ((self::read($a) === null || self::read($b) === null) && PlainText::same($x, $y, false, false));
     }
 
     /** Pasa un número de una unidad a otra que mide lo mismo. */

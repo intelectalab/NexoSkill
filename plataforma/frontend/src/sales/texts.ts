@@ -380,7 +380,8 @@ export const texts = {
   price: 'Precio, en soles',
   priceOf: (course: string) => `Precio de «${course}», en soles`,
   offered: 'Se ofrece en el catálogo',
-  featured: 'Destacarlo: va primero en tu página de cursos',
+  public: 'Se muestra en la página pública',
+  featured: 'Destacarlo: va primero en la página pública',
   free: 'Se puede probar gratis',
   freeOption: (n: number) =>
     n === 0 ? 'No' : n === 1 ? 'El primer módulo' : `Los ${String(n)} primeros módulos`,
@@ -429,6 +430,9 @@ export const texts = {
   },
   catalog: {
     title: 'Explorar cursos',
+    forYou: 'Para ti',
+    forYouWhy: (choice: string) => `Porque elegiste ${choice}.`,
+    noInterest: 'Todavía no elijo',
     plans: 'Planes por mes',
     subscribe: 'Suscribirme',
     subscribeTitle: (title: string) => `Suscribirte a «${title}»`,

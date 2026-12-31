@@ -13,7 +13,7 @@ import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
 import { useSubmit } from '../ui/useSubmit';
 import { type AddResult, type Group, groups, type Person } from './api';
-import { useByHand } from './people/ByHand';
+import { useByHand, usePaying } from './people/ByHand';
 import { PersonPicker } from './PersonPicker';
 import { texts } from './texts';
 
@@ -173,14 +173,17 @@ function Members({ group, onClose }: { group: Group; onClose: () => void }) {
   }, [group.id, version]);
 
   // Quien entra a la sección entra a sus cursos, también a los que se pagan por partes
-  const paid = group.courses.filter((c) => c.in_parts);
+  const paid = group.courses.filter((c) => c.in_parts === 'PARTS');
+  const [paying, payFields] = usePaying(
+    group.courses.some((c) => c.in_parts === 'MODULES') ? 'MODULES' : null,
+  );
   const [ask, asking] = useByHand(
     paid[0]?.in_parts,
     paid.length === 1 ? paid[0]?.id : undefined,
     paid.map((c) => c.title),
   );
   const add = useSubmit(async () => {
-    setResult(await groups.add(group.id, { list }));
+    setResult(await groups.add(group.id, { list, ...paying }));
     setList('');
     setVersion((n) => n + 1);
   });
@@ -188,6 +191,7 @@ function Members({ group, onClose }: { group: Group; onClose: () => void }) {
   return (
     <Dialog title={group.name} onClose={onClose}>
       <div className="grid gap-5">
+        {payFields}
         <PersonPicker
           role="STUDENT"
           label={texts.people.search}
@@ -196,7 +200,7 @@ function Members({ group, onClose }: { group: Group; onClose: () => void }) {
           onPick={(p) =>
             ask(
               () =>
-                void groups.add(group.id, { student_ids: [p.id] }).then((r) => {
+                void groups.add(group.id, { student_ids: [p.id], ...paying }).then((r) => {
                   setResult(r);
                   setVersion((n) => n + 1);
                 }),

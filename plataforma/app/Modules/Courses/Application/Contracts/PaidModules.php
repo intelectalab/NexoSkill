@@ -9,9 +9,9 @@ interface PaidModules
 {
     /**
      * Solo los cursos a los que entró pagando por módulos; en los demás, nada se cierra por esto.
-     * rest: ya pagó todo, y con eso se abre también lo que se agregó después de su compra. in_order: además hay que terminar el módulo anterior.
+     * rest: ya pagó todo, y con eso se abre también lo que se agregó después de su compra. part: qué cuota es, 0 el pago inicial. paid: ya la pagó y espera a su fecha. in_order: además hay que terminar el módulo anterior.
      *
-     * @return array<string, array{open: list<string>, waits: array<string, array{on: string, company: bool}>, rest: bool, in_order: bool}> por curso
+     * @return array<string, array{open: list<string>, waits: array<string, array{on: string, company: bool, part: int|null, paid: bool}>, rest: bool, in_order: bool}> por curso
      */
     public function of(string $studentId): array;
 

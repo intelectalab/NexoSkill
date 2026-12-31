@@ -93,7 +93,7 @@ it('cada pago abre su módulo, y pedirlo directo sin pagar no sirve', function (
 
     ($this->as)('luis');
     $sections = $this->school->call('GET', "/learn/courses/$course")->json('data.sections');
-    expect($sections[2]['module'])->toBe(['reason' => 'MODULE', 'at' => '2027-02-28', 'company' => false]);
+    expect($sections[2]['module'])->toBe(['reason' => 'MODULE', 'at' => '2027-02-28', 'company' => false, 'part' => 2, 'paid' => false]);
     $this->school->call('GET', "/learn/courses/$course/items/{$sections[1]['items'][0]['id']}")->assertStatus(423);
     $this->school->call('GET', "/learn/courses/$course/items/{$sections[0]['items'][0]['id']}")->assertOk();
 
@@ -331,7 +331,7 @@ it('la empresa paga un solo cobro por todo su grupo, con quien entra y quien se 
     ($this->pay)($deal['charges'][0]['id'])->assertJsonValidationErrorFor('due');
     expect(($this->open)($course))->toBe(['Bienvenida', 'Módulo 1']);
     ($this->as)('luis');
-    expect($this->school->call('GET', "/learn/courses/$course")->json('data.sections.2.module'))->toBe(['reason' => 'MODULE', 'at' => '2027-02-28', 'company' => true]);
+    expect($this->school->call('GET', "/learn/courses/$course")->json('data.sections.2.module'))->toBe(['reason' => 'MODULE', 'at' => '2027-02-28', 'company' => true, 'part' => null, 'paid' => false]);
     $this->school->call('GET', '/purchases')->assertJsonCount(0, 'data');
 
     // El aviso va a la empresa, no a quien estudia

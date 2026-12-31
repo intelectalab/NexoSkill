@@ -86,8 +86,15 @@ export function Entry({
       {onSale !== null && (
         <p>
           <span className="block font-semibold">{t.seen}</span>
-          {onSale ? t.catalog : say(v.self_enroll ? t.open : t.inside)}.{' '}
-          <span className="text-muted">{t.seenHint}</span>
+          {[
+            v.is_public && t.page,
+            onSale
+              ? t.catalog
+              : (v.self_enroll || !v.is_public) && say(v.self_enroll ? t.open : t.inside),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+          . <span className="text-muted">{t.seenHint}</span>
         </p>
       )}
     </>

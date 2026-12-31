@@ -24,7 +24,7 @@ final readonly class WebPageController
         return new JsonResponse(['data' => [
             ...$this->state(), 'draft' => $this->pages->draft(), 'own_brand' => $this->pages->ownBrand(), 'sells' => $sells,
             // Los cursos y las sedes de verdad, para la vista previa
-            ...($sells ? $this->courses->all(false) : ['courses' => [], 'bundles' => []]),
+            ...$this->courses->all(false),
             'plans' => $sells ? $this->plans->listed() : [], 'campuses' => $this->campuses->all(),
         ]]);
     }

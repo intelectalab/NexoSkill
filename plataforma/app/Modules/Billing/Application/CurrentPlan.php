@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Billing\Application;
 
 use App\Modules\Billing\Application\Contracts\Plan;
+use App\Modules\Billing\Domain\PlanKeys;
 use App\Modules\Billing\Domain\PlanLimit;
 use Illuminate\Support\Facades\DB;
 
@@ -25,6 +26,11 @@ final class CurrentPlan implements Plan
         $cap = self::cap($key);
 
         return $cap === null ? null : max(0, $cap - (int) DB::scalar('select app.plan_used(app.tenant_id(), ?)', [$key]));
+    }
+
+    public function refusal(string $key): ?string
+    {
+        return $this->allows($key) ? null : PlanKeys::sentence($key, 0);
     }
 
     public function demand(string $key): void

@@ -1,13 +1,15 @@
-import { useRef, useState } from 'react';
+import { useContext, useRef, useState } from 'react';
 
-import { type Level, levelOfStudents, looksHere } from '../theme/level';
+import { type Level, levelOfStudents } from '../theme/level';
+import { levelNames } from '../theme/levelNames';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Select } from '../ui/Select';
 import { Sheet } from '../ui/Sheet';
+import { useLoad } from '../ui/useLoad';
 import { type Board, type Prompt, type QuestionInput, questions } from './api';
 import { Player } from './Player';
-import { PlainContext } from './presentation';
+import { FaceContext, PlainContext, type Style } from './presentation';
 import { SAMPLE_FILE, StageContext } from './stage';
 import { texts } from './texts';
 
@@ -37,6 +39,10 @@ export function Preview({
 }) {
   const [round, setRound] = useState(0);
   const [level, setLevel] = useState<Level>(levelOfStudents);
+  // Empieza como lo tiene el cuestionario desde el que se abre
+  const face = useContext(FaceContext);
+  const [style, setStyle] = useState<Style>(face.style);
+  const kept = !visitor && level === 'KINDER';
   const tries = useRef(0);
   // Un juego se vuelve a jugar entero en cada petición: aquí tampoco se guarda nada
   const moves = useRef<{ move: object; at: number }[]>([]);
@@ -45,63 +51,89 @@ export function Preview({
     <Dialog title={title} onClose={onClose} wide>
       <div className="grid gap-6">
         {!visitor && (
-          <Select
-            label={texts.player.seenAs}
-            options={looksHere(level)}
-            value={level}
-            onChange={(e) => setLevel(e.target.value as Level)}
-          />
-        )}
-        <Sheet data-level={visitor ? undefined : level}>
-          <PlainContext value={!visitor && level === 'KINDER'}>
-            <StageContext
-              value={{
-                record: () => Promise.resolve(SAMPLE_FILE),
-                renewAudio: null,
-                voice: transcript ?? text ?? '',
-              }}
-            >
-              <Player
-                key={round}
-                kind={input.kind}
-                prompt={prompt}
-                response={null}
-                result={null}
-                board={board}
-                onMove={async (_, move) => {
-                  const next = [...moves.current, { move, at: Date.now() }];
-                  const played = await ask(input, seed, { moves: next });
-                  moves.current = next;
-                  if (played.board === undefined) throw new Error('Sin tablero');
-                  return { board: played.board, result: played.result };
+          <div className="grid items-start gap-4 sm:grid-cols-2">
+            {!kept && (
+              <Select
+                label={texts.player.seenStyle}
+                hint={texts.player.seenStyleHint}
+                options={texts.face.styles}
+                value={style}
+                onChange={(e) => {
+                  setStyle(e.target.value as Style);
                 }}
-                onCheck={async (response) => {
-                  const { result } = await ask(input, seed, {
-                    response,
-                    try: Math.min(2, tries.current + 1),
-                  });
-                  // Solo cuenta lo que se corrigió: un número mal escrito no gasta el intento
-                  tries.current += 1;
-                  if (result === null) throw new Error('Sin resultado');
-                  return result;
+              />
+            )}
+            <Levels value={level} onChange={setLevel} />
+          </div>
+        )}
+        <Sheet data-level={visitor ? undefined : level} data-face={kept ? 'PLAIN' : style}>
+          <PlainContext value={kept}>
+            <FaceContext value={{ ...face, style }}>
+              <StageContext
+                value={{
+                  record: () => Promise.resolve(SAMPLE_FILE),
+                  renewAudio: null,
+                  voice: transcript ?? text ?? '',
                 }}
               >
-                <Button
-                  look="plain"
-                  className="justify-self-start"
-                  onClick={() => {
-                    tries.current = 0;
-                    moves.current = [];
-                    setRound(round + 1);
+                <Player
+                  key={round}
+                  kind={input.kind}
+                  prompt={prompt}
+                  response={null}
+                  result={null}
+                  board={board}
+                  onMove={async (_, move) => {
+                    const next = [...moves.current, { move, at: Date.now() }];
+                    const played = await ask(input, seed, { moves: next });
+                    moves.current = next;
+                    if (played.board === undefined) throw new Error('Sin tablero');
+                    return { board: played.board, result: played.result };
+                  }}
+                  onCheck={async (response) => {
+                    const { result } = await ask(input, seed, {
+                      response,
+                      try: Math.min(2, tries.current + 1),
+                    });
+                    // Solo cuenta lo que se corrigió: un número mal escrito no gasta el intento
+                    tries.current += 1;
+                    if (result === null) throw new Error('Sin resultado');
+                    return result;
                   }}
                 >
-                  {texts.player.previewAgain}
-                </Button>
-              </Player>
-            </StageContext>
+                  <Button
+                    look="plain"
+                    className="justify-self-start"
+                    onClick={() => {
+                      tries.current = 0;
+                      moves.current = [];
+                      setRound(round + 1);
+                    }}
+                  >
+                    {texts.player.previewAgain}
+                  </Button>
+                </Player>
+              </StageContext>
+            </FaceContext>
           </PlainContext>
         </Sheet>
       </div>
     </Dialog>
+  );
+}
+
+/** Solo los aspectos que se usan: el de la institución y los de sus cursos. Con uno no hay nada que comparar. */
+function Levels({ value, onChange }: { value: Level; onChange: (next: Level) => void }) {
+  const [used] = useLoad(questions.looks, 'looks');
+  const all = [...new Set([levelOfStudents(), ...(used ?? [])])];
+  if (all.length < 2) return null;
+  return (
+    <Select
+      label={texts.player.seenAs}
+      hint={texts.player.seenAsHint}
+      options={Object.fromEntries(all.map((level) => [level, levelNames[level]]))}
+      value={value}
+      onChange={(e) => onChange(e.target.value as Level)}
+    />
   );
 }

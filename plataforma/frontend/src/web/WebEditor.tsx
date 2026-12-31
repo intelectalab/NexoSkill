@@ -14,6 +14,7 @@ import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
 import { Switch } from '../ui/Switch';
 import { HistoryButtons, useHistory } from '../ui/live/History';
+import { SaveState } from '../ui/SaveState';
 import { useAutosave } from '../ui/useAutosave';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
@@ -135,7 +136,7 @@ function Editor({
   const missing = KINDS.filter(
     (kind) =>
       (!ONCE.includes(kind) || page.sections.every((s) => s.kind !== kind)) &&
-      (!['COURSES', 'PLANS', 'ASK'].includes(kind) || setup.sells),
+      (!['PLANS', 'ASK'].includes(kind) || setup.sells),
   );
   const edit = (id: string) => {
     setChosen(id);
@@ -327,7 +328,7 @@ function Editor({
                     key={section.id}
                     section={section}
                     images={own}
-                    sells={setup.sells}
+                    sells={setup.sells || setup.courses.length > 0}
                     error={(field) => fields[`sections.${String(at)}.${field}`]}
                     onChange={(next) =>
                       setSections(
@@ -354,11 +355,8 @@ function Editor({
             <h2 className="text-lg font-bold">{t.whole}</h2>
             <WholePage page={page} own={own} fields={fields} onChange={change} />
           </section>
-          <p role="status" className={problems ? 'text-bad font-semibold' : 'text-muted min-h-6'}>
-            {problems
-              ? t.wrong
-              : { idle: '', saving: t.saving, saved: t.saved, failed: '' }[autosave.state]}
-          </p>
+          {/* Por qué falló ya se dice arriba */}
+          <SaveState auto={{ ...autosave, message: null }} idle="" saved={t.saved} all={t.saved} />
         </div>
 
         <section aria-label={t.preview} className="min-w-0 max-xl:order-first">

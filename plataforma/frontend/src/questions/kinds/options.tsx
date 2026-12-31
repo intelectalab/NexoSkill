@@ -1,11 +1,10 @@
-import { CheckSquare, CircleDot } from 'lucide-react';
-import { type ReactNode, useContext, useId } from 'react';
+import { Check as Mark, CheckSquare, CircleDot } from 'lucide-react';
+import { type ReactNode, useId } from 'react';
 
 import { Check } from '../../ui/Check';
 import { Field } from '../../ui/Field';
 import { WithFormulas } from '../../ui/RichText';
-import { ChildContext } from '../../theme/child';
-import { type Look, lookOf, PlainContext } from '../presentation';
+import { columnsOf, type Look, lookOf, toneOf, useFace } from '../presentation';
 import { texts } from '../texts';
 import { type Chip, define, removeAt, replaceAt, textOf } from './define';
 import { Rows } from './rows';
@@ -174,21 +173,34 @@ export function OptionsAnswer({
   look?: Look;
 }) {
   const name = useId();
-  const kept = useContext(PlainContext);
-  const child = useContext(ChildContext);
-  const tiles = look === 'GRID' && !kept && !child;
+  const face = useFace(look);
+  const tall = face.look === 'TILES';
+  const long = lookOf('single', prompt) === 'LIST';
   return (
     <fieldset
       disabled={disabled}
-      className={`grid gap-3 ${tiles ? 'grid-cols-[repeat(auto-fit,minmax(11rem,1fr))]' : ''}`}
+      className={`grid gap-3 ${columnsOf(face.look, prompt.options.length, long)}`}
     >
       <legend className="text-muted mb-1">{legend}</legend>
       {prompt.options.map((o, i) => {
         const out = discarded.includes(o.id);
+        const tone = toneOf(face.style, i);
+        const dim =
+          face.style === 'INTENSE' && (out || (disabled && !chosen.includes(o.id)))
+            ? 'opacity-60'
+            : '';
+        const size = tall
+          ? 'relative min-h-32 flex-col justify-center p-4 text-center text-lg sm:text-xl'
+          : `min-h-14 px-4 py-3 ${face.style === 'INTENSE' ? 'text-lg' : ''}`;
+        const color = !out
+          ? ''
+          : face.style === 'INTENSE'
+            ? 'line-through'
+            : 'text-muted line-through';
         return (
           <label
             key={o.id}
-            className={`border-line has-checked:border-brand-ink has-checked:bg-soft has-focus-visible:outline-brand-ink flex min-h-14 items-center gap-3 rounded-xl border-2 px-4 py-3 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 ${out ? 'text-muted line-through' : disabled ? '' : 'hover:border-brand-ink cursor-pointer'}`}
+            className={`has-focus-visible:outline-brand-ink flex items-center gap-3 rounded-xl border-2 has-focus-visible:outline-2 has-focus-visible:outline-offset-4 ${tone.box} ${size} ${color} ${dim} ${out || disabled ? '' : face.style === 'PLAIN' ? 'hover:border-brand-ink cursor-pointer' : 'cursor-pointer'}`}
           >
             <input
               type={many ? 'checkbox' : 'radio'}
@@ -200,13 +212,20 @@ export function OptionsAnswer({
             />
             <span
               aria-hidden="true"
-              className={`border-muted peer-checked:bg-brand peer-checked:text-on-brand peer-checked:border-transparent grid size-9 shrink-0 place-items-center border-2 font-bold ${(kept || child) && !many ? 'rounded-full' : 'rounded-lg'}`}
+              className={`grid shrink-0 place-items-center font-bold ${tall ? 'size-11 text-xl' : 'size-9'} ${tone.badge} ${face.kept && !many ? 'rounded-full' : 'rounded-lg'}`}
             >
               {String.fromCharCode(65 + i)}
             </span>
             <span className="min-w-0 overflow-x-auto break-words">
               <WithFormulas text={o.text} />
             </span>
+            {face.style !== 'PLAIN' && (
+              <Mark
+                aria-hidden="true"
+                strokeWidth={3}
+                className={`hidden size-6 shrink-0 peer-checked:block ${tall ? 'absolute top-2 right-2' : 'ml-auto'}`}
+              />
+            )}
             {out && <span className="sr-only">{t.discarded}</span>}
           </label>
         );

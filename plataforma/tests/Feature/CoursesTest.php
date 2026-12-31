@@ -250,7 +250,8 @@ it('solo el administrador gestiona secciones y elige docentes', function (): voi
     $this->school->call('DELETE', '/session');
     $this->school->asAdmin();
     $other = $this->school->person('TEACHER', 'otro@ejemplo.test');
-    $this->school->call('PUT', "/courses/$course/teachers", ['teacher_ids' => [$other, $this->ana]])->assertNoContent();
+    $this->school->call('PUT', "/courses/$course/teachers", ['teacher_ids' => [$other, $this->ana]])->assertUnprocessable()->assertJsonPath('code', 'NEEDS_ROLE');
+    $this->school->call('PUT', "/courses/$course/teachers", ['teacher_ids' => [$other]])->assertNoContent();
     expect(collect($this->school->call('GET', "/courses/$course")->json('data.teachers'))->pluck('email')->all())->toBe(['otro@ejemplo.test']);
 });
 

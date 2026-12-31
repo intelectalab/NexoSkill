@@ -77,11 +77,11 @@ final readonly class Receivables
         return DB::table('sales_company_charges')->where('id', $id)->exists();
     }
 
-    /** Una compra en cuotas que nunca empezó a pagarse no es deuda; un cobro de una empresa, sí. */
+    /** Una compra en cuotas que nunca empezó a pagarse no es deuda; la de quien matricularon a mano y un cobro de una empresa, sí. */
     private static function dues(): Builder
     {
         return DB::table('sales_orders as o')->where('o.parts', '>', 1)->whereIn('o.status', ['PENDING', 'REVIEW', 'PAID'])
-            ->whereExists(fn (Builder $q) => $q->from('sales_orders as p')->whereColumn('p.plan_id', 'o.plan_id')->where('p.status', 'PAID'))
+            ->where(fn (Builder $w) => $w->where('o.by_hand', true)->orWhereExists(fn (Builder $q) => $q->from('sales_orders as p')->whereColumn('p.plan_id', 'o.plan_id')->where('p.status', 'PAID')))
             ->selectRaw("o.id, o.student_id, null::uuid as company_id, null::text as company, coalesce(o.bundle_title, (select string_agg(i.title, ', ' order by i.title) from sales_order_items i where i.order_id = o.id)) as title, o.kind, o.part, o.parts, o.total::numeric as total, o.due_on, o.status, o.paid_at, o.reminded_on, o.method")
             ->unionAll(DB::table('sales_company_dues as d')->join('sales_companies as c', 'c.id', '=', 'd.company_id')->whereNotNull('d.charge_id')->where('d.total', '>', 0)->whereIn('d.status', ['PENDING', 'PAID'])
                 ->selectRaw("d.charge_id, null::uuid, d.company_id, c.name, d.title, 'COMPANY', d.part, d.parts, d.total::numeric, d.due_on, d.status, d.paid_at, d.reminded_on, d.method"));

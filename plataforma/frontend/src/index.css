@@ -54,6 +54,14 @@
   /* El lapicero rojo: solo para corregir */
   --color-pen: light-dark(#c41e30, #ff9d9d);
 
+  --color-opt-1: light-dark(#1d5fc4, #8ab8ff);
+  --color-opt-2: light-dark(#7a3fc0, #c9a5ff);
+  --color-opt-3: light-dark(#0b6e82, #6fd3e3);
+  --color-opt-4: light-dark(#9a5b00, #f0bd62);
+  --color-opt-5: light-dark(#a3258a, #f59be0);
+  --color-opt-6: light-dark(#4a5a78, #b3c2dc);
+  --color-on-opt: light-dark(#ffffff, #14181d);
+  --color-show: #2a1a66;
   --color-world-1: #b8283d;
   --color-world-2: #1b57ad;
   --color-world-3: #965200;
@@ -607,6 +615,23 @@
 @utility animate-kid-fall {
   animation: kid-fall 2.6s linear infinite;
 }
+/* El veredicto a pantalla completa: entra y crece su marca. Sin movimiento para quien lo pidió, por la regla de arriba */
+@utility animate-verdict {
+  animation: verdict 0.25s ease-out;
+}
+@utility animate-verdict-mark {
+  animation: verdict-mark 0.5s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+@keyframes verdict {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes verdict-mark {
+  from {
+    transform: scale(0.3);
+  }
+}
 @keyframes kid-beat {
   50% {
     scale: 1.07;
@@ -1070,4 +1095,12 @@ select:not([multiple]) {
     right 0.95rem center;
   background-size: 0.36rem 0.36rem;
   background-repeat: no-repeat;
+}
+
+/* «Vivo intenso»: el fondo de color ocupa toda la caja, y lo de adentro usa los colores de noche. Fuera de las capas, para pesar más que el fondo de la caja */
+[data-face='INTENSE'] {
+  color-scheme: dark;
+  background: var(--color-show);
+  border-color: transparent;
+  color: var(--color-ink);
 }

@@ -1,6 +1,8 @@
 import { asApiError, request } from '../http';
 import { hrefOf } from '../router';
+import type { Level as Aspect } from '../theme/palette';
 import type { Image } from './images';
+import type { Layout, Style } from './presentation';
 
 export type Level = 1 | 2 | 3 | 4 | 5;
 export type Status = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
@@ -209,6 +211,8 @@ export interface ActivityState {
   stars?: number | null;
   /** Con qué porcentaje se completa, si pide una nota. */
   needed?: number | null;
+  layout?: Layout;
+  style?: Style;
   questions: ActivityQuestion[];
 }
 
@@ -449,6 +453,23 @@ export const questions = {
     request<Data<Exported>>(
       'GET',
       `/banks/${bank}/export?${queryOf({ ...filter, page: 1 }).toString()}&format=${format}${from > 0 ? `&from=${String(from)}` : ''}`,
+    ).then(data),
+  /** Los aspectos que tiene puesto algún curso. */
+  looks: (signal: AbortSignal) =>
+    request<Data<Aspect[]>>('GET', '/course-looks', { signal }).then(data),
+  /** Lo que dicen las opciones de las elegidas, sin decir cuál es la correcta. */
+  options: (course: string, question_ids: string[], signal: AbortSignal) =>
+    request<Data<{ kind: string; options: { text: string }[] }[]>>(
+      'POST',
+      `/courses/${course}/question-options`,
+      { body: { question_ids }, signal },
+    ).then(data),
+  /** Cuáles caben en Excel y cuáles no trae el plan, con el motivo. */
+  kinds: (signal: AbortSignal) =>
+    request<Data<{ sheet: string[]; locked: Partial<Record<string, string>> }>>(
+      'GET',
+      '/questions/kinds',
+      { signal },
     ).then(data),
   /** Qué campos lleva un tipo y qué se comprueba en ellos. */
   kindRules: (kind: string) =>

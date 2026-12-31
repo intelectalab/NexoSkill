@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 
 import { asApiError } from '../../http';
 import { useMay } from '../../permissions';
@@ -13,7 +13,7 @@ import { Status } from '../../ui/Status';
 import { Switch } from '../../ui/Switch';
 import { useLoad } from '../../ui/useLoad';
 import { useSubmit } from '../../ui/useSubmit';
-import { courses, type Draft, groups as allGroups, type InParts } from '../api';
+import { courses, type Draft, groups as allGroups, type InParts, type Paying } from '../api';
 import { texts } from '../texts';
 import { useByHand } from './ByHand';
 import { peopleTexts } from './texts';
@@ -54,8 +54,9 @@ export function Ways({
   const saveKey = useSubmit(async () =>
     onChange(await courses.settings(course.id, { enroll_key: key.trim() || null })),
   );
+  const paid = useRef<Paying>({});
   const link = useSubmit(async () => {
-    const { added } = await courses.linkGroup(course.id, group);
+    const { added } = await courses.linkGroup(course.id, group, paid.current);
     setGroup('');
     onLinked(added);
   });
@@ -176,7 +177,10 @@ export function Ways({
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
-                    ask(link.run);
+                    ask((paying) => {
+                      paid.current = paying;
+                      link.run();
+                    });
                   }}
                   noValidate
                   className="flex max-w-xl flex-wrap items-end gap-3"
@@ -190,7 +194,13 @@ export function Ways({
                       }}
                       value={group}
                       onChange={(e) => setGroup(e.target.value)}
-                      error={link.fields.group_id ?? link.fields.seats ?? link.message ?? undefined}
+                      error={
+                        link.fields.group_id ??
+                        link.fields.seats ??
+                        link.fields.order ??
+                        link.message ??
+                        undefined
+                      }
                     />
                   </div>
                   <Button type="submit" look="plain" disabled={link.busy || group === ''}>

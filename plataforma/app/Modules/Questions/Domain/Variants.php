@@ -20,7 +20,7 @@ final class Variants
     private const int MAX_TRIES = 3000;
 
     /**
-     * @param  list<array{name: string, from: float, to: float, step: float}>  $variables
+     * @param  list<array{name: string, from: float, to: float, step: float, values?: non-empty-list<float>}>  $variables  con «values», toma uno de esos
      * @param  string  $rules  separadas por punto y coma: «b > a; a != 0»
      * @return list<Values> una sola, vacía, si no hay variables
      *
@@ -32,7 +32,7 @@ final class Variants
             return [[]];
         }
         $rules = self::rules($rules, array_column($variables, 'name'));
-        $counts = array_map(fn (array $v): int => 1 + (int) floor(($v['to'] - $v['from']) / $v['step'] + 1e-9), $variables);
+        $counts = array_map(fn (array $v): int => isset($v['values']) ? count($v['values']) : 1 + (int) floor(($v['to'] - $v['from']) / $v['step'] + 1e-9), $variables);
         $total = (int) min(array_product($counts), PHP_INT_MAX);
         $random = $ids->random();
         // Si son pocas se prueban todas, en desorden; si son muchas, al azar
@@ -45,7 +45,7 @@ final class Variants
             foreach ($variables as $i => $v) {
                 $step = $order === null ? $random->getInt(0, $counts[$i] - 1) : $left % $counts[$i];
                 $left = intdiv($left, $counts[$i]);
-                $row[$v['name']] = round($v['from'] + $step * $v['step'], 10);
+                $row[$v['name']] = $v['values'][$step] ?? round($v['from'] + $step * $v['step'], 10);
             }
             if (array_all($rules, fn (\Closure $rule): bool => $rule($row))) {
                 $rows[json_encode($row, JSON_THROW_ON_ERROR)] = $row;

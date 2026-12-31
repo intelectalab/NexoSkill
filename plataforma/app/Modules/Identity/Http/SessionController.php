@@ -6,6 +6,7 @@ namespace App\Modules\Identity\Http;
 
 use App\Modules\Billing\Application\Contracts\Plan;
 use App\Modules\Courses\Application\Contracts\ChildClassrooms;
+use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Identity\Application\Contracts\Guardianship;
 use App\Modules\Identity\Application\PersonAccess;
 use App\Modules\Identity\Application\SendForgottenPassword;
@@ -29,6 +30,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 final readonly class SessionController
@@ -135,6 +137,32 @@ final readonly class SessionController
         RateLimiter::clear($limit);
 
         return $this->enter($request, $this->people->byId($person->id) ?? $person);
+    }
+
+    /** Quien tiene dos roles pasa de uno al otro. Solo entre los que ya tiene. */
+    public function turn(Request $request): JsonResponse
+    {
+        $request->validate(['role' => ['required', Rule::enum(Role::class)]]);
+        if ($this->signedIn->get($request->session()) === null) {
+            return new JsonResponse(['code' => 'UNAUTHENTICATED', 'message' => 'Ingresa de nuevo.'], 401);
+        }
+        $person = $this->signedIn->turn($request->session(), Role::from($request->string('role')->value()));
+
+        return $person === null
+            ? new JsonResponse(['code' => 'FORBIDDEN', 'message' => 'Tu cuenta no tiene ese rol.'], 403)
+            : new JsonResponse(['data' => $this->present($request, $person)]);
+    }
+
+    /** Los cursos que dicta y los que lleva quien hace las dos cosas. */
+    public function places(Request $request, CourseDirectory $courses): JsonResponse
+    {
+        $person = Authenticate::person($request);
+        $list = fn (array $titles): array => array_map(fn (string $id, string $title): array => ['id' => $id, 'title' => $title], array_keys($titles), array_values($titles));
+
+        return new JsonResponse(['data' => $this->context->elevate(fn (): array => [
+            'teaches' => $person->has(Role::Teacher) || $person->has(Role::Administrator) ? $list($courses->taught($person->id)) : [],
+            'studies' => $person->has(Role::Student) ? $list($courses->attended($person->id)) : [],
+        ])]);
     }
 
     public function destroy(Request $request): JsonResponse
@@ -472,7 +500,7 @@ final readonly class SessionController
 
     private function validatePassword(Request $request, Person $person): void
     {
-        $min = $person->role->minPasswordLength();
+        $min = $person->minPasswordLength();
         $request->validate(['password' => ['required', 'string', "min:$min", 'max:255']], ['password.*' => "Usa $min letras o números como mínimo."]);
         if (WeakPassword::is($request->string('password')->value(), $this->people->known($person))) {
             throw ValidationException::withMessages(['password' => 'Esa contraseña es muy fácil de adivinar. Elige otra.']);
@@ -529,7 +557,7 @@ final readonly class SessionController
     /** @return array{first_name: string, min_password: int} */
     private static function welcome(Person $person): array
     {
-        return ['first_name' => $person->firstName, 'min_password' => $person->role->minPasswordLength()];
+        return ['first_name' => $person->firstName, 'min_password' => $person->minPasswordLength()];
     }
 
     /** @return array{id: string, first_name: string, last_name: string, email: string|null, visit: array{until: string|null}|null} */
@@ -551,12 +579,14 @@ final readonly class SessionController
             // Quien mira para ayudar no es esa persona: se usa su menú, no su nombre
             ...$this->describe($person, $visit),
             // Los niños ven otra pantalla. Quien toca su dibujo siempre es uno
-            'child' => $entrance !== null || ($person->role === Role::Student && $this->classrooms->isChild($person->id)),
+            'child' => $entrance !== null || ($person->role === Role::Student && ! $person->hasSeveralRoles() && $this->classrooms->isChild($person->id)),
             'drawing' => $drawing, 'entrance' => $entrance,
-            'role' => $person->role->value, 'min_password' => $person->role->minPasswordLength(),
+            'role' => $person->role->value, 'min_password' => $person->minPasswordLength(),
             'guest' => SignedInPerson::asGuest($request->session()),
             'moodle' => SignedInPerson::fromMoodle($request->session()),
             'role_name' => $person->roleName, 'permissions' => $person->permissions,
+            // Solo quien tiene dos los recibe: los demás no ven ninguna diferencia
+            ...($person->hasSeveralRoles() ? ['roles' => array_map(fn (array $r): array => ['role' => $r['role']->value, 'name' => $r['name'], 'permissions' => $r['permissions']], $person->roles)] : []),
         ];
     }
 }

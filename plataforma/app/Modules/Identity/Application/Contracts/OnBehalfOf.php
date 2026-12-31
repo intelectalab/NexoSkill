@@ -18,4 +18,14 @@ interface OnBehalfOf
      * @return T|null null si su cuenta ya no puede entrar
      */
     public function run(string $userId, Closure $callback): mixed;
+
+    /**
+     * Lo mismo, una vez con cada uno de sus roles: quien enseña en un curso y estudia en otro necesita los dos.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $callback
+     * @return list<T>|null null si su cuenta ya no puede entrar
+     */
+    public function runWithEachRole(string $userId, Closure $callback): ?array;
 }

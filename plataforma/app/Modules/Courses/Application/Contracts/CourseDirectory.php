@@ -46,6 +46,13 @@ interface CourseDirectory
     public function quizQuestions(): array;
 
     /**
+     * Lo que a esa persona le toman, o le pueden tomar, en los cursos que estudia: preguntas elegidas y categorías de donde salen al azar.
+     *
+     * @return array{questions: list<string>, topics: list<string>}
+     */
+    public function examsOf(string $studentId): array;
+
+    /**
      * Los temas que esos cursos mandan a practicar, según lo publicado.
      *
      * @param  list<string>  $courseIds

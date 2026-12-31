@@ -12,7 +12,7 @@ import { useSubmit } from '../../ui/useSubmit';
 import { type AddResult, courses, type CourseRole, type InParts } from '../api';
 import { PersonPicker } from '../PersonPicker';
 import { texts } from '../texts';
-import { useByHand } from './ByHand';
+import { useByHand, usePaying } from './ByHand';
 import { type Period, PeriodFields } from './DatesDialog';
 import { peopleTexts as t } from './texts';
 
@@ -33,7 +33,7 @@ export function AddPeople({
   staff: boolean;
   students: boolean;
   inside: string[];
-  /** Se paga por partes: antes de matricular a mano se avisa. */
+  /** Se paga por partes: en cuotas se avisa que entra sin pagar; por módulos se elige cómo paga. */
   inParts?: InParts | undefined;
   onAdded: (result: AddResult) => void;
   onClose: () => void;
@@ -48,14 +48,16 @@ export function AddPeople({
   const [added, setAdded] = useState<string[]>([]);
   const [list, setList] = useState('');
   const dates = { starts_on: period.starts_on || null, ends_on: period.ends_on || null };
+  // Por módulos se elige aquí mismo; en cuotas, se avisa
+  const [ask, asking] = useByHand(inParts === 'MODULES' ? null : inParts, courseId);
+  const [paying, payFields] = usePaying(inParts);
   const paste = useSubmit(async () => {
     setErrors({});
-    onAdded(await courses.enroll(courseId, { list, ...dates }));
+    onAdded(await courses.enroll(courseId, { list, ...dates, ...paying }));
     onClose();
   });
-  const [ask, asking] = useByHand(inParts, courseId);
   const wrong = { ...errors, ...paste.fields };
-  const problem = wrong.problem ?? wrong.seats ?? paste.message;
+  const problem = wrong.problem ?? wrong.seats ?? wrong.order ?? wrong.method ?? paste.message;
   return (
     <Dialog title={t.add} onClose={onClose}>
       <div className="grid gap-5">
@@ -71,6 +73,7 @@ export function AddPeople({
             <p className="text-muted">{say(t.rolesAre[role])}</p>
           </div>
         )}
+        {role === 'STUDENT' && payFields}
         {problem && <Notice>{problem}</Notice>}
         <PersonPicker
           key={role === 'STUDENT' ? 'STUDENT' : 'TEACHER'}
@@ -82,7 +85,7 @@ export function AddPeople({
             setErrors({});
             const add = () =>
               (role === 'STUDENT'
-                ? courses.enroll(courseId, { student_ids: [p.id], ...dates })
+                ? courses.enroll(courseId, { student_ids: [p.id], ...dates, ...paying })
                 : courses
                     .setStaff(courseId, p.id, role)
                     .then((): AddResult => ({ added: 0, unknown: [] }))

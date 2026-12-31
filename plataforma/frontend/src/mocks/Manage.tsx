@@ -4,6 +4,8 @@ import { useState } from 'react';
 
 import { when } from '../dates';
 import { asApiError } from '../http';
+import { HowToButton } from '../institution/HowTo';
+import { toolGuides } from '../institution/itemGuides';
 import { card, Quiet, Tag } from '../participation/common';
 import { useMay } from '../permissions';
 import { Button } from '../ui/Button';
@@ -130,7 +132,10 @@ function List({
     <>
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="grid flex-1 basis-72 gap-1">
-          <h2 className="text-2xl font-bold">{t.title}</h2>
+          <div className="flex flex-wrap items-center gap-x-3">
+            <h2 className="text-2xl font-bold">{t.title}</h2>
+            <HowToButton guide={toolGuides.mocks} name={texts.title} />
+          </div>
           <p className="text-muted max-w-[60ch]">{canCreate ? t.about : t.noTopics}</p>
         </div>
         {add}

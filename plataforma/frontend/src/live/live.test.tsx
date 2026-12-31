@@ -291,15 +291,17 @@ it('el docente la abre eligiendo de dónde salen las preguntas', async () => {
   };
   render(<StartButton course="c" />);
   await userEvent.click(screen.getByRole('button', { name: 'Partida en vivo' }));
-  const from = await screen.findByLabelText('Preguntas de');
-  await userEvent.selectOptions(from, 'topic:t1');
+  const topic = await screen.findByLabelText('Capitales (8 preguntas)');
+  await userEvent.click(topic);
   expect(screen.getByLabelText('Cuántas preguntas')).toBeInTheDocument();
-  await userEvent.selectOptions(from, 'quiz:q1');
+  await userEvent.click(topic);
+  await userEvent.click(screen.getByLabelText('Repaso (2 preguntas)'));
+  // Un cuestionario solo va entero
   expect(screen.queryByLabelText('Cuántas preguntas')).toBeNull();
   expect(screen.getByText(/Entran 2 de 3 preguntas/)).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Abrir la partida' }));
   await waitFor(() => expect(location.pathname).toBe('/cursos/c/en-vivo/g'));
-  expect(calls.at(-1)?.body).toEqual({ quiz: 'q1', count: 10, seconds: 20 });
+  expect(calls.at(-1)?.body).toEqual({ quizzes: ['q1'], topics: [], count: 10, seconds: 20 });
 });
 
 it('el alumno entra desde el aviso de su curso o con el código', async () => {

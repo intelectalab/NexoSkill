@@ -3,9 +3,19 @@ import { request } from '../http';
 import type { ActivityQuestion, Result } from '../questions/api';
 import type { Picked } from '../questions/QuestionPicker';
 
-export type SharedType = 'FORUM' | 'WALL' | 'CHOICE' | 'SURVEY' | 'GLOSSARY' | 'VIDEO' | 'LIVE';
+export type SharedType =
+  'FORUM' | 'WALL' | 'CHOICE' | 'SURVEY' | 'GLOSSARY' | 'VIDEO' | 'LIVE' | 'GAME';
 
-const sharedTypes: string[] = ['FORUM', 'WALL', 'CHOICE', 'SURVEY', 'GLOSSARY', 'VIDEO', 'LIVE'];
+const sharedTypes: string[] = [
+  'FORUM',
+  'WALL',
+  'CHOICE',
+  'SURVEY',
+  'GLOSSARY',
+  'VIDEO',
+  'LIVE',
+  'GAME',
+];
 export const isShared = (type: string): type is SharedType => sharedTypes.includes(type);
 
 export interface VideoSource {
@@ -91,6 +101,8 @@ export interface SharedSettings {
     /** Qué se puede publicar. */
     accepts?: WallAccepts;
     columns?: { id?: string; label: string }[];
+    /** Quién pasa una publicación a otra columna. */
+    move?: 'TEACHER' | 'AUTHOR';
   };
   GLOSSARY: {
     text: string;
@@ -137,6 +149,8 @@ export interface SharedSettings {
     recording_url: string | null;
     cancelled: boolean;
   };
+  /** Las preguntas se eligen al abrirla. */
+  GAME: { text: string };
 }
 export type AnySettings = SharedSettings[SharedType];
 
@@ -213,6 +227,8 @@ export interface WallState {
   review: boolean;
   accepts?: WallAccepts;
   columns?: { id: string; label: string }[];
+  /** Cuáles puede pasar a otra columna: todas, las suyas o ninguna. */
+  can_move?: 'ALL' | 'OWN' | 'NONE';
   likes?: boolean;
   comments?: boolean;
   open: boolean;

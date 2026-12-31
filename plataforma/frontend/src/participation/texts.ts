@@ -81,6 +81,10 @@ export const texts = {
     emptyClosed: 'No se publicó nada.',
     deleteTitle: '¿Quitar esta publicación?',
     deleteDetail: 'Se borra para todos y no se puede recuperar.',
+    move: 'Mover a',
+    moveOne: (what: string) => `Mover a otra columna: ${what}`,
+    file: 'publicación con archivo',
+    moved: (column: string) => `Listo: pasó a «${column}».`,
   },
   comments: {
     title: 'Comentarios',
@@ -243,6 +247,10 @@ export const texts = {
     columnsHint: 'Para ordenar lo que publican. Sin columnas, todo va junto.',
     column: (n: number) => `Columna ${String(n)}`,
     addColumn: 'Añadir columna',
+    move: 'Cada alumno también puede mover lo suyo de columna',
+    moveHint: 'Si no, solo lo mueves tú.',
+    gameNote:
+      'Las preguntas las eliges al abrir la partida. Queda hecha para quien responde; a quien faltó se la marcas tú.',
     social: 'Permitir comentarios y me gusta',
     accepts: 'Qué se puede publicar',
     acceptsKinds: {

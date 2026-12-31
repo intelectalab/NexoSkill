@@ -167,7 +167,7 @@ it('Google y quien comparte el enlace reciben su título y su imagen, sin poder 
 
         // El enlace de un curso se presenta con su nombre y su portada
         ($this->as)('admin');
-        $made = $this->school->call('POST', '/courses', ['title' => 'Costura <b>', 'summary' => 'Aprende a **coser**.'])->json('data');
+        $made = $this->school->call('POST', '/courses', ['title' => 'Costura <b>', 'summary' => 'Aprende a **coser**.', 'is_public' => true])->json('data');
         $this->school->call('POST', "/courses/{$made['id']}/items", ['section_id' => $made['sections'][0]['id'], 'type' => 'TEXT', 'title' => 'Uno', 'text' => 'x'])->assertCreated();
         $photo = $this->school->picture(School::db()->table('users')->where('tenant_id', $this->school->tenant)->value('id'));
         $this->school->call('PUT', "/courses/{$made['id']}/cover", ['cover' => ['background' => 'white', 'image' => ['id' => $photo, 'ratio' => 1.6], 'elements' => []]])->assertOk();

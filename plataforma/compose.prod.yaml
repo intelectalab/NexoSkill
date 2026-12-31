@@ -66,6 +66,12 @@ x-app: &app
     AI_API_KEY: ${AI_API_KEY-}
     AI_MODEL: ${AI_MODEL:-claude-sonnet-5-6}
     AI_CHECK_MODEL: ${AI_CHECK_MODEL:-claude-opus-5-6}
+    # De quién es esa llave: anthropic, openai o deepseek
+    AI_PROVIDER: ${AI_PROVIDER-}
+    OPENAI_MODEL: ${OPENAI_MODEL-}
+    OPENAI_CHECK_MODEL: ${OPENAI_CHECK_MODEL-}
+    DEEPSEEK_MODEL: ${DEEPSEEK_MODEL-}
+    DEEPSEEK_CHECK_MODEL: ${DEEPSEEK_CHECK_MODEL-}
     # Vacías, nadie ve «Entrar con Google»
     FREE_IMAGES_AGENT: ${FREE_IMAGES_AGENT-}
     OPENVERSE_CLIENT_ID: ${OPENVERSE_CLIENT_ID-}

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Identity\Application;
 
 use App\Modules\Billing\Application\Contracts\Plan;
+use App\Modules\Courses\Application\Contracts\HandPay;
 use App\Modules\Courses\Application\Contracts\Placement;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Identity\Application\Contracts\OwnFields;
@@ -25,18 +26,22 @@ final readonly class ImportStudents implements StudentIntake
      * Quien ya tiene cuenta y trae sección o curso no se repite: solo se le matricula.
      *
      * @param  bool  $onlyFit  si no caben todos en el plan, los primeros que quepan
-     * @param  bool  $free  ya se sabe que en un curso que se paga por partes entran sin pagar
+     * @param  bool  $free  ya se sabe que en un curso que se paga en cuotas entran sin pagar
+     * @param  HandPay|null  $pay  cómo pagan en un curso por módulos; null: falta elegirlo
      * @return array{created: int, known: int, sections: list<array{name: string, added: int, created: bool}>, courses: list<array{title: string, added: int}>, errors: list<array{row: int, name: string, message: string}>, keys: list<array{name: string, code: string|null, key: string}>}
      */
-    public function __invoke(string $path, string $extension, bool $onlyFit = false, bool $free = false): array
+    public function __invoke(string $path, string $extension, bool $onlyFit = false, bool $free = false, ?HandPay $pay = null): array
     {
         $rows = $this->sheet->read($path, $extension, array_column($this->own->all('PERSON'), 'name', 'id'), birth: $this->people->asksBirthDate());
 
-        return DB::transaction(function () use ($rows, $onlyFit, $free): array {
+        return DB::transaction(function () use ($rows, $onlyFit, $free, $pay): array {
             $asked = array_filter(array_map(fn (array $r): array => ['section' => self::tidy($r['section'] ?? ''), 'course' => trim($r['course'] ?? '')], $rows),
                 fn (array $a): bool => $a['section'] !== '' || $a['course'] !== '');
-            if (! $free && ($sold = $this->placement->inParts($asked)) !== []) {
-                throw new ListEntersFree($sold);
+            $sold = $this->placement->inParts($asked);
+            $titles = fn (string $how): array => array_column(array_filter($sold, fn (array $c): bool => $c['how'] === $how), 'title');
+            [$parts, $modules] = [$free ? [] : $titles('PARTS'), $pay === null ? $titles('MODULES') : []];
+            if ($parts !== [] || $modules !== []) {
+                throw new ListEntersFree($parts, $modules);
             }
             $problems = $this->refused($asked);
             [$known, $others] = $this->known(array_intersect_key($rows, $asked), sameName: true);
@@ -60,7 +65,7 @@ final readonly class ImportStudents implements StudentIntake
             }
 
             $new = $this->create($good, $errors, $onlyFit);
-            $placed = $this->placement->place($asked, array_intersect_key($known + $new['ids'], $asked));
+            $placed = $this->placement->place($asked, array_intersect_key($known + $new['ids'], $asked), $pay ?? new HandPay);
 
             return ['created' => count($new['ids']), 'known' => count(array_unique($known)), ...$placed, 'errors' => $new['errors'], 'keys' => $new['keys']];
         });
@@ -171,7 +176,7 @@ final readonly class ImportStudents implements StudentIntake
                 }
 
                 if (isset($taken[$value])) {
-                    $errors[$number] = self::error($number, $clean, "$label ya lo usa otra persona de la institución.");
+                    $errors[$number] = self::error($number, $clean, "$label ya lo usa otra persona de la institución.".($field === 'email' ? ' Si es la misma, dale el rol de alumno en su ficha.' : ''));
                     unset($good[$number]);
                 } elseif (isset($seen[$value])) {
                     $errors[$number] = self::error($number, $clean, "$label se repite en la fila {$seen[$value]}.");

@@ -1,10 +1,14 @@
-import { type Draft, draw, newKey, type Piece, type Scene, write } from './draft';
+import { isYoung } from '../../theme/level';
+import type { Level } from '../../theme/palette';
+import { type Draft, draw, newKey, type Piece, type Scene, shape, write } from './draft';
 
 /** Una de la que partir. Las que solo se miran no llevan indicación. */
 export interface Template {
   name: string;
   detail: string;
   stem?: string;
+  /** Parte de una foto: al elegirla, lo que sigue es ponerla. */
+  photo?: boolean;
   make: () => Draft;
 }
 
@@ -89,6 +93,41 @@ export const slideTemplates: Template[] = [
       ),
   },
 ];
+
+/** Sin dibujos infantiles: sirven a cualquier edad. */
+const schemes: Template[] = [
+  {
+    name: 'Foto para rotular',
+    detail: 'Tu foto de fondo, con el nombre de cada parte encima',
+    photo: true,
+    make: () =>
+      only(
+        'white',
+        write('Parte 1', 20, 18, 6, { plate: true }),
+        write('Parte 2', 80, 18, 6, { plate: true }),
+        write('Parte 3', 20, 86, 6, { plate: true }),
+        write('Parte 4', 80, 86, 6, { plate: true }),
+      ),
+  },
+  {
+    name: 'Esquema de tres pasos',
+    detail: 'Cajas unidas con flechas',
+    make: () =>
+      only(
+        'white',
+        write('Título', 50, 16, 8),
+        ...[0, 1, 2].flatMap((i) => [
+          shape('round', 18 + i * 32, 54, 24, 0.7, ['blue', 'green', 'purple'][i]),
+          write(`Paso ${String(i + 1)}`, 18 + i * 32, 54, 5, { color: 'white' }),
+          ...(i < 2 ? [shape('arrow', 34 + i * 32, 54, 6, 0.6, 'ink')] : []),
+        ]),
+      ),
+  },
+];
+
+/** Las de una lámina de contenido: a los adultos se les ofrecen primero las fotos y los esquemas. */
+export const slideTemplatesFor = (level: Level): Template[] =>
+  isYoung(level) ? [...slideTemplates, ...schemes] : [...schemes, ...slideTemplates];
 
 /** Portadas, el doble de anchas que altas, con el nombre del curso ya puesto. */
 export function coverTemplates(course: string): Template[] {

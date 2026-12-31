@@ -20,6 +20,9 @@ final readonly class ExamRules
      * @param  string  $expired  SUBMIT, GRACE o DISCARD
      * @param  float  $wrongPenalty  % del puntaje de la pregunta que resta fallarla
      * @param  bool  $partial  si vale lo que acertó a medias
+     * @param  string  $layout  AUTO, TILES, GRID o LIST: solo cambia cómo se ve
+     * @param  string  $style  PLAIN, VIVID o INTENSE
+     * @param  int|null  $questionSeconds  cuánto hay para cada pregunta. Solo si va de una en una y sin volver
      */
     public function __construct(
         public string $behaviour = 'DEFERRED',
@@ -29,14 +32,20 @@ final readonly class ExamRules
         public float $wrongPenalty = 0,
         public bool $partial = true,
         public ?int $maxExits = null,
+        public string $layout = 'AUTO',
+        public string $style = 'PLAIN',
+        public ?int $questionSeconds = null,
     ) {}
 
     /** @param array<string, mixed> $config lo publicado, o lo que se guardó en el intento */
     public static function of(array $config): self
     {
+        $timed = ($config['sequential'] ?? false) && (int) ($config['per_page'] ?? 1) === 1 && isset($config['question_seconds']);
+
         return new self(
             $config['behaviour'] ?? 'DEFERRED', (int) ($config['per_page'] ?? 1), (bool) ($config['sequential'] ?? false), $config['expired'] ?? 'SUBMIT',
             (float) ($config['wrong_penalty'] ?? 0), (bool) ($config['partial'] ?? true), isset($config['max_exits']) ? (int) $config['max_exits'] : null,
+            $config['layout'] ?? 'AUTO', $config['style'] ?? 'PLAIN', $timed ? (int) $config['question_seconds'] : null,
         );
     }
 
@@ -44,7 +53,8 @@ final readonly class ExamRules
     public function toArray(): array
     {
         return ['behaviour' => $this->behaviour, 'per_page' => $this->perPage, 'sequential' => $this->sequential, 'expired' => $this->expired,
-            'wrong_penalty' => $this->wrongPenalty, 'partial' => $this->partial, 'max_exits' => $this->maxExits];
+            'wrong_penalty' => $this->wrongPenalty, 'partial' => $this->partial, 'max_exits' => $this->maxExits,
+            'layout' => $this->layout, 'style' => $this->style, 'question_seconds' => $this->questionSeconds];
     }
 
     /**

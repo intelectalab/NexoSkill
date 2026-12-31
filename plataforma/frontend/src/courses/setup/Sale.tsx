@@ -1,17 +1,16 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { inputOf, isPrice, priceOf } from '../../sales/amounts';
 import { type CourseOffer, eachPart, money, type ModuleInput, sales } from '../../sales/api';
 import { partsOptions } from '../../sales/Products';
 import { texts as moduleTexts } from '../../sales/moduleTexts';
 import { texts as saleTexts } from '../../sales/texts';
-import { useSay } from '../../template';
 import { Button } from '../../ui/Button';
 import { Check } from '../../ui/Check';
 import { Field } from '../../ui/Field';
 import { Notice } from '../../ui/Notice';
 import { Select } from '../../ui/Select';
-import { useAutosave } from '../../ui/useAutosave';
+import { type Autosave, useAutosave } from '../../ui/useAutosave';
 import { useSubmit } from '../../ui/useSubmit';
 import { Options } from './controls';
 import { ModuleSale, type Terms } from './ModuleSale';
@@ -32,6 +31,7 @@ export function Sale({
   onFree,
   onChange,
   onModules,
+  onAuto,
 }: {
   offer: CourseOffer;
   /** Cualquiera se inscribe sin pagar. */
@@ -40,8 +40,9 @@ export function Sale({
   onChange: (offer: CourseOffer) => void;
   /** Se crearon o se quitaron módulos: el contenido cambió. */
   onModules?: () => void;
+  /** Cómo va lo que guarda por su lado, para decirlo donde se mira. */
+  onAuto?: (auto: Autosave) => void;
 }) {
-  const say = useSay();
   const [kind, setKind] = useState<Kind>(
     // Por módulos se conserva aunque todavía no esté a la venta
     offer.price === null || (!offer.listed && (free || offer.mode !== 'MODULES' || !offer.modules))
@@ -63,7 +64,7 @@ export function Sale({
   const [price, setPrice] = useState(offer.price ?? '');
   const { change, flush, fields, message, state } = useAutosave<Saving>(
     async (next) => {
-      const { mode, price: cost, parts = 1, listed = false, free = 0, featured = false } = next;
+      const { mode, price: cost, parts = 1, listed = false, free = 0 } = next;
       if (mode === 'MODULES') {
         // El calendario y el total los devuelve el servidor: son los mismos que verá quien compra
         const { data, created = [] } = await sales.build(offer.id, next as Saving);
@@ -78,16 +79,21 @@ export function Sale({
           onModules?.();
         }
         onChange(data);
-      } else if (cost) await sales.price(offer.id, { price: cost, parts, listed, free, featured });
+      } else if (cost) await sales.price(offer.id, { price: cost, parts, listed, free });
     },
     { together: true },
   );
+  useEffect(() => {
+    onAuto?.({ state, message, fields, flush });
+    // Solo cuando cambia cómo va: `flush` es otro en cada dibujo y hace lo mismo
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state, message, fields]);
   const set = (next: Partial<CourseOffer>, cost = price) => {
     const whole: CourseOffer = { ...offer, mode: 'WHOLE', ...next };
     onChange(whole);
     if (!isPrice(cost)) return;
-    const { mode, parts, listed, free, featured } = whole;
-    change({ mode, parts, listed, free, featured, price: priceOf(cost) });
+    const { mode, parts, listed, free } = whole;
+    change({ mode, parts, listed, free, price: priceOf(cost) });
   };
   const undo = useSubmit(async () => {
     if (made === null) return;
@@ -100,14 +106,13 @@ export function Sale({
     onChange(data);
     onModules?.();
   });
-  const sell = (next: Terms | null, featured = offer.featured, onSale = listed) => {
+  const sell = (next: Terms | null, onSale = listed) => {
     setTerms(next);
     if (next)
       change({
         ...next,
         mode: 'MODULES',
         listed: onSale,
-        featured: featured && onSale,
         paid_certificate: offer.modules?.paid_certificate ?? false,
       });
   };
@@ -130,7 +135,6 @@ export function Sale({
           set({
             listed: next === 'one' || next === 'parts',
             parts: next === 'parts' ? Math.max(2, offer.parts) : 1,
-            ...(next === 'none' || next === 'free' ? { featured: false } : {}),
           });
         }}
       />
@@ -169,21 +173,10 @@ export function Sale({
             onChange={(e) => {
               setListed(e.target.checked);
               const now = terms ?? inputOf(offer);
-              if (now) sell(now, offer.featured, e.target.checked);
-            }}
-          >
-            {moduleTexts.setup.listed}
-          </Check>
-          <Check
-            checked={offer.featured}
-            disabled={!listed}
-            onChange={(e) => {
-              onChange({ ...offer, featured: e.target.checked });
-              const now = terms ?? inputOf(offer);
               if (now) sell(now, e.target.checked);
             }}
           >
-            {say(saleTexts.featured)}
+            {moduleTexts.setup.listed}
           </Check>
         </>
       )}
@@ -245,9 +238,6 @@ export function Sale({
               error={fields.free}
             />
           )}
-          <Check checked={offer.featured} onChange={(e) => set({ featured: e.target.checked })}>
-            {say(saleTexts.featured)}
-          </Check>
         </>
       )}
     </>

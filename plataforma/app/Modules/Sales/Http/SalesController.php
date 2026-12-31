@@ -25,7 +25,7 @@ use Illuminate\Validation\ValidationException;
 final readonly class SalesController
 {
     private const array TEXTS = ['method.*' => 'Elige cómo pagó.', 'reference.*' => 'Admite hasta 40 letras y números.', 'reason.*' => 'Escribe el motivo, en hasta 300 letras.', 'amount.*' => 'Escribe el monto en números, por ejemplo 120.50.',
-        'price.*' => 'Escribe el precio en números, por ejemplo 120.50.', 'instructions.*' => 'Escribe a dónde se paga, en hasta 1000 letras.', 'student_id.*' => 'Elige a quien compra.', 'product_id.*' => 'Elige qué compra.', 'parts.*' => 'De 1 a 12 cuotas.', 'initial.*' => 'Escribe el pago inicial en números, por ejemplo 100.', 'amounts.*' => 'Escribe cuánto es cada cuota, en números. Admite de 1 a 11.', 'first_part_on.*' => 'Elige qué día se paga la primera cuota.', 'due_day.*' => 'Elige un día del 1 al 31.', 'full_discount.*' => 'De 0 a 90.', 'opens.*' => 'Elige qué pago abre cada módulo.', 'paid.*' => 'Elige cuántos pagos cobraste.', 'due_on.*' => 'Elige un día desde hoy.', 'free.*' => 'De 0 a 3 secciones.', 'title.*' => 'Escribe un nombre, en hasta 120 letras.', 'summary.*' => 'Admite hasta 500 letras.', 'courses.*' => 'Elige al menos dos cursos.',
+        'price.*' => 'Escribe el precio en números, por ejemplo 120.50.', 'instructions.*' => 'Escribe a dónde se paga, en hasta 1000 letras.', 'student_id.*' => 'Elige a quien compra.', 'product_id.*' => 'Elige qué compra.', 'parts.*' => 'De 1 a 12 cuotas.', 'initial.*' => 'Escribe el pago inicial en números, por ejemplo 100.', 'amounts.*' => 'Escribe cuánto es cada cuota, en números. Admite de 1 a 11.', 'first_part_on.*' => 'Elige qué día se paga la primera cuota.', 'due_day.*' => 'Elige un día del 1 al 31.', 'every.*' => 'Escribe un número del 1 al 31.', 'every_unit.*' => 'Elige días, semanas o meses.', 'full_discount.*' => 'De 0 a 90.', 'opens.*' => 'Elige qué pago abre cada módulo.', 'paid.*' => 'Elige cuántos pagos cobraste.', 'due_on.*' => 'Elige un día desde hoy.', 'free.*' => 'De 0 a 3 secciones.', 'title.*' => 'Escribe un nombre, en hasta 120 letras.', 'summary.*' => 'Admite hasta 500 letras.', 'courses.*' => 'Elige al menos dos cursos.',
         'code.*' => 'De 3 a 20 letras y números, sin espacios.', 'percent.*' => 'De 1 a 90.', 'max_uses.*' => 'Escribe cuántas veces se puede usar.', 'starts_on.*' => 'Elige desde qué día.', 'ends_on.*' => 'Elige hasta qué día, después del primero.', 'overdue.*' => 'Elige qué pasa.'];
 
     private const array PARTS = ['nullable', 'integer', 'between:1,12'];
@@ -89,8 +89,9 @@ final readonly class SalesController
 
     public function price(Request $request, string $course): JsonResponse
     {
-        $request->validate(['price' => self::amounts(), 'parts' => self::PARTS, 'listed' => ['required', 'boolean'], 'free' => ['nullable', 'integer', 'between:0,3'], 'featured' => ['boolean']], self::TEXTS);
-        $this->offers->save($course, $request->string('price')->value(), $request->integer('parts', 1) ?: 1, $request->boolean('listed'), $request->integer('free'), $request->boolean('featured'));
+        $request->validate(['price' => self::amounts(), 'parts' => self::PARTS, 'listed' => ['required', 'boolean'], 'free' => ['nullable', 'integer', 'between:0,3'], 'public' => ['boolean'], 'featured' => ['boolean']], self::TEXTS);
+        $this->offers->save($course, $request->string('price')->value(), $request->integer('parts', 1) ?: 1, $request->boolean('listed'), $request->integer('free'),
+            $request->has('public') ? $request->boolean('public') : null, $request->has('featured') ? $request->boolean('featured') : null);
 
         return $this->offers();
     }
@@ -99,8 +100,8 @@ final readonly class SalesController
     public function modules(Request $request, string $course, ModuleOffers $modules, CourseModules $sections, CourseDirectory $courses): JsonResponse
     {
         $request->validate(['initial' => self::amounts(), 'amounts' => ['required', 'array', 'list', 'between:1,11'], 'amounts.*' => self::amounts(), 'first_part' => ['required', Rule::in(['SAME_DAY', 'NEXT_MONTH', 'DATE'])], 'first_part_on' => ['nullable', 'required_if:first_part,DATE', 'date_format:Y-m-d'],
-            'due_day' => ['nullable', 'integer', 'between:1,31'], 'full_discount' => ['required', 'integer', 'between:0,90'], 'sells_to' => ['required', Rule::in(['ALL', 'PEOPLE', 'COMPANIES'])], 'in_order' => ['required', 'boolean'], 'opens_unpaid' => ['required', 'boolean'], 'paid_certificate' => ['required', 'boolean'],
-            'initial_opens_first' => ['required', 'boolean'], 'opens' => ['nullable', 'array', 'max:200'], 'opens.*' => ['nullable', 'integer', 'between:0,11'], 'listed' => ['required', 'boolean'], 'featured' => ['boolean'], 'create' => ['boolean'], 'undo' => ['array', 'list', 'max:50'], 'undo.*' => ['uuid']], self::TEXTS);
+            'due_day' => ['nullable', 'integer', 'between:1,31'], 'every' => ['integer', 'between:1,31'], 'every_unit' => [Rule::in(['DAY', 'WEEK', 'MONTH'])], 'may_advance' => ['boolean'], 'samples' => ['array', 'list', 'max:200'], 'samples.*' => ['uuid'], 'full_discount' => ['required', 'integer', 'between:0,90'], 'sells_to' => ['required', Rule::in(['ALL', 'PEOPLE', 'COMPANIES'])], 'in_order' => ['required', 'boolean'], 'opens_unpaid' => ['required', 'boolean'], 'paid_certificate' => ['required', 'boolean'],
+            'initial_opens_first' => ['required', 'boolean'], 'opens' => ['nullable', 'array', 'max:200'], 'opens.*' => ['nullable', 'integer', 'between:0,11'], 'listed' => ['required', 'boolean'], 'create' => ['boolean'], 'undo' => ['array', 'list', 'max:50'], 'undo.*' => ['uuid']], self::TEXTS);
         $title = $this->offers->one($course)['title'];
         /** @var non-empty-list<int|float|string> $amounts */
         $amounts = $request->input('amounts');
@@ -108,15 +109,18 @@ final readonly class SalesController
         $opens = $request->input('opens');
         /** @var 'SAME_DAY'|'NEXT_MONTH'|'DATE' $first */
         $first = $request->string('first_part')->value();
+        /** @var 'DAY'|'WEEK'|'MONTH' $unit */
+        $unit = $request->string('every_unit')->value() ?: 'MONTH';
         // Solo se deshacen los módulos que creó esta misma sesión
         $key = "modules_created.$course";
         /** @var list<string> $mine */
         $mine = $request->session()->get($key, []);
         $undo = array_values(array_intersect($mine, $request->array('undo')));
         ['created' => $created, 'kept' => $kept] = $modules->save($course, (string) $title, [
-            'initial' => $request->string('initial')->value(), 'parts' => array_map(strval(...), $amounts), 'first_part' => $first, 'first_part_on' => $first === 'DATE' ? $request->string('first_part_on')->value() : null, 'due_day' => $request->filled('due_day') ? $request->integer('due_day') : null,
+            'initial' => $request->string('initial')->value(), 'parts' => array_map(strval(...), $amounts), 'first_part' => $first, 'first_part_on' => $first === 'DATE' ? $request->string('first_part_on')->value() : null, 'due_day' => $unit === 'MONTH' && $request->filled('due_day') ? $request->integer('due_day') : null,
+            'every' => $request->integer('every', 1), 'every_unit' => $unit, 'may_advance' => $request->boolean('may_advance', true), 'free' => array_values(array_map(strval(...), $request->array('samples'))),
             'full_discount' => $request->integer('full_discount'), 'sells_to' => $request->string('sells_to')->value(), 'in_order' => $request->boolean('in_order'), 'opens_unpaid' => $request->boolean('opens_unpaid'), 'paid_certificate' => $request->boolean('paid_certificate'),
-            'initial_opens_first' => $request->boolean('initial_opens_first'), 'modules' => $opens === null ? null : array_map(fn (int|string|null $p): ?int => $p === null ? null : (int) $p, $opens), 'listed' => $request->boolean('listed'), 'featured' => $request->boolean('featured'),
+            'initial_opens_first' => $request->boolean('initial_opens_first'), 'modules' => $opens === null ? null : array_map(fn (int|string|null $p): ?int => $p === null ? null : (int) $p, $opens), 'listed' => $request->boolean('listed'),
         ], $sections, $request->boolean('create'), $undo);
         // Un módulo que esperaba a que un pago lo abriera ya puede aparecer
         $courses->recheck($course);

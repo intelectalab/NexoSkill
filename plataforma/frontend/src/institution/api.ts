@@ -1,3 +1,4 @@
+import type { Paying } from '../courses/api';
 import { request } from '../http';
 import type { KidWay } from '../kids/api';
 import type { Limits } from '../limits';
@@ -84,6 +85,8 @@ export interface Me {
   role_name?: string;
   /** Null: su rol no tiene límites. */
   permissions?: Permission[] | null;
+  /** Solo quien tiene dos: enseña o administra, y además estudia. `role` es con el que mira ahora. */
+  roles?: { role: Role; name: string; permissions: Permission[] | null }[];
   min_password: number;
   /** Ve la pantalla de los niños. */
   child?: boolean;
@@ -97,6 +100,12 @@ export interface Me {
   drawing?: string | null;
   /** Por dónde entró un niño sin contraseña: tocando su dibujo en el aula o desde la cuenta de su familia. */
   entrance?: 'DOOR' | 'HOME' | null;
+}
+
+/** Los cursos de quien hace las dos cosas. */
+export interface Places {
+  teaches: { id: string; title: string }[];
+  studies: { id: string; title: string }[];
 }
 
 /** Quien demostró que la cuenta es suya, pero todavía no tiene contraseña. */
@@ -121,6 +130,8 @@ export interface Person {
   role: Role;
   role_id: string;
   role_name: string;
+  /** Todos los suyos, el de alumno primero. */
+  roles?: { id: string; name: string; role: Role }[];
   status: 'INVITED' | 'ACTIVE' | 'SUSPENDED';
   needs_authorization: boolean;
   guardian: { name: string; relationship: string; document: string } | null;
@@ -146,9 +157,14 @@ export interface OwnField {
   required: boolean;
   /** Lo ve la propia persona. */
   seen: boolean;
+  /** Dice qué quiere estudiar: con sus opciones se recomiendan cursos. Solo uno, y de elegir de una lista. */
+  recommends?: boolean;
+  /** De qué categorías de cursos es cada opción. */
+  links?: { choice: string; category: string }[];
 }
 export interface OwnFieldsPage {
   data: OwnField[];
+  categories?: { id: string; name: string }[];
   asks_birth_date: boolean;
 }
 /** Vacío: no se filtra por eso. */
@@ -224,6 +240,10 @@ export const api = {
     request<Data<Me | NeedsCode>>('POST', '/session/link', { body: { link } }).then(data),
   enterVisit: (link: string) =>
     request<Data<Me>>('POST', '/session/visit', { body: { link } }).then(data),
+  /** Pasa a otro de sus roles sin volver a entrar. */
+  turn: (role: Role) => request<Data<Me>>('PUT', '/session/role', { body: { role } }).then(data),
+  places: (signal: AbortSignal) =>
+    request<Data<Places>>('GET', '/me/places', { signal }).then(data),
   signOut: () => request<undefined>('DELETE', '/session'),
   forgot: (email: string) => request<undefined>('POST', '/password/forgot', { body: { email } }),
   signUp: (body: { first_name: string; last_name: string; email: string; birth_date: string }) =>
@@ -288,6 +308,12 @@ export const api = {
     request<Data<Person>>('PUT', `/people/${id}`, { body: input }).then(data),
   changeRole: (id: string, role_id: string) =>
     request<Data<Person>>('PUT', `/people/${id}/role`, { body: { role_id } }).then(data),
+  giveRole: (id: string, role: 'STUDENT' | 'TEACHER', birth_date = '') =>
+    request<Data<Person>>('POST', `/people/${id}/roles`, {
+      body: { role, ...(birth_date ? { birth_date } : {}) },
+    }).then(data),
+  takeRole: (id: string, role: Role) =>
+    request<Data<Person>>('DELETE', `/people/${id}/roles/${role}`).then(data),
   changeStatus: (id: string, action: 'suspend' | 'reactivate') =>
     request<Data<Person>>('POST', `/people/${id}/${action}`).then(data),
   renewAccess: (id: string) =>
@@ -305,12 +331,19 @@ export const api = {
     request<Data<Person>>('POST', `/people/${id}/children/${student}/confirm`).then(data),
   removeChild: (id: string, student: string) =>
     request<Data<Person>>('DELETE', `/people/${id}/children/${student}`).then(data),
-  importStudents: (file: File, signed: boolean, onlyFit: boolean, free = false) => {
+  importStudents: (
+    file: File,
+    signed: boolean,
+    onlyFit: boolean,
+    free = false,
+    paying: Paying = {},
+  ) => {
     const body = new FormData();
     body.set('file', file);
     if (signed) body.set('signed', '1');
     if (onlyFit) body.set('only_fit', '1');
     if (free) body.set('free', '1');
+    for (const [key, value] of Object.entries(paying)) body.set(key, String(value));
     return request<Data<ImportResult>>('POST', '/people/import', { body }).then(data);
   },
 };

@@ -17,11 +17,14 @@ interface LiveBank
     public function sources(string $courseId): array;
 
     /**
-     * Las de un cuestionario del curso, en su orden, o unas al azar de una categoría. Las reservadas para evaluar solo salen por su cuestionario.
+     * Un cuestionario solo va entero y en su orden. De lo demás salen al azar, repartidas entre lo elegido y sin repetir ninguna.
+     * Las reservadas para evaluar solo salen por su cuestionario.
      *
-     * @return array{title: string, questions: list<array{version_id: string, seed: int}>}
+     * @param  list<string>  $quizIds  cuestionarios del curso
+     * @param  list<string>  $topicIds  categorías del banco
+     * @return array{titles: list<string>, versions: list<string>}
      */
-    public function deal(string $courseId, ?string $quizId, ?string $topicId, int $count): array;
+    public function deal(string $courseId, array $quizIds, array $topicIds, int $count): array;
 
     /**
      * La pregunta sin su respuesta, con las imágenes enlazadas para esa persona.

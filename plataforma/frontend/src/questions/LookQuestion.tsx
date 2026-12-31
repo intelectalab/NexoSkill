@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useContext, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { asApiError } from '../http';
@@ -12,7 +12,7 @@ import { type LookedQuestion, questions } from './api';
 import { kinds } from './kinds';
 import type { AnyKind } from './kinds/define';
 import { Player } from './Player';
-import { PlainContext } from './presentation';
+import { FaceContext, PlainContext } from './presentation';
 import { SAMPLE_FILE, StageContext } from './stage';
 import { texts } from './texts';
 
@@ -99,6 +99,7 @@ export function LookQuestion({
 function Looked({ question: q, onOther }: { question: LookedQuestion; onOther: () => void }) {
   const view = kinds[q.kind] as AnyKind | undefined;
   const [level] = useState(levelOfStudents);
+  const { style } = useContext(FaceContext);
   if (view === undefined) return null;
   const { text } = (q.solution ?? {}) as { text?: string };
   // Una respuesta abierta solo la tiene si el docente escribió un ejemplo
@@ -120,7 +121,7 @@ function Looked({ question: q, onOther }: { question: LookedQuestion; onOther: (
           </Button>
         </div>
       )}
-      <Sheet data-level={level} inert>
+      <Sheet data-level={level} data-face={level === 'KINDER' ? 'PLAIN' : style} inert>
         <PlainContext value={level === 'KINDER'}>
           <StageContext
             value={{ record: () => Promise.resolve(SAMPLE_FILE), renewAudio: null, voice: '' }}

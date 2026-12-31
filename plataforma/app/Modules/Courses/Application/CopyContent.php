@@ -59,11 +59,12 @@ final readonly class CopyContent
     /**
      * Quien llama ya comprobó que puede editar los dos cursos. Las preguntas propias del otro curso se copian a este banco.
      *
-     * @param  list<string>  $ids
+     * @param  list<array{section_id: string|null, title: string, items: list<string>}>  $places  a qué módulo va cada cosa; sin módulo, a uno nuevo con ese título
      */
-    public function bring(string $from, string $to, string $sectionId, array $ids): void
+    public function bring(string $from, string $to, array $places): void
     {
-        DB::transaction(function () use ($from, $to, $sectionId, $ids): void {
+        DB::transaction(function () use ($from, $to, $places): void {
+            $ids = array_merge([], ...array_column($places, 'items'));
             // En el orden que tenían
             $chosen = array_values(array_intersect_key($this->items($from), array_flip($ids)));
             if (count($chosen) !== count($ids)) {
@@ -84,10 +85,13 @@ final readonly class CopyContent
                 $item['practice'] === null || $topics[] = $item['practice']['topic_id'];
             }
             $map = $this->banks->bring($from, $to, array_values(array_unique($asked)), array_values(array_unique($topics)));
-            $new = [];
+            $new = $goes = [];
+            foreach ($places as $place) {
+                $goes += array_fill_keys($place['items'], $place['section_id'] ?? $this->draft->addSection($to, $place['title']));
+            }
             foreach ($chosen as $item) {
                 // El certificado de allá no lo da este curso: queda sin elegir y muestra el que haya
-                $new[$item['id']] = $this->copies->copy([...$item, 'certificate_id' => null], $to, $sectionId, $map, $days, ahead: true);
+                $new[$item['id']] = $this->copies->copy([...$item, 'certificate_id' => null], $to, $goes[$item['id']], $map, $days, ahead: true);
             }
             $this->copies->conditions(self::waiting($chosen, $new, fn (string $other): ?string => $new[$other] ?? null));
             $this->copies->access($to, self::sets($chosen, $new), fn (string $other): ?string => $new[$other] ?? null);

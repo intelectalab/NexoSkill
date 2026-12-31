@@ -16,6 +16,7 @@ use App\Modules\Questions\Application\Contracts\GroupFigures;
 use App\Modules\Questions\Application\Contracts\ImageParcels;
 use App\Modules\Questions\Application\Contracts\LevelBank;
 use App\Modules\Questions\Application\Contracts\LiveBank;
+use App\Modules\Questions\Application\Contracts\LiveWriting;
 use App\Modules\Questions\Application\Contracts\MockBank;
 use App\Modules\Questions\Application\Contracts\PracticeBank;
 use App\Modules\Questions\Application\Contracts\QuestionCatalog;
@@ -38,6 +39,7 @@ use App\Modules\Questions\Application\RunLevelTest;
 use App\Modules\Questions\Application\RunLive;
 use App\Modules\Questions\Application\RunMock;
 use App\Modules\Questions\Application\RunPractice;
+use App\Modules\Questions\Application\WriteLive;
 use App\Modules\Questions\Console\ListMixedOptions;
 use App\Modules\Questions\Http\AudioController;
 use App\Modules\Questions\Http\BankController;
@@ -69,6 +71,7 @@ final class QuestionsServiceProvider extends ServiceProvider
         $this->app->bind(PracticeBank::class, RunPractice::class);
         $this->app->bind(LevelBank::class, RunLevelTest::class);
         $this->app->bind(LiveBank::class, RunLive::class);
+        $this->app->bind(LiveWriting::class, WriteLive::class);
         $this->app->bind(ChallengeBank::class, RunChallenge::class);
         $this->app->bind(MockBank::class, RunMock::class);
         $this->app->bind(BankParcels::class, CarryBank::class);
@@ -126,6 +129,7 @@ final class QuestionsServiceProvider extends ServiceProvider
         Route::prefix('api/v1')->middleware(['institution', 'person:TEACHER,COORDINATOR'])->group(function (): void {
             Route::prefix('courses/{course}')->whereUuid('course')->group(function (): void {
                 Route::get('exam-topics', [ExamController::class, 'topics']);
+                Route::post('question-options', [QuestionController::class, 'options'])->middleware('may:courses.edit');
                 Route::prefix('exams/{item}')->whereUuid('item')->group(function (): void {
                     Route::get('/', [ExamController::class, 'show']);
                     Route::get('analysis', [ExamController::class, 'analysis']);
@@ -172,6 +176,7 @@ final class QuestionsServiceProvider extends ServiceProvider
             Route::put('images/{image}', [ImageController::class, 'update'])->whereUuid('image')->middleware('may:bank.edit');
             Route::delete('images/{image}', [ImageController::class, 'destroy'])->whereUuid('image')->middleware('may:bank.edit');
             Route::get('questions/import/template', [ImportController::class, 'template']);
+            Route::get('questions/kinds', [ImportController::class, 'kinds']);
             Route::get('questions/kinds/{kind}/rules', [ImportController::class, 'rules']);
             Route::post('questions/publish', [QuestionController::class, 'publishMany'])->middleware('may:bank.edit');
             Route::post('questions/preview', [QuestionController::class, 'preview']);

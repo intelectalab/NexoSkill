@@ -9,12 +9,14 @@ use App\Modules\Courses\Application\Contracts\CourseStanding;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\LiveGames\Domain\Score;
 use App\Modules\Questions\Application\Contracts\LiveBank;
+use App\Modules\Questions\Application\Contracts\LiveWriting;
 use App\Shared\Tenancy\TenantContext;
 use Closure;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use stdClass;
@@ -33,7 +35,9 @@ final readonly class Games
 
     private const int HOURS_MAX = 4;
 
-    public function __construct(private TenantContext $context, private CurrentPerson $person, private CourseDirectory $courses, private CourseStanding $standing, private LiveBank $bank, private LiveChannel $channel) {}
+    public const int QUESTIONS_MAX = 30;
+
+    public function __construct(private TenantContext $context, private CurrentPerson $person, private CourseDirectory $courses, private CourseStanding $standing, private LiveBank $bank, private LiveWriting $writing, private GameItem $items, private LiveChannel $channel) {}
 
     /**
      * Lo que ve el docente antes de abrir una.
@@ -48,8 +52,14 @@ final readonly class Games
         return ['open' => $this->listed([$courseId]), ...($this->isKinder($courseId) ? ['quizzes' => [], 'topics' => []] : $this->bank->sources($courseId))];
     }
 
-    /** @return string la partida */
-    public function open(string $courseId, ?string $quizId, ?string $topicId, int $count, int $seconds): string
+    /**
+     * @param  list<string>  $quizIds
+     * @param  list<string>  $topicIds
+     * @param  string  $written  las que se escribieron para esta partida: entran todas, antes que las demás
+     * @param  string|null  $itemId  la actividad del curso desde donde se juega; null: una partida suelta, sin dejar rastro
+     * @return string la partida
+     */
+    public function open(string $courseId, array $quizIds, array $topicIds, int $count, int $seconds, string $written = '', ?string $itemId = null): string
     {
         $this->courses->authorize($courseId);
         if ($this->isKinder($courseId)) {
@@ -58,22 +68,25 @@ final readonly class Games
         if ($this->courses->published($courseId) === null) {
             self::refuse('NOT_SHOWN', 'Muestra el curso a tus alumnos para poder jugar.');
         }
-        $dealt = $this->bank->deal($courseId, $quizId, $topicId, $count);
-        if ($dealt['questions'] === []) {
-            self::refuse('NO_QUESTIONS', 'Ahí no hay preguntas para jugar. Elige otro cuestionario u otra categoría.');
+        $activity = $itemId === null ? null : $this->items->toPlay($courseId, $itemId);
+        $dealt = $quizIds === [] && $topicIds === [] ? ['titles' => [], 'versions' => []] : $this->bank->deal($courseId, $quizIds, $topicIds, $count);
+        $versions = array_slice(array_values(array_unique([...($written === '' ? [] : $this->writing->keep($courseId, $written)), ...$dealt['versions']])), 0, self::QUESTIONS_MAX);
+        if ($versions === []) {
+            self::refuse('NO_QUESTIONS', $written === '' ? 'Ahí no hay preguntas para jugar. Elige otro cuestionario u otra categoría.' : 'Ninguna de las preguntas que escribiste se puede jugar. Revisa lo que falta.');
         }
+        $title = $activity ?? (implode(' + ', $dealt['titles']) ?: 'Preguntas de la clase');
         $this->sweep();
 
-        return $this->asServer(function () use ($courseId, $dealt, $seconds): string {
+        return $this->asServer(function () use ($courseId, $versions, $title, $itemId, $seconds): string {
             $id = (string) Str::uuid7();
             $tenant = $this->context->tenantId();
-            $row = ['id' => $id, 'tenant_id' => $tenant, 'course_id' => $courseId, 'host_id' => $this->person->id(), 'title' => Str::limit($dealt['title'], 190), 'seconds' => $seconds, 'host_seen_at' => now(), 'created_at' => now()];
+            $row = ['id' => $id, 'tenant_id' => $tenant, 'course_id' => $courseId, 'activity_id' => $itemId, 'host_id' => $this->person->id(), 'title' => Str::limit($title, 190), 'seconds' => $seconds, 'host_seen_at' => now(), 'created_at' => now()];
             // El código es único entre las abiertas: si ya salió, se prueba otro
             for ($try = 0; $try < 20; $try++) {
                 if (DB::table('live_games')->insertOrIgnore([...$row, 'code' => sprintf('%06d', random_int(0, 999_999))]) === 1) {
-                    DB::table('live_game_questions')->insert(array_map(fn (array $q, int $i): array => [
-                        'id' => (string) Str::uuid7(), 'tenant_id' => $tenant, 'game_id' => $id, 'position' => $i + 1, 'question_version_id' => $q['version_id'], 'seed' => $q['seed'],
-                    ], $dealt['questions'], array_keys($dealt['questions'])));
+                    DB::table('live_game_questions')->insert(array_map(fn (string $version, int $i): array => [
+                        'id' => (string) Str::uuid7(), 'tenant_id' => $tenant, 'game_id' => $id, 'position' => $i + 1, 'question_version_id' => $version, 'seed' => random_int(1, PHP_INT_MAX),
+                    ], $versions, array_keys($versions)));
 
                     return $id;
                 }
@@ -87,7 +100,16 @@ final readonly class Games
     {
         $this->sweep();
 
-        return $this->listed(array_keys($this->courses->attended($this->person->id())));
+        // La de una actividad que todavía no se le abre no se le ofrece
+        return $this->listed(array_keys($this->courses->attended($this->person->id())), fn (stdClass $g): bool => $g->activity_id === null || $this->items->isOpenFor($g->course_id, $g->activity_id));
+    }
+
+    /** @return list<array{id: string, course_id: string, title: string, code: string, players: int}> las abiertas desde esa actividad */
+    public function ofItem(string $courseId, string $itemId): array
+    {
+        $this->sweep();
+
+        return $this->listed([$courseId], fn (stdClass $g): bool => $g->activity_id === $itemId);
     }
 
     /** Con el código de otro curso se responde lo mismo que con uno inventado. */
@@ -106,6 +128,9 @@ final readonly class Games
     public function join(string $gameId): stdClass
     {
         $game = $this->forStudent($gameId);
+        if ($game->activity_id !== null && ! $this->items->isOpenFor($game->course_id, $game->activity_id)) {
+            self::refuse('ITEM_LOCKED', 'Esta partida es de una actividad que todavía no se abre para ti. Mira en el curso qué te falta.');
+        }
         if ($game->status !== 'FINISHED') {
             $this->context->elevate(fn (): int => DB::table('live_game_players')->insertOrIgnore(['tenant_id' => $this->context->tenantId(), 'game_id' => $gameId, 'user_id' => $this->person->id(), 'joined_at' => now()]));
         }
@@ -183,7 +208,7 @@ final readonly class Games
     {
         // La hora de llegada, antes de cualquier espera
         $at = self::now();
-        $this->forStudent($gameId);
+        $activity = $this->forStudent($gameId);
         $me = $this->person->id();
         $late = fn (): never => self::refuse('QUESTION_CLOSED', 'Se acabó el tiempo de esta pregunta.');
 
@@ -208,6 +233,10 @@ final readonly class Games
             }
         });
 
+        // Entró y respondió: con la primera basta
+        if ($activity->activity_id !== null && $this->context->elevate(fn (): int => DB::table('live_game_answers')->where('game_id', $gameId)->where('user_id', $me)->count()) === 1) {
+            $this->items->done($activity->course_id, $activity->activity_id);
+        }
         if ($this->everyoneAnswered($gameId, $questionId)) {
             $this->shut($gameId, null, $questionId);
         }
@@ -292,13 +321,16 @@ final readonly class Games
 
     /**
      * @param  list<string>  $courseIds
+     * @param  (Closure(stdClass): bool)|null  $only
      * @return list<array{id: string, course_id: string, title: string, code: string, players: int}>
      */
-    private function listed(array $courseIds): array
+    private function listed(array $courseIds, ?Closure $only = null): array
     {
-        return $courseIds === [] ? [] : $this->context->elevate(fn (): array => array_values(DB::table('live_games as g')->whereIn('course_id', $courseIds)->where('status', '<>', 'FINISHED')->orderByDesc('created_at')
-            ->get(['id', 'course_id', 'title', 'code', DB::raw('(select count(*) from live_game_players p where p.tenant_id = g.tenant_id and p.game_id = g.id) as players')])
-            ->map(fn (stdClass $g): array => ['id' => $g->id, 'course_id' => $g->course_id, 'title' => $g->title, 'code' => $g->code, 'players' => (int) $g->players])->all()));
+        $games = $courseIds === [] ? collect() : $this->context->elevate(fn (): Collection => DB::table('live_games as g')->whereIn('course_id', $courseIds)->where('status', '<>', 'FINISHED')->orderByDesc('created_at')
+            ->get(['id', 'course_id', 'activity_id', 'title', 'code', DB::raw('(select count(*) from live_game_players p where p.tenant_id = g.tenant_id and p.game_id = g.id) as players')]));
+
+        return array_values($games->filter(fn (stdClass $g): bool => $only === null || $only($g))
+            ->map(fn (stdClass $g): array => ['id' => $g->id, 'course_id' => $g->course_id, 'title' => $g->title, 'code' => $g->code, 'players' => (int) $g->players])->all());
     }
 
     private function attends(string $courseId): bool

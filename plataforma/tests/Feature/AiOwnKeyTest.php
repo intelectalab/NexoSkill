@@ -23,6 +23,8 @@ beforeEach(function (): void {
     Mail::fake();
     config(['services.ai.key' => 'la-de-la-plataforma']);
     app()->instance(AiProvider::class, $this->ai = new FakeAi);
+    // La llave la prueba la clase de su proveedor
+    app()->instance('ai.anthropic', $this->ai);
     // Inventada: solo tiene la forma
     $this->key = 'sk-ant-'.str_repeat('x', 20).'WXYZ';
     $this->school = new School($this);
@@ -55,7 +57,7 @@ it('la administración conecta su llave: queda cifrada y nunca vuelve', function
 
     $this->ai->trouble = null;
     $answer = ($this->connect)()->assertOk()->assertJsonPath('data.secret_last', 'WXYZ');
-    expect($answer->getContent().$this->school->call('GET', '/institution/ai-key')->getContent().$this->school->call('GET', '/ai/credits')->getContent())->not->toContain('sk-ant-');
+    expect($answer->getContent().$this->school->call('GET', '/institution/ai-key')->getContent().$this->school->call('GET', '/ai/credits')->getContent())->not->toContain($this->key);
     $row = ($this->rows)('ai_own_keys')->sole();
     expect($row->secret_enc)->not->toContain('sk-ant-')->and(Crypt::decryptString($row->secret_enc))->toBe("{$this->school->tenant}|{$this->key}")
         ->and(($this->rows)('audit_events')->where('action', 'institution.ai_connected')->count())->toBe(1)

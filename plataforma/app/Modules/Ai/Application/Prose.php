@@ -14,13 +14,13 @@ final class Prose
     private const int LONGEST = 9000;
 
     /** Solo párrafos, subtítulos y listas: ni imágenes ni enlaces que nadie pidió. Nulo si no llega a ser un texto. */
-    public static function read(mixed $text): ?string
+    public static function read(mixed $text, int $shortest = self::SHORTEST): ?string
     {
         $text = is_string($text) ? str_replace("\r", '', $text) : '';
         $text = (string) preg_replace(['/!\[[^\]]*\]\([^)]*\)/', '/\[([^\]]*)\]\((?!\s)[^)]*\)/', '/^#{1,6}\s+/m', '/^:::.*$/m', '/\[\[[^\]]*\]\]/'], ['', '$1', '## ', '', ''], $text);
         $text = trim(Str::limit((string) preg_replace('/\n{3,}/', "\n\n", $text), self::LONGEST, '…'));
 
-        return mb_strlen($text) < self::SHORTEST ? null : $text;
+        return mb_strlen($text) < $shortest ? null : $text;
     }
 
     public static function line(mixed $text, int $most): string

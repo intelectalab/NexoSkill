@@ -17,6 +17,10 @@ export function inputOf(offer: CourseOffer): ModuleInput | null {
     first_part: terms.first_part,
     first_part_on: terms.first_part_on,
     due_day: terms.due_day,
+    every: terms.every ?? 1,
+    every_unit: terms.every_unit ?? 'MONTH',
+    may_advance: terms.may_advance ?? true,
+    samples: terms.modules.filter((m) => m.free).map((m) => m.id),
     full_discount: terms.full_discount,
     sells_to: offer.sells_to,
     in_order: terms.in_order,
@@ -25,6 +29,5 @@ export function inputOf(offer: CourseOffer): ModuleInput | null {
     initial_opens_first: terms.initial_opens_first,
     opens: terms.auto ? null : Object.fromEntries(terms.modules.map((m) => [m.id, m.part])),
     listed: offer.listed,
-    featured: offer.featured,
   };
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Identity\Http;
 
+use App\Modules\Courses\Application\Contracts\Placement;
 use App\Modules\Identity\Domain\Person;
 use App\Modules\Identity\Domain\Role;
 use App\Modules\Identity\Infrastructure\SupportVisits;
@@ -12,6 +13,7 @@ use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -20,7 +22,7 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final readonly class Authenticate
 {
-    public function __construct(private SignedInPerson $signedIn, private TenantContext $context, private SupportVisits $visits) {}
+    public function __construct(private SignedInPerson $signedIn, private TenantContext $context, private SupportVisits $visits, private Placement $placement) {}
 
     private const array INSTITUTION = ['STUDENT', 'TEACHER', 'COORDINATOR'];
 
@@ -36,7 +38,8 @@ final readonly class Authenticate
             return new JsonResponse(['code' => 'UNAUTHENTICATED', 'message' => 'Ingresa de nuevo.'], 401);
         }
 
-        if (! in_array($person->role->value, $roles === [] ? self::INSTITUTION : $roles, true)) {
+        $person = $this->acting($person, $request, $roles === [] ? self::INSTITUTION : $roles);
+        if ($person === null) {
             return new JsonResponse(['code' => 'FORBIDDEN', 'message' => 'Tu cuenta no tiene acceso a esta parte.'], 403);
         }
 
@@ -63,7 +66,9 @@ final readonly class Authenticate
             return $this->visiting($visit, $request, $next);
         }
 
-        if ((int) $request->session()->get('seen', 0) < time() - self::SEEN_EVERY) {
+        // Las horas de estudio de quien también enseña se anotan aparte
+        $seen = $person->hasSeveralRoles() && $person->role === Role::Student ? 'seen_studying' : 'seen';
+        if ((int) $request->session()->get($seen, 0) < time() - self::SEEN_EVERY) {
             $this->context->elevate(function () use ($person): void {
                 DB::table('users')->where('id', $person->id)->update(['last_seen_at' => now()]);
                 if ($person->role === Role::Student) {
@@ -71,10 +76,33 @@ final readonly class Authenticate
                     DB::table('visit_hours')->insertOrIgnore(['tenant_id' => $this->context->tenantId(), 'user_id' => $person->id, 'visited_on' => $here->toDateString(), 'hour' => $here->hour]);
                 }
             });
-            $request->session()->put('seen', time());
+            $request->session()->put($seen, time());
         }
 
         return $next($request);
+    }
+
+    /**
+     * Con qué rol hace esta petición. Quien tiene uno solo entra con ese o no entra. Quien tiene dos usa el que la ruta nombra:
+     * así lo que rinde en una pestaña no se corta porque en otra esté enseñando. Si la ruta es de los dos y es de un curso, decide el curso.
+     *
+     * @param  array<array-key, string>  $roles
+     */
+    private function acting(Person $person, Request $request, array $roles): ?Person
+    {
+        $allows = fn (Person $p): bool => in_array($p->role->value, $roles, true);
+        if (! $person->hasSeveralRoles()) {
+            return $allows($person) ? $person : null;
+        }
+        $can = array_values(array_filter(array_map(fn (array $r): ?Person => $person->as($r['role']), $person->roles), fn (?Person $p): bool => $p !== null && $allows($p)));
+        $course = $request->route('course');
+        if (count($can) > 1 && $person->role !== Role::Administrator && is_string($course) && Str::isUuid($course)) {
+            $here = $this->context->elevate(fn (): ?string => $this->placement->roleIn($person->id, $course));
+
+            return ($here === null ? null : $person->as($here === 'STUDENT' ? Role::Student : Role::Teacher)) ?? $person;
+        }
+
+        return $allows($person) ? $person : $can[0] ?? null;
     }
 
     /**

@@ -7,8 +7,10 @@ import type { Result } from '../questions/api';
 import { kinds } from '../questions/kinds';
 import type { AnyKind } from '../questions/kinds/define';
 import { Closed, Retry } from '../questions/Player';
+import { FaceContext, faceOf, useFace } from '../questions/presentation';
 import { type Stage, StageContext } from '../questions/stage';
 import { Stem } from '../questions/Stem';
+import { Verdict } from '../questions/Verdict';
 import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
 import { Notice } from '../ui/Notice';
@@ -23,7 +25,13 @@ const x = examTexts.run;
 const card = 'border-line bg-surface grid gap-5 rounded-2xl border p-5 sm:p-8';
 
 /** El servidor ya no recibe esa respuesta: hay que volver a mirar cómo está el intento. */
-const settled = ['QUIZ_FINISHED', 'ONLY_HAND_IN', 'NAVIGATION_LOCKED', 'ALREADY_ANSWERED'];
+const settled = [
+  'QUIZ_FINISHED',
+  'ONLY_HAND_IN',
+  'QUESTION_TIME',
+  'NAVIGATION_LOCKED',
+  'ALREADY_ANSWERED',
+];
 const isSettled = (e: unknown) => settled.includes(asApiError(e).code ?? '');
 const isClosed = (result: Result | null | undefined) => result != null && result.state !== 'RETRY';
 
@@ -43,6 +51,7 @@ export function Running({
   onDone: () => Promise<void>;
 }) {
   const [left, sync] = useCountdown(attempt.seconds_left);
+  const [own] = useCountdown(attempt.question_left ?? null);
   const [questions, setQuestions] = useState(attempt.questions);
   const [values, setValues] = useState<Record<string, unknown>>(() =>
     Object.fromEntries(attempt.questions.map((q) => [q.id, q.response])),
@@ -230,6 +239,42 @@ export function Running({
   }, [up]);
   useEffect(() => () => clearTimeout(timer.current), []);
 
+  // Cada pregunta con su tiempo: al acabarse pasa sola a la siguiente y, en la última, entrega. Lo que ya se corrigió no corre
+  const timing = own !== null && !attempt.grace && !up && !isClosed(questions[0]?.result);
+  const ownUp = timing && own === 0;
+  const passOn = async () => {
+    if (attempt.page === attempt.total) return end(true);
+    // Vale lo que alcanzó a guardar
+    await flush().catch(() => undefined);
+    await quiz.advance(attempt.id, attempt.page ?? 1);
+    await onDone();
+  };
+  const passNow = useRef(passOn);
+  useEffect(() => {
+    passNow.current = passOn;
+  });
+  useEffect(() => {
+    if (!ownUp) return;
+    let here = true;
+    let again: ReturnType<typeof setTimeout>;
+    const pass = () => {
+      passNow
+        .current()
+        .catch((e: unknown) => {
+          if (here) setProblem(asApiError(e).message);
+        })
+        .finally(() => {
+          // Sin conexión se insiste solo: nadie se queda sin seguir ni sin entregar
+          if (here) again = setTimeout(pass, 4000);
+        });
+    };
+    pass();
+    return () => {
+      here = false;
+      clearTimeout(again);
+    };
+  }, [ownUp]);
+
   // Si cierra la pestaña con algo sin guardar, el navegador pregunta antes
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
@@ -258,7 +303,8 @@ export function Running({
   const pages = rules.per_page === 0 ? 1 : Math.ceil(total / rules.per_page);
   const lastPage = rules.sequential ? attempt.page === pages : page === pages - 1;
   const ahead = lastPage || !rules.sequential ? 0 : total - (questions.at(-1)?.position ?? total);
-  const locked = ending || left === 0 || attempt.grace;
+  const locked = ending || left === 0 || attempt.grace || ownUp;
+  const face = faceOf(rules);
   const blank = questions.filter((q) => !q.answered).length;
   const incomplete = questions.filter((q) => q.answered && q.problem !== null).length;
   const undone = blank + incomplete;
@@ -323,29 +369,33 @@ export function Running({
             key={question.id}
             ref={question === questions[at] ? view : undefined}
             tabIndex={-1}
+            data-face={face.style}
             className={`${card} scroll-mt-28 outline-none`}
           >
+            {timing && <Own left={own} total={rules.question_seconds ?? own} />}
             <p className="text-muted">
               {t.question(question.position, total)} · {t.worth(question.points)}
             </p>
-            <StageContext value={stage(question.id)}>
-              <Answering
-                question={question}
-                value={values[question.id] ?? null}
-                disabled={locked || checking === question.id || isClosed(question.result)}
-                onChange={(next) => change(question.id, next)}
-                onMove={(move) => void play(question, move)}
-              />
-              {rules.behaviour !== 'DEFERRED' && (
-                <Checked
+            <FaceContext value={face}>
+              <StageContext value={stage(question.id)}>
+                <Answering
                   question={question}
                   value={values[question.id] ?? null}
-                  busy={checking === question.id}
-                  disabled={locked || checking !== null}
-                  onCheck={() => void check(question)}
+                  disabled={locked || checking === question.id || isClosed(question.result)}
+                  onChange={(next) => change(question.id, next)}
+                  onMove={(move) => void play(question, move)}
                 />
-              )}
-            </StageContext>
+                {rules.behaviour !== 'DEFERRED' && (
+                  <Checked
+                    question={question}
+                    value={values[question.id] ?? null}
+                    busy={checking === question.id}
+                    disabled={locked || checking !== null}
+                    onCheck={() => void check(question)}
+                  />
+                )}
+              </StageContext>
+            </FaceContext>
             {question.problem && (
               <p className="text-warn flex items-start gap-2 font-semibold">
                 <CircleAlert aria-hidden="true" className="mt-1 size-5 shrink-0" />
@@ -388,7 +438,7 @@ export function Running({
           <Button onClick={() => go((page + 1) * size)}>{t.next}</Button>
         )}
       </div>
-      {leaving && !up && (
+      {leaving && !up && !ownUp && (
         <Confirm
           title={rules.per_page > 1 ? x.leave : x.leaveOne}
           detail={x.leaveDetail(undone)}
@@ -398,7 +448,7 @@ export function Running({
           onClose={() => setLeaving(false)}
         />
       )}
-      {asking && !up && (
+      {asking && !up && !ownUp && (
         <Confirm
           title={words.confirm}
           detail={
@@ -418,6 +468,33 @@ export function Running({
           onClose={() => setAsking(false)}
         />
       )}
+    </div>
+  );
+}
+
+/** La cuenta atrás de la pregunta, en su tarjeta. */
+function Own({ left, total }: { left: number; total: number }) {
+  const hurry = left <= 5;
+  return (
+    <div className="grid gap-2">
+      <div className="flex items-center gap-3">
+        <span aria-hidden="true" className="bg-soft h-3 flex-1 overflow-hidden rounded-full">
+          <span
+            className={`block h-full rounded-full transition-[width] duration-500 ease-linear ${hurry ? 'bg-bad' : 'bg-brand'}`}
+            style={{ width: `${String(Math.min(100, (100 * left) / Math.max(1, total)))}%` }}
+          />
+        </span>
+        <span
+          role="timer"
+          aria-label={x.own}
+          className={`min-w-10 text-right text-2xl font-bold tabular-nums ${hurry ? 'text-bad' : ''}`}
+        >
+          {left < 60 ? left : clock(left)}
+        </span>
+      </div>
+      <p role="status" className={left === 0 ? 'font-semibold' : 'sr-only'}>
+        {left === 0 ? x.ownOver : left <= 10 && x.ownSoon}
+      </p>
     </div>
   );
 }
@@ -511,9 +588,12 @@ function Answering({
 }) {
   const view = kinds[question.kind] as AnyKind;
   const [start] = useState(() => view.start?.(question.prompt) ?? null);
+  const { style } = useFace();
   return (
     <>
-      <div className="text-lg">
+      <div
+        className={style === 'INTENSE' ? 'text-2xl leading-snug font-bold sm:text-4xl' : 'text-lg'}
+      >
         <Stem prompt={question.prompt} />
       </div>
       {view.Play && question.board !== undefined && (
@@ -556,6 +636,8 @@ function Checked({
   const result = question.result ?? null;
   const panel = useRef<HTMLDivElement>(null);
   const first = useRef(result);
+  const [began] = useState(result);
+  const { style } = useFace();
   useEffect(() => {
     if (result !== first.current) panel.current?.focus();
     first.current = result;
@@ -568,6 +650,9 @@ function Checked({
           <Closed view={view} prompt={question.prompt} result={result} />
         )}
       </div>
+      {style === 'INTENSE' && result !== began && isClosed(result) && (
+        <Verdict state={result?.state ?? ''} />
+      )}
       {!isClosed(result) && !view.Play && (
         <Button
           look="plain"

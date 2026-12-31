@@ -34,7 +34,7 @@ beforeEach(function (): void {
 });
 
 it('la página de cursos se ve solo encendida, y no trae nada de adentro', function (): void {
-    $course = $this->school->call('POST', '/courses', ['title' => 'Álgebra'])->json('data.id');
+    $course = $this->school->call('POST', '/courses', ['title' => 'Álgebra', 'is_public' => true])->json('data.id');
     $section = $this->school->call('POST', "/courses/$course/sections", ['title' => 'Módulo 1'])->json('data.sections.0.id');
     $this->school->call('POST', "/courses/$course/items", ['section_id' => $section, 'type' => 'LINK', 'title' => 'Bienvenida', 'url' => 'https://ejemplo.test/reservado'])->assertCreated();
     $this->school->call('POST', "/courses/$course/publish")->assertOk();
@@ -56,9 +56,9 @@ it('la página de cursos se ve solo encendida, y no trae nada de adentro', funct
     $this->school->call('GET', '/sales/leads')->assertJsonPath('data.0.interest', 'Álgebra')->assertJsonPath('data.0.email', 'rocio@ejemplo.test');
     $told = json_decode((string) School::db()->table('notifications')->where('user_id', $this->admin)->where('dedupe_key', 'like', 'lead:%')->value('payload'), true);
     expect($told['title'])->toBe('Rocío Paz quiere información')->and($told['body'])->toBe('Le interesa «Álgebra».');
-    // Si deja de vender, la página sigue, sin cursos ni a dónde pedir información
+    // Si deja de vender, el curso que marcó se sigue anunciando, sin precio ni a dónde pedir información
     School::db()->table('tenant_settings')->where('tenant_id', $this->school->tenant)->update(['template_json' => '{"off":["sales"]}']);
-    $this->school->call('GET', '/web')->assertOk()->assertJsonPath('data.courses', [])->assertJsonPath('data.sells', false);
+    $this->school->call('GET', '/web')->assertOk()->assertJsonPath('data.courses.0.price', null)->assertJsonPath('data.courses.0.buy', false)->assertJsonPath('data.sells', false);
     ($this->out)();
     $this->school->call('POST', '/web/leads', $this->lead)->assertNotFound();
 });
@@ -68,7 +68,7 @@ it('muestra las portadas de lo que vende, y ninguna otra', function (): void {
     $library = $this->school->picture($this->admin);
     $photo = fn () => UploadedFile::fake()->image('foto.jpg', 900, 600);
     $image = $this->school->call('POST', '/images', ['file' => $photo(), 'alt' => 'Portada de Álgebra', 'author' => 'Rosa Quispe', 'license' => 'OWN'])->assertCreated()->json('data');
-    $course = $this->school->call('POST', '/courses', ['title' => 'Álgebra'])->json('data.id');
+    $course = $this->school->call('POST', '/courses', ['title' => 'Álgebra', 'is_public' => true])->json('data.id');
     $this->school->call('PUT', "/courses/$course/cover", ['cover' => ['background' => 'white', 'image' => ['id' => $image['id'], 'ratio' => $image['ratio']], 'elements' => []]])->assertOk();
     $this->school->call('POST', "/courses/$course/publish")->assertOk();
     $this->school->call('PUT', "/sales/offers/$course", ['price' => '80', 'parts' => 1, 'listed' => true, 'featured' => true])->assertOk()->assertJsonPath('data.0.featured', true);

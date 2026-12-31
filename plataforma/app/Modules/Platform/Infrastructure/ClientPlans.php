@@ -221,7 +221,7 @@ final readonly class ClientPlans
         if ($was === null || $was->plan_id !== $plan) {
             return ['limits_json' => json_encode($limits, JSON_THROW_ON_ERROR), 'next_limits_json' => null, 'next_limits_on' => null, 'next_limits_note' => null];
         }
-        foreach (json_decode($was->limits_json, true) as $key => $value) {
+        foreach ($this->plans->complete($was->limits_json) as $key => $value) {
             if (array_key_exists($key, $limits) && $limits[$key] !== null) {
                 $limits[$key] = $value === null ? null : max($value, $limits[$key]);
             }

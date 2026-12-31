@@ -33,7 +33,12 @@ final class PlanKeys
         'MATH' => 'Matemática e ingeniería',
         'MOODLE' => 'Conexión con Moodle',
         'EXPORT' => 'Exportar el banco',
+        'GAMES' => 'Juegos que enseñan, explorar y decidir',
+        'HEALTH' => 'Salud y trabajo',
     ];
+
+    /** Llegaron después de los planes: un contrato que no los nombra los tiene. Va igual en app.plan_cap. */
+    private const array SINCE = ['GAMES', 'HEALTH'];
 
     /** Todavía no funcionan. */
     private const array NOT_YET = ['OWN_DOMAIN'];
@@ -52,6 +57,27 @@ final class PlanKeys
     public static function all(): array
     {
         return array_keys([...self::COUNTED, ...self::AMOUNTS, ...self::FEATURES]);
+    }
+
+    /**
+     * Lo que dice una lista de límites de una clave, aunque sea de antes de que existiera.
+     *
+     * @param  array<string, int|null>  $limits
+     */
+    public static function in(array $limits, string $key): ?int
+    {
+        return array_key_exists($key, $limits) ? $limits[$key] : (in_array($key, self::SINCE, true) ? 1 : 0);
+    }
+
+    /**
+     * La misma lista con los grupos que llegaron después, para compararla con una de hoy.
+     *
+     * @param  array<string, int|null>  $limits
+     * @return array<string, int|null>
+     */
+    public static function complete(array $limits): array
+    {
+        return [...array_fill_keys(self::SINCE, 1), ...$limits];
     }
 
     public static function name(string $key): string

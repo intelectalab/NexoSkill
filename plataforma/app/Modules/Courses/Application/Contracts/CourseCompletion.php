@@ -10,8 +10,8 @@ interface CourseCompletion
     /**
      * @param  list<string>  $courseIds
      * @param  string|null  $studentId  solo de esa persona
-     * @return array<string, array<string, array{percent: int, enrolled_at: string, done_at: string|null, again: bool}>> por curso y persona;
-     *                                                                                                                   «again»: lo lleva otra vez y «done_at» es de la vez anterior
+     * @return array<string, array<string, array{percent: int, enrolled_at: string, done_at: string|null, before_at: string|null, again: bool}>> por curso y persona;
+     *                                                                                                                                           «again»: lo lleva otra vez y «done_at» es de la vez anterior; «before_at»: la vez anterior de quien ya lo terminó de nuevo
      */
     public function of(array $courseIds, ?string $studentId = null): array;
 

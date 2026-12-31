@@ -20,7 +20,7 @@ use Illuminate\Validation\ValidationException;
 /** Los datos de la institución, quién puede crear su cuenta y cuánto dura una sesión sin uso. */
 final readonly class DetailsController
 {
-    private const array SETTINGS = ['legal_name', 'tax_id', 'address', 'contact_email', 'contact_phone', 'timezone', 'country', 'currency', 'open_signup', 'google_login', 'microsoft_login', 'microsoft_tenant', 'idle_minutes'];
+    private const array SETTINGS = ['legal_name', 'tax_id', 'address', 'economic_activity', 'contact_email', 'contact_phone', 'timezone', 'country', 'currency', 'open_signup', 'google_login', 'microsoft_login', 'microsoft_tenant', 'idle_minutes'];
 
     /** En el orden en que se ofrecen: la primera activa es la que aparece al abrir. */
     private const array KID_DOORS = ['FACES', 'CARD', 'FAMILY', 'REMEMBERED', 'SECRET'];
@@ -45,6 +45,7 @@ final readonly class DetailsController
             'country' => ['sometimes', 'required', Rule::in(Country::codes())],
             'currency' => ['sometimes', 'required', Rule::enum(Currency::class)],
             'address' => ['present', 'nullable', 'string', 'max:200'],
+            'economic_activity' => ['sometimes', 'nullable', 'string', 'max:150'],
             'contact_email' => ['present', 'nullable', 'string', 'email', 'max:254'],
             'contact_phone' => ['present', 'nullable', 'string', 'max:20', 'regex:/^[0-9 +()-]+$/D'],
             'timezone' => ['required', 'string', 'timezone:all'],
@@ -55,7 +56,7 @@ final readonly class DetailsController
             'idle_minutes' => ['present', 'nullable', 'integer', 'between:15,120'],
         ], [
             'name.*' => 'Escribe el nombre, de hasta 150 letras.', 'legal_name.*' => 'Admite hasta 150 letras.',
-            'tax_id.*' => $peru ? 'El RUC lleva 11 números y empieza con 10, 15, 16, 17 o 20.' : 'Escribe el número completo, de 5 a 20 letras y números.', 'country.*' => 'Elige un país.', 'currency.*' => 'Elige una moneda.', 'address.*' => 'Admite hasta 200 letras.',
+            'tax_id.*' => $peru ? 'El RUC lleva 11 números y empieza con 10, 15, 16, 17 o 20.' : 'Escribe el número completo, de 5 a 20 letras y números.', 'country.*' => 'Elige un país.', 'currency.*' => 'Elige una moneda.', 'address.*' => 'Admite hasta 200 letras.', 'economic_activity.*' => 'Admite hasta 150 letras.',
             'contact_email.*' => 'Escribe un correo válido.', 'contact_phone.*' => 'Escribe un teléfono válido, de hasta 20 números.',
             'microsoft_tenant.*' => 'Escribe el dominio de su Microsoft 365, como colegio.edu.pe.',
             'timezone.*' => 'Elige una zona horaria.', 'idle_minutes.*' => 'Escribe entre 15 y 120 minutos, o déjalo vacío.',

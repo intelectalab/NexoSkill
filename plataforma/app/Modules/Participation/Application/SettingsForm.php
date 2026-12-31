@@ -28,6 +28,8 @@ final readonly class SettingsForm
             'CHOICE' => self::choice($data, $before),
             'SURVEY' => SurveyForm::read($data, $before),
             'VIDEO' => self::video($data, $before),
+            // Las preguntas se eligen al abrir la partida
+            'GAME' => ['text' => FormRows::text(FormRows::validate($data, self::TEXT, []))],
             default => self::live($data),
         };
     }
@@ -66,6 +68,8 @@ final readonly class SettingsForm
             'review' => ['required', 'boolean'],
             'social' => ['boolean'],
             'accepts' => ['nullable', 'in:ALL,PHOTOS,TEXT'],
+            // Quién pasa una publicación a otra columna
+            'move' => ['nullable', 'in:TEACHER,AUTHOR'],
             'columns' => ['nullable', 'array', 'max:6'],
             'columns.*.id' => ['nullable', 'string'],
             'columns.*.label' => ['required', 'string', 'max:60', 'distinct:ignore_case'],
@@ -73,7 +77,7 @@ final readonly class SettingsForm
         $columns = array_values($clean['columns'] ?? []);
         $known = FormRows::known(array_merge([], ...array_column($before, 'columns')), 'label', $columns);
 
-        return ['text' => FormRows::text($clean), 'review' => (bool) $clean['review'], 'social' => (bool) ($clean['social'] ?? true), 'accepts' => $clean['accepts'] ?? 'ALL',
+        return ['text' => FormRows::text($clean), 'review' => (bool) $clean['review'], 'social' => (bool) ($clean['social'] ?? true), 'accepts' => $clean['accepts'] ?? 'ALL', 'move' => $clean['move'] ?? 'TEACHER',
             'columns' => array_map(function (array $c) use (&$known): array {
                 return ['id' => FormRows::id($c, $known, 'label'), 'label' => trim($c['label'])];
             }, $columns)];

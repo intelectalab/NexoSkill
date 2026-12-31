@@ -1,7 +1,22 @@
-import { plainDay } from '../dates';
-import type { Buyers, DueFilter, FirstPart, Order, Overdue } from './api';
+import { dayOf, plainDay } from '../dates';
+import type { Buyers, DueFilter, Every, FirstPart, Order, Overdue } from './api';
+
+/** Por qué espera un módulo que se paga. */
+interface Waits {
+  at: string | null;
+  part?: number | null;
+  paid?: boolean;
+}
 
 const count = (n: number) => (n === 1 ? '1 cuota' : `${String(n)} cuotas`);
+
+const periods = {
+  DAY: ['día', 'días'],
+  WEEK: ['semana', 'semanas'],
+  MONTH: ['mes', 'meses'],
+} satisfies Record<Every, [string, string]>;
+/** «Vence el 30 de enero», o «Venció» si ya pasó. */
+const due = (day: string) => `${day < dayOf() ? 'Venció' : 'Vence'} el ${plainDay(day)}.`;
 
 /** Vender un curso por módulos: cada pago abre los suyos. */
 export const texts = {
@@ -15,7 +30,7 @@ export const texts = {
         ? `Cuota ${String(o.part - 1)} de ${String(o.parts - 1)}`
         : `Cuota ${String(o.part)} de ${String(o.parts)}`,
   opens: (modules: string[]) => `Abre ${modules.map((m) => `«${m}»`).join(', ')}`,
-  columns: ['Pago', 'Cuándo', 'Monto', 'Se abre'],
+  columns: ['Pago', 'Vence', 'Monto', 'Se abre'],
   nothingNew: 'No abre nada nuevo',
   total: (amount: string) => `Total: ${amount}`,
   buyer: 'Así lo verá quien compra',
@@ -28,6 +43,7 @@ export const texts = {
     inOrder: 'Cada módulo se abre con su pago y al aprobar el anterior.',
     waits: 'Si te atrasas, conservas lo que ya abriste y el siguiente módulo espera.',
     certificate: 'El certificado se entrega al aprobar y completar los pagos.',
+    pace: 'Cada módulo se abre en su fecha, aunque pagues antes.',
   },
   setup: {
     first: 'Pago inicial (S/)',
@@ -38,11 +54,11 @@ export const texts = {
     eachOf: (n: number) => `Cuota ${String(n)} (S/)`,
     different: 'Cada cuota con su propio monto',
     firstPart: 'La primera cuota se paga',
-    firstParts: {
+    firstParts: (every: number, unit: Every): Record<FirstPart, string> => ({
       SAME_DAY: 'El mismo día del pago inicial',
-      NEXT_MONTH: 'Un mes después',
+      NEXT_MONTH: `${every === 1 ? (unit === 'WEEK' ? 'Una' : 'Un') : String(every)} ${periods[unit][every === 1 ? 0 : 1]} después`,
       DATE: 'En una fecha fija',
-    } satisfies Record<FirstPart, string>,
+    }),
     firstOn: 'Qué día',
     initialOpens: 'El pago inicial abre',
     initialOptions: { no: 'Solo la bienvenida', yes: 'La bienvenida y el módulo 1' },
@@ -61,9 +77,19 @@ export const texts = {
       wait: 'Conserva lo abierto; el siguiente módulo espera',
       open: 'Se le avisa, pero nada se detiene',
     },
-    more: 'Más opciones: qué día vence y qué abre cada pago',
+    more: 'Más opciones: cada cuánto vence y qué abre cada pago',
     due: 'Vence',
-    dues: { same: 'Cada mes, el mismo día de la compra', fixed: 'Un día fijo de cada mes' },
+    dues: {
+      same: 'Cada mes, el mismo día de la compra',
+      fixed: 'Un día fijo de cada mes',
+      WEEK: 'Por semanas',
+      DAY: 'Por días',
+    },
+    every: (unit: Every) =>
+      unit === 'WEEK' ? 'Cada cuántas semanas' : `Cada cuántos ${periods[unit][1]}`,
+    everyHint: 'De 1 a 31.',
+    advance: 'El alumno puede adelantar cuotas y avanzar',
+    advanceHint: 'Sin esta marca, cada módulo espera a su fecha aunque ya esté pagado.',
     dueDay: 'Día del mes',
     dueDayHint: 'Si un mes no lo tiene, vence el último.',
     toOpen: 'Para abrir un módulo',
@@ -71,6 +97,7 @@ export const texts = {
     which: 'Qué abre cada pago',
     whichOf: (title: string) => `«${title}» se abre con`,
     none: 'Ningún pago',
+    sample: 'Se abre sin pago',
     again: 'Volver a un módulo por cuota',
     check: 'Revisa esto:',
     idle: 'el participante pagará y no tendrá qué estudiar durante un tiempo. ¿Quieres que el pago inicial abra el módulo 1?',
@@ -127,7 +154,7 @@ export const texts = {
   },
   company: {
     hows: {
-      modules: 'Un cobro por mes para todo el grupo',
+      modules: 'Un cobro por fecha para todo el grupo',
       whole: 'Un solo monto por todos',
     },
     each: 'Por cada persona:',
@@ -199,11 +226,19 @@ export const texts = {
       'En los cursos por módulos se conserva lo abierto y solo espera el siguiente, salvo que el curso diga otra cosa. Nunca se interrumpe un examen empezado.',
   },
   learn: {
-    mine: (at: string | null) =>
-      at === null ? 'Se abre al completar tus pagos' : `Se abre con tu pago del ${plainDay(at)}`,
-    company: (at: string | null) =>
+    mine: ({ at, part = null, paid = false }: Waits) =>
+      at === null
+        ? 'Se abre al completar tus pagos'
+        : paid
+          ? `Ya pagaste ${part ? `la cuota ${String(part)}` : 'esta cuota'}. Se abre el ${plainDay(at)}`
+          : part === 0
+            ? `Paga el pago inicial y empieza. ${due(at)}`
+            : `Paga ${part === null ? 'tu cuota' : `la cuota ${String(part)}`} y sigue. ${due(at)}`,
+    company: ({ at, paid = false }: Waits) =>
       at === null
         ? 'Se abre cuando tu empresa complete los pagos'
-        : `Se abre cuando tu empresa pague, el ${plainDay(at)}`,
+        : paid
+          ? `Tu empresa ya pagó. Se abre el ${plainDay(at)}`
+          : `Se abre cuando tu empresa pague. ${due(at)}`,
   },
 };

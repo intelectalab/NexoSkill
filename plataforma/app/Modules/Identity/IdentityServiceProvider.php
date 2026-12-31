@@ -108,6 +108,7 @@ final class IdentityServiceProvider extends ServiceProvider
             Route::get('session', [SessionController::class, 'show']);
             Route::post('session', [SessionController::class, 'store']);
             Route::post('session/code', [SessionController::class, 'confirm']);
+            Route::put('session/role', [SessionController::class, 'turn']);
             Route::delete('session', [SessionController::class, 'destroy']);
             Route::get('session/classroom', [SessionController::class, 'classroom']);
             Route::post('session/classroom', [SessionController::class, 'enterClassroom']);
@@ -139,6 +140,7 @@ final class IdentityServiceProvider extends ServiceProvider
             Route::post('password', [SessionController::class, 'choosePassword']);
 
             Route::middleware(Authenticate::class.':STUDENT,TEACHER,COORDINATOR,PARENT')->get('me/own-fields', [OwnFieldController::class, 'mine']);
+            Route::middleware(Authenticate::class)->get('me/places', [SessionController::class, 'places']);
             Route::middleware(Authenticate::class.':STUDENT,TEACHER,COORDINATOR,PARENT')->put('me/password', [SessionController::class, 'changePassword']);
 
             Route::middleware(Authenticate::class.':TEACHER,COORDINATOR')->prefix('classrooms')->group(function (): void {
@@ -170,6 +172,8 @@ final class IdentityServiceProvider extends ServiceProvider
                 Route::middleware('may:audit.view')->get('audit', AuditController::class);
                 Route::middleware('may:roles.manage')->group(function (): void {
                     Route::put('people/{person}/role', [PeopleController::class, 'changeRole'])->whereUuid('person');
+                    Route::post('people/{person}/roles', [PeopleController::class, 'giveRole'])->whereUuid('person');
+                    Route::delete('people/{person}/roles/{role}', [PeopleController::class, 'takeRole'])->whereUuid('person');
                     Route::get('roles', [RoleController::class, 'index']);
                     Route::post('roles', [RoleController::class, 'store']);
                     Route::put('roles/{role}', [RoleController::class, 'update'])->whereUuid('role');

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Identity\Http;
 
+use App\Modules\Courses\Application\Contracts\HandPay;
 use App\Modules\Courses\Application\Contracts\Placement;
+use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Identity\Application\Contracts\OwnFields;
 use App\Modules\Identity\Application\Families;
 use App\Modules\Identity\Application\ImportStaff;
@@ -79,11 +81,14 @@ final readonly class PeopleController
     public function update(Request $request, string $person): JsonResponse
     {
         $row = $this->get($person);
-        $role = Role::from($row->base_role);
-        self::guard($request, $role->value, $person);
+        self::guard($request, $row->base_role, $person);
+        // De quien estudia y además enseña se guardan también sus datos de alumno
+        $staff = Role::from($row->base_role)->isStaff();
+        $role = self::studies($row) ? Role::Student : Role::from($row->base_role);
         // Lo que el formulario no manda se queda como estaba
         $request->mergeIfMissing(['phone' => $row->phone, 'document_type' => $row->document_type, 'document_number' => $row->document_number]);
-        [$clean, $own] = $this->clean($request, $role);
+        $staff && $role === Role::Student && $request->mergeIfMissing(['code' => $row->student_code, 'birth_date' => $row->birth_date]);
+        [$clean, $own] = $this->clean($request, $role, staff: $staff);
         self::unique(fn () => DB::transaction(function () use ($person, $role, $clean, $own): void {
             $this->people->update($person, $role, $clean);
             $this->own->save('PERSON', [$person => $own]);
@@ -182,7 +187,7 @@ final readonly class PeopleController
 
     public function authorizeMinor(Request $request, string $person): JsonResponse
     {
-        abort_unless($this->get($person)->base_role === Role::Student->value, 404);
+        abort_unless(self::studies($this->get($person)), 404);
 
         $request->merge(['guardian_relationship' => mb_strtoupper($request->string('guardian_relationship')->value())]);
         $request->validate([
@@ -214,7 +219,7 @@ final readonly class PeopleController
         return new JsonResponse(['data' => $this->shown($person)]);
     }
 
-    public function import(Request $request, ImportStudents $import): JsonResponse
+    public function import(Request $request, ImportStudents $import, CurrentPerson $me): JsonResponse
     {
         $request->validate([
             'file' => ['required', 'file', 'max:2048', 'extensions:xlsx,csv'],
@@ -222,9 +227,11 @@ final readonly class PeopleController
         ], ['file.*' => 'Sube un archivo de Excel (.xlsx) o CSV, de hasta 2 MB.', 'signed.*' => 'Confirma que tienes las autorizaciones firmadas.']);
         $file = $request->file('file');
         assert($file instanceof UploadedFile);
+        // Se pregunta solo a quien puede elegir; los demás cobran por módulos
+        $pay = $request->filled('charge') || ! HandPay::mayChoose($me) ? HandPay::of($request, $me) : null;
 
         try {
-            return new JsonResponse(['data' => $import($file->getPathname(), mb_strtolower($file->getClientOriginalExtension()), $request->boolean('only_fit'), $request->boolean('free'))]);
+            return new JsonResponse(['data' => $import($file->getPathname(), mb_strtolower($file->getClientOriginalExtension()), $request->boolean('only_fit'), $request->boolean('free'), $pay)]);
         } catch (UnreadableFile $e) {
             throw ValidationException::withMessages(['file' => $e->getMessage()]);
         } catch (UniqueConstraintViolationException) {
@@ -275,6 +282,30 @@ final readonly class PeopleController
         return new JsonResponse(['data' => $this->shown($person)]);
     }
 
+    /** Le suma el rol de docente a un alumno, o el de alumno a alguien del personal. */
+    public function giveRole(Request $request, string $person): JsonResponse
+    {
+        $this->get($person);
+        $request->validate(['role' => ['required', Rule::in([Role::Teacher->value, Role::Student->value])], 'birth_date' => ['nullable', 'date_format:Y-m-d', 'before:today', 'after:1900-01-01']],
+            ['role.*' => 'Elige un rol.', 'birth_date.*' => 'La fecha de nacimiento no es válida.']);
+        $this->roles->give($person, Role::from($request->string('role')->value()), $request->string('birth_date')->value() ?: null);
+
+        return new JsonResponse(['data' => $this->shown($person)]);
+    }
+
+    public function takeRole(string $person, string $role): JsonResponse
+    {
+        $this->get($person);
+        $this->roles->take($person, Role::tryFrom($role) ?? abort(404));
+
+        return new JsonResponse(['data' => $this->shown($person)]);
+    }
+
+    private static function studies(stdClass $row): bool
+    {
+        return array_any(json_decode($row->roles, true, flags: JSON_THROW_ON_ERROR), fn (array $r): bool => $r['role'] === Role::Student->value);
+    }
+
     /** Quien puede agregar personas pero no dar roles no llega a las cuentas de administradores: con una podría darse todo. La suya sí la edita. */
     private static function guard(Request $request, string $role, ?string $own = null): void
     {
@@ -305,9 +336,9 @@ final readonly class PeopleController
     }
 
     /** @return array{array<string, string|null>, array<string, string|null>} sus datos y los propios de la institución */
-    private function clean(Request $request, Role $role, bool $creating = false): array
+    private function clean(Request $request, Role $role, bool $creating = false, bool $staff = false): array
     {
-        [$clean, $errors] = PersonRules::check($request->all(), $role, $this->people->asksBirthDate());
+        [$clean, $errors] = PersonRules::check($request->all(), $role, $this->people->asksBirthDate(), $staff);
         [$own, $more] = $this->own->check('PERSON', $request->input('own'), $creating);
 
         return $errors + $more === [] ? [$clean, $own] : throw ValidationException::withMessages($errors + $more);
@@ -326,7 +357,7 @@ final readonly class PeopleController
         } catch (UniqueConstraintViolationException $e) {
             throw ValidationException::withMessages(str_contains($e->getMessage(), 'student_code')
                 ? ['code' => 'Ese código ya lo usa otra persona de la institución.']
-                : (str_contains($e->getMessage(), 'document_number_key') ? ['document_number' => 'Ese documento ya lo tiene otra persona de la institución.'] : ['email' => 'Ese correo ya lo usa otra persona de la institución.']));
+                : (str_contains($e->getMessage(), 'document_number_key') ? ['document_number' => 'Ese documento ya lo tiene otra persona de la institución.'] : ['email' => 'Ese correo ya lo usa alguien de la institución. Si es la misma persona, búscala y dale el otro rol en su ficha.']));
         }
     }
 
@@ -347,7 +378,7 @@ final readonly class PeopleController
     {
         return [
             'id' => $row->id, 'first_name' => $row->first_name, 'last_name' => $row->last_name, 'email' => $row->email,
-            'code' => $row->student_code, 'birth_date' => $row->birth_date, 'role' => $row->base_role, 'role_id' => $row->role_id, 'role_name' => $row->role_name, 'status' => $row->status,
+            'code' => $row->student_code, 'birth_date' => $row->birth_date, 'role' => $row->base_role, 'role_id' => $row->role_id, 'role_name' => $row->role_name, 'roles' => json_decode($row->roles, true, flags: JSON_THROW_ON_ERROR), 'status' => $row->status,
             'needs_authorization' => $row->needs_authorization, 'last_login_at' => $row->last_login_at,
             'guardian' => $row->guardian_name === null ? null : ['name' => $row->guardian_name, 'relationship' => $row->guardian_relationship, 'document' => $row->guardian_document],
             'children' => $children, 'phone' => $row->phone, 'phone_full' => $row->phone_full, 'document_type' => $row->document_type, 'document_number' => $row->document_number, 'last_seen_at' => $row->last_seen_at, 'created_at' => $row->created_at, 'own' => (object) $own,

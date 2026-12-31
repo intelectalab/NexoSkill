@@ -2,13 +2,14 @@ import { Check, Trophy, X } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 
 import type { Chip } from '../questions/kinds/define';
+import { solids } from '../questions/presentation';
 import { texts as questionTexts } from '../questions/texts';
 import { WithFormulas } from '../ui/RichText';
 import type { Closed, Game, Question, Top } from './api';
 import { texts as t } from './texts';
 
 /** Cada opción se reconoce por su color y también por su letra. */
-const colors = ['bg-world-2', 'bg-world-1', 'bg-world-4', 'bg-world-3', 'bg-world-5'];
+const colors = solids;
 
 /** La hora del servidor, según lo que este equipo se adelanta o se atrasa. */
 function useServerTime(ahead: number, running: boolean): number {

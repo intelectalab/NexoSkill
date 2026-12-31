@@ -62,6 +62,17 @@ export const palette = {
     dayEvent: '#363c43',
     pen: '#ff9d9d',
   },
+  /**
+   * Las opciones de una pregunta en el estilo «Vivo»: azul, morado, petróleo, ámbar, fucsia y pizarra. Ni verde ni
+   * rojo: ahí dicen si acertó. Cada una lleva además su letra.
+   */
+  options: {
+    light: ['#1d5fc4', '#7a3fc0', '#0b6e82', '#9a5b00', '#a3258a', '#4a5a78'],
+    dark: ['#8ab8ff', '#c9a5ff', '#6fd3e3', '#f0bd62', '#f59be0', '#b3c2dc'],
+    ink: { light: '#ffffff', dark: '#14181d' },
+  },
+  /** El fondo del estilo «Vivo intenso». Encima van los colores de noche y las opciones, con los de los forros. */
+  show: '#2a1a66',
   /** Los forros de los cursos, con letra blanca encima. No los toca la marca. */
   worlds: ['#b8283d', '#1b57ad', '#965200', '#1f7347', '#6b3fb3'],
   /** La etiqueta pegada en cada forro: blanca, con tinta azul, en los dos temas. */

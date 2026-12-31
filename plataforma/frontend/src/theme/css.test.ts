@@ -44,6 +44,15 @@ it('y los de las portadas', () => {
   );
 });
 
+it('y los de las opciones', () => {
+  const { light, dark, ink } = palette.options;
+  light.forEach((color, i) =>
+    expect(css).toContain(`--color-opt-${String(i + 1)}: light-dark(${color}, ${dark[i] ?? ''});`),
+  );
+  expect(css).toContain(`--color-on-opt: light-dark(${ink.light}, ${ink.dark});`);
+  expect(css).toContain(`--color-show: ${palette.show};`);
+});
+
 it('y los acentos', () => {
   const { base, ...own } = accents;
   expect(css).toMatch(

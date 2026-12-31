@@ -6,6 +6,7 @@ import { Cover } from '../courses/Cover';
 import { PathsLink } from '../courses/MyPaths';
 import { Enroll } from '../courses/OpenCourses';
 import { Tag } from '../participation/common';
+import { asApiError } from '../http';
 import { navigate, useOpening } from '../router';
 import { useSay } from '../template';
 import { Button } from '../ui/Button';
@@ -14,9 +15,11 @@ import { Link } from '../ui/Link';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
 import { plain } from '../ui/plain';
+import { Select } from '../ui/Select';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import {
+  type Catalog as CatalogData,
   type CatalogBundle,
   type CatalogCourse,
   eachPart,
@@ -34,10 +37,47 @@ const t = texts.catalog;
 const link = 'text-brand-ink inline-flex min-h-11 items-center font-semibold';
 const box = 'border-line bg-surface grid content-start gap-3 rounded-2xl border-2 p-5';
 
+/** Los demás de esas categorías siguen abajo, en el catálogo completo. */
+const MOST_FOR_YOU = 6;
+
+/** Qué quiere estudiar: se guarda al elegirlo. */
+function Interest({
+  interest,
+  onChosen,
+}: {
+  interest: NonNullable<CatalogData['interest']>;
+  onChosen: (next: CatalogData) => void;
+}) {
+  const [choice, setChoice] = useState(interest.mine);
+  const [problem, setProblem] = useState<string>();
+  const pick = (next: string | null) => {
+    setChoice(next);
+    setProblem(undefined);
+    shop.chooseInterest(next).then(onChosen, (e: unknown) => {
+      setChoice(interest.mine);
+      setProblem(asApiError(e).message);
+    });
+  };
+  return (
+    <div className="max-w-md">
+      <Select
+        label={interest.name}
+        options={{
+          '': t.noInterest,
+          ...Object.fromEntries(interest.choices.map((c) => [`=${c}`, c])),
+        }}
+        value={choice === null ? '' : `=${choice}`}
+        error={problem}
+        onChange={(e) => pick(e.target.value.slice(1) || null)}
+      />
+    </div>
+  );
+}
+
 /** Lo que el alumno puede comprar. Con `area`, solo los cursos de esa categoría. */
 export function Catalog({ area = null }: { area?: string | null }) {
   const say = useSay();
-  const [shown, error] = useLoad(shop.catalog, 'catalog');
+  const [shown, error, setShown] = useLoad(shop.catalog, 'catalog');
   const [taking, setTaking] = useState<PlanOffer | null>(null);
   const [buying, setBuying] = useState<Buying | null>(null);
   // Vuelve de la página pública a la compra que había empezado
@@ -64,8 +104,25 @@ export function Catalog({ area = null }: { area?: string | null }) {
         </header>
       )}
       <Loaded value={shown} error={error}>
-        {({ data, bundles, plans, subscription }) => (
+        {({ data, bundles, plans, subscription, interest, for_you = [] }) => (
           <>
+            {area === null && interest && data.length > 0 && (
+              <Interest key={interest.mine ?? ''} interest={interest} onChosen={setShown} />
+            )}
+            {area === null && for_you.length > 0 && (
+              <section className="grid gap-3">
+                <h2 className="text-2xl font-bold">{t.forYou}</h2>
+                <p className="text-muted -mt-2">{t.forYouWhy(interest?.mine ?? '')}</p>
+                <ul className="grid gap-4 sm:grid-cols-2">
+                  {data
+                    .filter((course) => for_you.includes(course.id))
+                    .slice(0, MOST_FOR_YOU)
+                    .map((course) => (
+                      <Course key={course.id} course={course} onBuy={setBuying} />
+                    ))}
+                </ul>
+              </section>
+            )}
             {data.length + bundles.length + plans.length === 0 && <Empty>{say(t.empty)}</Empty>}
             {area === null && plans.length > 0 && (
               <Group title={t.plans}>

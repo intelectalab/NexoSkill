@@ -8,6 +8,7 @@ use App\Modules\Training\Application\RemindTraining;
 use App\Modules\Training\Http\AreaController;
 use App\Modules\Training\Http\AssignmentController;
 use App\Modules\Training\Http\MyTrainingController;
+use App\Modules\Training\Http\RecordController;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -26,6 +27,11 @@ final class TrainingServiceProvider extends ServiceProvider
             Route::middleware('person:STUDENT')->group(function (): void {
                 Route::get('mine', [MyTrainingController::class, 'show']);
                 Route::post('mine/{course}/renew', [MyTrainingController::class, 'renew'])->whereUuid('course');
+            });
+            // Lleva documentos de identidad: solo quien administra y puede ver los informes
+            Route::middleware(['person:COORDINATOR', 'may:reports.view'])->group(function (): void {
+                Route::get('record', [RecordController::class, 'show']);
+                Route::get('record/file', [RecordController::class, 'file'])->middleware('throttle:20,1');
             });
             Route::middleware(['person:COORDINATOR', 'may:courses.enroll'])->group(function (): void {
                 Route::get('assignments', [AssignmentController::class, 'index']);

@@ -7,6 +7,7 @@ namespace App\Modules\Participation\Application;
 use App\Modules\Courses\Application\Contracts\ChildClassrooms;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Files\Application\Contracts\FileCatalog;
+use App\Modules\LiveGames\Application\Contracts\PlayedGames;
 use App\Modules\Participation\Application\Contracts\SharedItems;
 use App\Modules\Questions\Application\Contracts\QuestionCatalog;
 use App\Shared\Tenancy\TenantContext;
@@ -24,7 +25,7 @@ final readonly class ItemSetup implements SharedItems
 {
     private const float DEFAULT_WEIGHT = 10;
 
-    public function __construct(private TenantContext $context, private CourseDirectory $courses, private QuestionCatalog $questions, private SettingsForm $form, private ChildClassrooms $classrooms, private FileCatalog $files) {}
+    public function __construct(private TenantContext $context, private CourseDirectory $courses, private QuestionCatalog $questions, private SettingsForm $form, private ChildClassrooms $classrooms, private FileCatalog $files, private PlayedGames $games) {}
 
     public function load(string $courseId, array $ids): array
     {
@@ -113,7 +114,8 @@ final readonly class ItemSetup implements SharedItems
         }
 
         return DB::table('submissions as s')->join('submission_items as i', 'i.submission_id', '=', 's.id')->whereIn('s.course_item_id', $ids)->whereNotNull('i.answered_at')->exists()
-            || DB::table('class_session_joins as j')->join('class_sessions as c', 'c.id', '=', 'j.class_session_id')->whereIn('c.activity_id', $ids)->exists();
+            || DB::table('class_session_joins as j')->join('class_sessions as c', 'c.id', '=', 'j.class_session_id')->whereIn('c.activity_id', $ids)->exists()
+            || $this->games->played($ids);
     }
 
     public function publish(string $courseId, array $items): array

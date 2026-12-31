@@ -1,6 +1,7 @@
 import { useContext, useEffect, useState } from 'react';
 
 import { Attendance } from '../agenda/Attendance';
+import { StaffChat } from '../ai/chat/StaffChat';
 import { CourseReview } from '../ai/CourseReview';
 import { CourseCertificate } from '../certificates/CourseCertificate';
 import { grading } from '../grades/api';
@@ -35,6 +36,7 @@ import { Participants } from './Participants';
 import { Setup } from './setup/Setup';
 import { texts as setupTexts } from './setup/texts';
 import { Visible } from './setup/Visible';
+import { TabOff } from './TabOff';
 import { useCourseTab } from './tabs';
 import { texts } from './texts';
 
@@ -278,6 +280,7 @@ export function CourseEditor({ id, admin = false }: { id: string; admin?: boolea
               {!seeing && (
                 <div className="flex flex-wrap gap-3">
                   {plays && <StartButton course={id} />}
+                  {edits && ai && !visiting && <StaffChat course={id} />}
                   {!only && edits && (
                     <Button look="plain" onClick={() => setSeeing(true)}>
                       {say(t.seeCourse)}
@@ -359,6 +362,7 @@ export function CourseEditor({ id, admin = false }: { id: string; admin?: boolea
                 <Evaluations
                   course={course}
                   creating={creating}
+                  onChange={setCourse}
                   onCreate={
                     edits && course.sections.length > 0
                       ? (type) =>
@@ -377,7 +381,12 @@ export function CourseEditor({ id, admin = false }: { id: string; admin?: boolea
               )}
             </div>
           )}
-          {tab === 'bank' && <BankView courseId={course.id} />}
+          {tab === 'bank' && (
+            <div className="grid gap-4">
+              {edits && <TabOff course={course} tab="practice" onChange={setCourse} />}
+              <BankView courseId={course.id} />
+            </div>
+          )}
           {tab === 'people' &&
             (personal ? (
               <Share courseId={course.id} published={course.version !== null} />

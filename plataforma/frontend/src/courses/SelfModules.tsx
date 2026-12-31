@@ -60,7 +60,7 @@ function Module({
   const whole = module?.reason === 'MODULE' || module?.reason === 'PREVIOUS' ? module : null;
   const lock = whole ?? (total > 0 && steps.every((i) => i.lock) ? (steps[0]?.lock ?? null) : null);
   const passed = module?.reason === 'DONE' || (total > 0 && done === total);
-  const pays = lock?.reason === 'MODULE' && !lock.company;
+  const pays = lock?.reason === 'MODULE' && !lock.company && !lock.paid;
   const go = next ?? steps.find((i) => !i.lock);
   const label = passed ? s.again : done > 0 ? s.resume : s.start;
   return (

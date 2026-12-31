@@ -7,7 +7,7 @@ namespace App\Modules\Participation\Application\Contracts;
 use Carbon\CarbonImmutable;
 use Illuminate\Validation\ValidationException;
 
-/** Foro, muro, elección, encuesta, glosario, video y clase en vivo, para armar el curso y publicarlo. Quien llama ya comprobó que puede editarlo. */
+/** Foro, muro, elección, encuesta, glosario, video, clase y partida en vivo, para armar el curso y publicarlo. Quien llama ya comprobó que puede editarlo. */
 interface SharedItems
 {
     /**

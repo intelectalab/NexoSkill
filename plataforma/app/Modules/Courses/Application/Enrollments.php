@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Modules\Courses\Application;
 
 use App\Modules\Courses\Application\Contracts\CourseSeats;
+use App\Modules\Courses\Application\Contracts\HandPay;
+use App\Modules\Courses\Domain\Events\EnrolledByHand;
 use App\Modules\Courses\Domain\Events\SeatFreed;
+use App\Modules\Courses\Domain\Events\StudentRemoved;
 use App\Modules\Courses\Domain\Events\StudentsEnrolled;
 use App\Modules\Courses\Domain\ItemType;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
@@ -29,15 +32,17 @@ final readonly class Enrollments implements CourseSeats
      * @param  bool  $withinSeats  respeta los cupos. No al confirmar un pago: quien ya pagó entra
      * @param  string|null  $startsOn  el primer día que entra; null: ya
      * @param  string|null  $endsOn  el último; null: mientras dure el curso
+     * @param  HandPay|null  $pay  los matricula la institución, y así pagan; null: entran por otro camino
      * @return int cuántos entraron que no estaban
      */
-    public function enroll(string $courseId, array $studentIds, string $how, bool $withinSeats = false, ?string $startsOn = null, ?string $endsOn = null): int
+    public function enroll(string $courseId, array $studentIds, string $how, bool $withinSeats = false, ?string $startsOn = null, ?string $endsOn = null, ?HandPay $pay = null): int
     {
         if ($studentIds === []) {
             return 0;
         }
 
-        return DB::transaction(function () use ($courseId, $studentIds, $how, $withinSeats, $startsOn, $endsOn): int {
+        return DB::transaction(function () use ($courseId, $studentIds, $how, $withinSeats, $startsOn, $endsOn, $pay): int {
+            $studentIds = $this->withoutStaff($courseId, $studentIds, $how);
             $withinSeats && $this->refuseIfFull($courseId, $studentIds);
             $tenant = $this->context->tenantId();
             $values = ['status' => $this->statusFor($startsOn, $endsOn), 'enrolled_at' => now(), 'method' => $how, 'starts_on' => $startsOn, 'ends_on' => $endsOn];
@@ -60,12 +65,34 @@ final readonly class Enrollments implements CourseSeats
             if ($entered !== []) {
                 DB::table('course_waitlist')->where('course_id', $courseId)->whereIn('student_id', $entered)->delete();
                 $this->audit('course.enrolled', $courseId, ['how' => $how, 'students' => count($entered)]);
+                $pay !== null && event(new EnrolledByHand($courseId, $entered, $pay));
                 // A quien empieza otro día se le avisa ese día
                 $values['status'] === 'ACTIVE' && $this->tell($courseId, $entered, $how);
             }
 
             return count($entered);
         });
+    }
+
+    /**
+     * Quien dicta el curso no entra a él como alumno. A quien lo elige se le dice; si llega con su sección o su área, se queda enseñando.
+     *
+     * @param  list<string>  $studentIds
+     * @return list<string>
+     */
+    private function withoutStaff(string $courseId, array $studentIds, string $how): array
+    {
+        /** @var list<string> $staff */
+        $staff = array_values(array_intersect(DB::table('course_teachers')->where('course_id', $courseId)->pluck('user_id')->all(), $studentIds));
+        if ($staff === []) {
+            return $studentIds;
+        }
+        if (in_array($how, ['person', 'list', 'key', 'self'], true)) {
+            $names = implode(', ', array_map(fn (array $p): string => "{$p['first_name']} {$p['last_name']}", $this->students->describe($staff)));
+            throw ValidationException::withMessages([$how === 'key' ? 'key' : 'seats' => in_array($how, ['key', 'self'], true) ? 'Tú dictas este curso: no puedes ser también su alumno.' : "$names dicta este curso: no puede ser también su alumno."]);
+        }
+
+        return array_values(array_diff($studentIds, $staff));
     }
 
     private function statusFor(?string $startsOn, ?string $endsOn): string
@@ -140,7 +167,7 @@ final readonly class Enrollments implements CourseSeats
      *
      * @return array{added: int, unknown: list<string>}
      */
-    public function enrollList(string $courseId, string $text, ?string $startsOn = null, ?string $endsOn = null): array
+    public function enrollList(string $courseId, string $text, ?string $startsOn = null, ?string $endsOn = null, HandPay $pay = new HandPay): array
     {
         $lines = array_values(array_unique(array_filter(array_map(
             fn (string $line): string => trim((string) preg_replace('/[\t;,].*$/u', '', $line)),
@@ -149,7 +176,7 @@ final readonly class Enrollments implements CourseSeats
         $found = $this->students->findStudents(array_slice($lines, 0, 2000));
 
         return [
-            'added' => $this->enroll($courseId, array_values(array_filter($found)), 'list', withinSeats: true, startsOn: $startsOn, endsOn: $endsOn),
+            'added' => $this->enroll($courseId, array_values(array_filter($found)), 'list', withinSeats: true, startsOn: $startsOn, endsOn: $endsOn, pay: $pay),
             'unknown' => array_keys(array_filter($found, fn (?string $id): bool => $id === null)),
         ];
     }
@@ -221,15 +248,15 @@ final readonly class Enrollments implements CourseSeats
     }
 
     /** Sus alumnos de hoy entran ya; los que se agreguen a la sección después, también. */
-    public function linkGroup(string $courseId, string $groupId): int
+    public function linkGroup(string $courseId, string $groupId, HandPay $pay = new HandPay): int
     {
-        return DB::transaction(function () use ($courseId, $groupId): int {
+        return DB::transaction(function () use ($courseId, $groupId, $pay): int {
             DB::table('course_groups')->insertOrIgnore(['tenant_id' => $this->context->tenantId(), 'course_id' => $courseId, 'group_id' => $groupId]);
 
             /** @var list<string> $members */
             $members = DB::table('group_members')->where('group_id', $groupId)->pluck('user_id')->all();
 
-            return $this->enroll($courseId, $members, 'group', withinSeats: true);
+            return $this->enroll($courseId, $members, 'group', withinSeats: true, pay: $pay);
         });
     }
 
@@ -264,6 +291,7 @@ final readonly class Enrollments implements CourseSeats
         DB::transaction(function () use ($courseId, $studentId): void {
             if (DB::table('enrollments')->where('course_id', $courseId)->where('student_id', $studentId)->whereIn('status', ['ACTIVE', 'PENDING', 'ENDED'])->update(['status' => 'CANCELLED', 'starts_on' => null, 'ends_on' => null]) > 0) {
                 $this->audit('course.unenrolled', $courseId, ['student' => $studentId]);
+                event(new StudentRemoved($courseId, $studentId));
                 event(new SeatFreed($courseId));
             }
         });

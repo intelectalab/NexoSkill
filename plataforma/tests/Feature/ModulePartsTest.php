@@ -98,8 +98,8 @@ it('dice quién entró sin orden a quien lleva las ventas, y a nadie más', func
     ($this->price)($this->course, 1)->assertOk();
     $this->school->call('POST', "/courses/$this->course/publish")->assertOk();
     $this->school->call('POST', '/sales', ['student_id' => $this->luis, 'product_id' => $this->course, 'bundle' => false, 'modules' => true, 'paid' => 1, 'method' => 'CASH'])->assertCreated();
-    // A mano se sigue pudiendo, y no crea ninguna orden
-    $this->school->call('POST', "/courses/$this->course/participants", ['student_ids' => [$this->eva]])->assertOk()->assertJsonPath('data.added', 1);
+    // A mano y sin cobrarle, no crea ninguna orden
+    $this->school->call('POST', "/courses/$this->course/participants", ['student_ids' => [$this->eva], 'charge' => 'FREE'])->assertOk()->assertJsonPath('data.added', 1);
     $seen = $this->school->call('GET', "/courses/$this->course/participants")->assertJsonPath('data.in_parts', 'MODULES')->json('data.students');
     expect(array_column($seen, 'no_order', 'id'))->toEqual([$this->luis => false, $this->eva => true]);
     $this->school->call('GET', '/sales/offers')->assertJsonPath('data.0.without_order', 1);

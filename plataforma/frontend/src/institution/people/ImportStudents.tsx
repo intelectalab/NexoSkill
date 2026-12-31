@@ -1,6 +1,7 @@
 import { Cancel } from '../../ui/Cancel';
 import { useState } from 'react';
 
+import { usePaying } from '../../courses/people/ByHand';
 import { asApiError } from '../../http';
 import { hrefOf } from '../../router';
 import { Button } from '../../ui/Button';
@@ -35,18 +36,22 @@ export function ImportStudents({
   const [left, setLeft] = useState<number | null>(null);
   /** Ya se avisó que lleva a un curso que se paga por partes. */
   const [free, setFree] = useState(false);
+  /** Lleva a un curso por módulos: se elige cómo pagan. */
+  const [modules, setModules] = useState(false);
+  const [paying, payFields] = usePaying(modules ? 'MODULES' : null);
   const form = useSubmit(async () => {
     if (file === null) return;
     try {
       setResult(
         staff
           ? await api.importStaff(file)
-          : await api.importStudents(file, signed || !minors, left !== null, free),
+          : await api.importStudents(file, signed || !minors, left !== null, free, paying),
       );
     } catch (e) {
       const { body, code } = asApiError(e);
       if (code === 'PLAN_LIMIT') setLeft((body as { left?: number }).left ?? null);
-      if (code === 'ENTERS_FREE') setFree(true);
+      if (code === 'ENTERS_FREE' || code === 'CHOOSE_CHARGE') setFree(true);
+      if (code === 'CHOOSE_CHARGE') setModules(true);
       throw e;
     }
     onLoaded();
@@ -89,10 +94,12 @@ export function ImportStudents({
               setFile(e.target.files?.[0] ?? null);
               setLeft(null);
               setFree(false);
+              setModules(false);
             }}
             error={form.fields.file}
             className="py-2.5"
           />
+          {payFields}
           {!staff && minors && (
             <Check
               checked={signed}
@@ -112,7 +119,13 @@ export function ImportStudents({
                   : file === null && 'Falta elegir el archivo con la lista.'
               }
             >
-              {form.busy ? t.working : left ? t.onlyFirst(left) : free ? t.enterFree : t.submit}
+              {form.busy
+                ? t.working
+                : left
+                  ? t.onlyFirst(left)
+                  : free && !modules
+                    ? t.enterFree
+                    : t.submit}
             </Button>
             <Cancel onClose={onClose}>{texts.cancel}</Cancel>
           </div>

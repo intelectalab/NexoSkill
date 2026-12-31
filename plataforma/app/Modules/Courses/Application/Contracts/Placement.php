@@ -16,10 +16,10 @@ interface Placement
     public function problems(array $asked): array;
 
     /**
-     * De los cursos a los que lleva la lista, los que se venden por módulos o en cuotas: entrando así se abren enteros sin pagar.
+     * De los cursos a los que lleva la lista, los que se venden por módulos o en cuotas. Entrando así, en cuotas se abren enteros sin pagar.
      *
      * @param  array<int, array{section: string, course: string}>  $asked
-     * @return list<string> sus nombres
+     * @return list<array{title: string, how: 'MODULES'|'PARTS'}>
      */
     public function inParts(array $asked): array;
 
@@ -37,7 +37,7 @@ interface Placement
      * @param  array<int, string>  $who
      * @return array{sections: list<array{name: string, added: int, created: bool}>, courses: list<array{title: string, added: int}>}
      */
-    public function place(array $asked, array $who): array;
+    public function place(array $asked, array $who, HandPay $pay = new HandPay): array;
 
     /**
      * El personal de una lista queda como docente de los cursos que pide su fila.
@@ -50,4 +50,17 @@ interface Placement
 
     /** @return list<array{id: string, title: string, role: string}> en qué cursos está una persona y con qué papel: TEACHER, ASSISTANT, TUTOR o STUDENT */
     public function whereIs(string $personId): array;
+
+    /**
+     * Qué es esa persona en ese curso: quien lo estudia no lo dicta, aunque figure en las dos listas.
+     *
+     * @return 'TEACHER'|'STUDENT'|null
+     */
+    public function roleIn(string $personId, string $courseId): ?string;
+
+    /** @return int en cuántos cursos sigue como alumno */
+    public function studies(string $personId): int;
+
+    /** Deja de dictar todos sus cursos: ya no es del personal. */
+    public function stopTeaching(string $personId): void;
 }

@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 
 import { levelOfStudents } from '../theme/level';
 import { Sheet } from '../ui/Sheet';
 import { type Board, type Prompt, type QuestionInput, questions } from './api';
 import { Player } from './Player';
-import { PlainContext } from './presentation';
+import { FaceContext, PlainContext } from './presentation';
 import { SAMPLE_FILE, StageContext } from './stage';
 import { Stem } from './Stem';
 import { texts } from './texts';
@@ -21,6 +21,7 @@ export function LivePreview({ input, seed }: { input: QuestionInput; seed: numbe
     key: string;
   } | null>(null);
   const [level] = useState(levelOfStudents);
+  const { style } = useContext(FaceContext);
   const [waits, setWaits] = useState(false);
   // Aún sin explicación ya se puede ver
   const key = JSON.stringify({ ...input, explanation: '', unexplained: true });
@@ -63,7 +64,7 @@ export function LivePreview({ input, seed }: { input: QuestionInput; seed: numbe
         <p className="text-muted">{texts.loading}</p>
       ) : (
         <>
-          <Sheet data-level={level} inert>
+          <Sheet data-level={level} data-face={level === 'KINDER' ? 'PLAIN' : style} inert>
             <PlainContext value={level === 'KINDER'}>
               <StageContext
                 value={{ record: () => Promise.resolve(SAMPLE_FILE), renewAudio: null, voice: '' }}

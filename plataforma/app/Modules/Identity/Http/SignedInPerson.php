@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Identity\Http;
 
 use App\Modules\Identity\Domain\Person;
+use App\Modules\Identity\Domain\Role;
 use App\Modules\Identity\Infrastructure\ClassroomDoors;
 use App\Modules\Identity\Infrastructure\GuestBook;
 use App\Modules\Identity\Infrastructure\KidDevices;
@@ -64,7 +65,33 @@ final readonly class SignedInPerson
             default => $person?->canUseAccount(),
         };
 
-        return $person !== null && $allowed && hash_equals($person->sessionStamp, $saved['stamp']) ? $person : null;
+        return $person !== null && $allowed && hash_equals($person->sessionStamp, $saved['stamp']) ? self::acting($person, $saved) : null;
+    }
+
+    /**
+     * Con cuál de sus roles actúa. Si le quitaron el que estaba usando, sigue con el que le queda. Quien entró sin su contraseña
+     * no llega a sus otros roles: un dibujo, un enlace o Moodle abren solo lo de alumno.
+     *
+     * @param  array{view?: string|null, door?: string|null, guardian?: string|null, device?: string|null, guest?: string|null, moodle?: string|null, visit?: string|null}  $saved
+     */
+    private static function acting(Person $person, array $saved): Person
+    {
+        return match (true) {
+            isset($saved['door']) || isset($saved['guardian']) || isset($saved['device']) || isset($saved['guest']) || isset($saved['moodle']) => ($person->as(Role::Student) ?? $person)->alone(),
+            isset($saved['visit']) => $person->alone(),
+            default => $person->as(Role::tryFrom($saved['view'] ?? '') ?? $person->role) ?? $person,
+        };
+    }
+
+    /** Pasa a otro de sus roles sin volver a entrar. Null si no lo tiene o si esta sesión no puede cambiar. */
+    public function turn(Session $session, Role $role): ?Person
+    {
+        $person = $this->get($session)?->as($role);
+        if ($person !== null) {
+            $session->put(self::KEY, [...self::saved($session) ?? [], 'view' => $role->value]);
+        }
+
+        return $person;
     }
 
     /** Entró sin contraseña propia: tocando su dibujo o desde la cuenta de su familia. */
@@ -120,10 +147,10 @@ final readonly class SignedInPerson
             && $this->context->elevate(fn (): bool => DB::table('guardian_links')->where('guardian_user_id', $guardian->id)->where('student_user_id', $saved['id'])->whereNotNull('verified_at')->exists());
     }
 
-    /** @return array{tenant: string, id: string, stamp: string, door?: string|null, guardian?: string|null, guardian_stamp?: string|null, guest?: string|null, visit?: string|null, moodle?: string|null, device?: string|null}|null */
+    /** @return array{tenant: string, id: string, stamp: string, door?: string|null, guardian?: string|null, guardian_stamp?: string|null, guest?: string|null, visit?: string|null, moodle?: string|null, device?: string|null, view?: string|null}|null */
     private static function saved(Session $session): ?array
     {
-        /** @var array{tenant: string, id: string, stamp: string, door?: string|null, guardian?: string|null, guardian_stamp?: string|null, guest?: string|null, visit?: string|null, moodle?: string|null, device?: string|null}|null */
+        /** @var array{tenant: string, id: string, stamp: string, door?: string|null, guardian?: string|null, guardian_stamp?: string|null, guest?: string|null, visit?: string|null, moodle?: string|null, device?: string|null, view?: string|null}|null */
         return $session->get(self::KEY);
     }
 }

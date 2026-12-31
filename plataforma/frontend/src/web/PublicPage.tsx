@@ -1,5 +1,5 @@
 import { MessageCircle, Plus } from 'lucide-react';
-import { type ReactNode, useContext } from 'react';
+import { type CSSProperties, type ReactNode, useContext } from 'react';
 
 import { useSay } from '../template';
 import { BOOK_PATH, texts as support } from '../support/texts';
@@ -9,10 +9,11 @@ import { RichText } from '../ui/RichText';
 import { fileUrl, TextFiles } from '../ui/text/place';
 import { Swap } from '../ui/live/Swap';
 import { Words } from '../ui/live/Words';
-import { type Goes, NETWORKS, type Page, type Section, type Stock } from './api';
+import { type Goes, NETWORKS, type Page, type Section, type Stock, type Tone } from './api';
 import type { Wanted } from './Courses';
 import { Around, type PageEdit, Prose, useItems, usePhoto } from './Live';
 import { Appear, type Ask, Inside, Slides } from './Parts';
+import { groundOf } from '../theme/brand';
 import { blankItem, hasContent, menuName } from './sections';
 import { texts } from './texts';
 
@@ -37,6 +38,19 @@ const slides = (s: Section) =>
   s.look === 'SLIDES'
     ? s.items.map((item) => item.image).filter((id): id is string => id !== null)
     : [];
+/** Sobre un color fuerte, el botón va en otro que se distinga; sobre el acento o un color propio, al revés que su fondo. */
+const BUTTONS: Partial<Record<Tone, string>> = {
+  BRAND: 'bg-accent text-on-accent',
+  DARK: 'bg-accent text-on-accent',
+  ACCENT: 'bg-on-accent text-accent',
+  OWN: 'bg-(--own-ink) text-(--own)',
+};
+/** El color que se eligió solo para esa sección, con la letra que se lee encima. */
+const ownGround = ({ tone, color }: Section): CSSProperties | undefined => {
+  if (tone !== 'OWN' || !color) return undefined;
+  const { fill, ink } = groundOf(color);
+  return { background: fill, color: ink, '--own': fill, '--own-ink': ink } as CSSProperties;
+};
 const anchor = (section: Section) => `parte-${section.id}`;
 const show = (section: Section | undefined) =>
   section && document.getElementById(anchor(section))?.scrollIntoView({ behavior: 'smooth' });
@@ -186,13 +200,16 @@ export function PublicPage({
         return 'bg-brand-tint';
       case 'BRAND':
         return `bg-brand text-on-brand ${strong}`;
+      case 'ACCENT':
+        return `bg-accent text-on-accent ${strong}`;
       case 'DARK':
         return `bg-frame text-frame-ink ${strong}`;
+      case 'OWN':
+        return strong;
       default:
         return band++ % 2 === 1 ? 'bg-soft' : '';
     }
   };
-  const strong = (section: Section) => section.tone === 'BRAND' || section.tone === 'DARK';
   const goNotice = page.notice_to && go[page.notice_to];
 
   return (
@@ -329,7 +346,12 @@ export function PublicPage({
           return part(
             section,
             i,
-            <section key={section.id} id={anchor(section)} className={toneOf(section)}>
+            <section
+              key={section.id}
+              id={anchor(section)}
+              className={toneOf(section)}
+              style={ownGround(section)}
+            >
               <div
                 className={`${wide} grid gap-4 ${SIZES[section.size]} ${centered(section) ? 'justify-items-center text-center' : ''}`}
               >
@@ -368,10 +390,7 @@ export function PublicPage({
                     </div>
                     {photoOf(section)}
                     {section.kind !== 'VIDEO' && inside(section)}
-                    {call(
-                      section,
-                      strong(section) ? 'bg-accent text-on-accent' : 'bg-brand text-on-brand',
-                    )}
+                    {call(section, BUTTONS[section.tone] ?? 'bg-brand text-on-brand')}
                   </>
                 ) : thumb ? (
                   <div className="grid w-full gap-4 @xl:grid-cols-3">
@@ -387,7 +406,9 @@ export function PublicPage({
                         ? l.noAddress
                         : section.kind === 'PLANS'
                           ? l.noPlans
-                          : t.empty}
+                          : section.kind === 'COURSES'
+                            ? l.noOutside
+                            : t.empty}
                   </p>
                 )}
               </div>

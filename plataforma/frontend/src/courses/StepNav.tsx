@@ -48,6 +48,7 @@ export function StepNav({
 }) {
   // No basta con que la institución dé certificados: este curso tiene que darlo
   const certificates = useFeature('certificates') && course.gives_certificate === true;
+  const sells = useFeature('sales');
   const { previous, next, nextSection, pending, section } = place;
   const path = (item: LearnItem) => `/cursos/${course.id}/${item.id}`;
   const sectionDone = done && pending.length === 0;
@@ -58,6 +59,14 @@ export function StepNav({
   const opens = next !== null && (next.lock === null || waitsForThis);
   // Al final de todo, con algo pendiente atrás: se vuelve a eso
   const left = next === null && !courseDone && !onDone ? resumeAt(course) : null;
+
+  // Terminó y lo único que falta es el pago: se le ofrece aquí mismo
+  const pays =
+    sells &&
+    sectionDone &&
+    next?.lock?.reason === 'MODULE' &&
+    !next.lock.company &&
+    !next.lock.paid;
 
   const forward = nextSection ? t.toSection(nextSection.title) : next ? t.nextStep(next.title) : '';
   const go = (item: LearnItem) => navigate(path(item));
@@ -147,6 +156,11 @@ export function StepNav({
             {courseDone && certificates && (
               <Button className="sm:ml-auto" onClick={() => navigate('/certificados')}>
                 {t.certificates}
+              </Button>
+            )}
+            {pays && (
+              <Button className="sm:ml-auto" onClick={() => navigate('/catalogo/compras')}>
+                {t.payAndGo}
               </Button>
             )}
             <Button look="plain" onClick={() => navigate(`/cursos/${course.id}`)}>

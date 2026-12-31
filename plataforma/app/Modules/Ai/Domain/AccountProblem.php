@@ -39,7 +39,7 @@ enum AccountProblem
     {
         return match (true) {
             $status === 401 => self::Rejected,
-            $status === 402, $status === 400 && preg_match('/credit balance|usage limits?|billing/i', $detail) === 1 => self::NoFunds,
+            $status === 402, $status === 429 && preg_match('/insufficient_quota|credit_balance_exhausted|(spend|usage)_limit_exceeded/', $detail) === 1, $status === 400 && preg_match('/credit balance|usage limits?|billing/i', $detail) === 1 => self::NoFunds,
             $status === 403, $status === 404 => self::NoModel,
             $status === 429 => self::Busy,
             default => null,

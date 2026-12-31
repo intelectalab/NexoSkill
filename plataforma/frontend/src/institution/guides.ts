@@ -15,12 +15,12 @@ export const guideTexts = {
 
 const bank: HowTo = {
   steps: [
-    'Trae tus preguntas con «Traer preguntas», o escribe una con «Crear pregunta».',
+    'Escribe una con «Crear pregunta» o trae muchas con «Traer preguntas». ¿Son de varios tipos? Descarga ahí la plantilla de Excel: trae un ejemplo de cada tipo que acepta. Llena las tuyas y sube un solo archivo.',
     'Revisa los borradores y publícalos: antes, ningún alumno los ve.',
     'Úsalas en el cuestionario, el simulacro o la práctica de cualquier curso.',
   ],
   example:
-    'Subes tu examen en Word, revisas las 20 preguntas y las usas en dos cursos sin volver a escribirlas.',
+    'Descargas la plantilla de Excel, llenas 10 de opción múltiple, 5 de verdadero o falso y 5 de relacionar, y subes un archivo con todas. También puedes subir tu examen en Word.',
 };
 const announcements: HowTo = {
   steps: [
@@ -152,6 +152,15 @@ const administrator: Record<string, HowTo> = {
     ...announcements,
     example: '«Reunión de familias el jueves a las 6:00 p. m.», para todas las familias.',
   },
+  '/avisos-emergentes': {
+    steps: [
+      'Toca «Crear aviso»: escribe qué dice, o sube un afiche o un video.',
+      'Elige en qué parte de la pantalla sale y para quién. Al costado ves cómo queda en computadora y en teléfono.',
+      'Publícalo. Lo apagas o lo cambias cuando quieras.',
+    ],
+    example:
+      '«Ciclo de verano», abajo a la derecha, para quien marcó Ciencias y todavía no está en ese curso.',
+  },
   '/cursos': {
     steps: [
       'Toca «Crear curso», escribe su nombre y empieza a llenarlo. Lo demás está en «Ajustes».',
@@ -230,7 +239,7 @@ const administrator: Record<string, HowTo> = {
   '/usuarios': {
     steps: [
       'Busca a alguien por su nombre, correo, código o documento, o mira solo alumnos o docentes.',
-      'Toca «Ver» para cambiar sus datos o ayudarle a entrar.',
+      'Toca «Ver» para cambiar sus datos, ayudarle a entrar o darle un segundo rol si enseña y también estudia.',
       'Si ya no debe entrar, suspende su cuenta: sus cursos y notas se conservan.',
     ],
     example: 'Alguien olvidó su contraseña: le envías el enlace para elegir otra.',
@@ -259,6 +268,14 @@ const administrator: Record<string, HowTo> = {
       'Mira el cumplimiento de cada área y descárgalo en Excel.',
     ],
     example: 'Operaciones va en 92 % y Almacén en 60 %: ya sabes a quién recordarle.',
+  },
+  '/capacitacion/registro': {
+    steps: [
+      'Elige el periodo y, si quieres, un área o un solo curso.',
+      'Mira arriba qué dato falta y complétalo donde se indica: lo que no sabemos sale en blanco.',
+      'Imprímelo para que firmen, o descárgalo en Excel. Quien no aprobó y quien debe renovar salen señalados.',
+    ],
+    example: 'SUNAFIL pide las capacitaciones del año: eliges de enero a hoy, imprimes y firman.',
   },
   '/ventas/precios': {
     steps: [
@@ -334,7 +351,7 @@ const administrator: Record<string, HowTo> = {
   },
   '/pagina-publica': {
     steps: [
-      'Enciende las secciones que quieras y ordénalas.',
+      'Enciende las secciones que quieras y ordénalas. Salen los cursos con «Se muestra en la página pública» encendido.',
       'Escribe en cada una y mira cómo queda en computadora y en celular.',
       'Toca «Publicar»: antes, nadie ve los cambios.',
     ],

@@ -12,6 +12,12 @@ enum Role: string
     case Administrator = 'COORDINATOR';
     case Parent = 'PARENT';
 
+    /** Los que pueden sumarse a otro en una misma persona. La cuenta de una familia va sola. */
+    public function isStaff(): bool
+    {
+        return $this === self::Teacher || $this === self::Administrator;
+    }
+
     public function minPasswordLength(): int
     {
         return $this === self::Student ? 8 : 10;

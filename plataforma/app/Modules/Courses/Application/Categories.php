@@ -81,7 +81,8 @@ final readonly class Categories implements CourseCategories
         } catch (QueryException $e) {
             throw $e->getCode() !== '23503' ? $e : ValidationException::withMessages(['name' => str_contains($e->getMessage(), 'announcements_category_fkey')
                 ? 'Hay anuncios dirigidos a esta categoría. Elimínalos primero en «Anuncios».'
-                : 'Hay planes o paquetes que venden esta categoría. Cámbialos primero en «Ventas y cobros».']);
+                : (str_contains($e->getMessage(), 'popups_category_fkey') ? 'Hay avisos emergentes dirigidos a esta categoría. Cámbialos primero en «Avisos emergentes».'
+                : 'Hay planes o paquetes que venden esta categoría. Cámbialos primero en «Ventas y cobros».')]);
         }
     }
 

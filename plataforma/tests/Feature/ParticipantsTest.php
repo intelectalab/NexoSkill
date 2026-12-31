@@ -64,7 +64,7 @@ it('el papel en el curso recorta lo que puede hacer quien lo dicta', function ()
     $this->school->call('PUT', "/courses/{$this->course}/staff/{$this->ayuda}", ['role' => 'ASSISTANT'])->assertForbidden();
     ($this->as)('admin');
     $this->school->call('PUT', "/courses/{$this->course}/staff/{$this->ayuda}", ['role' => 'JEFE'])->assertUnprocessable();
-    $this->school->call('PUT', "/courses/{$this->course}/staff/{$this->ana}", ['role' => 'TUTOR'])->assertNotFound();
+    $this->school->call('PUT', "/courses/{$this->course}/staff/{$this->ana}", ['role' => 'TUTOR'])->assertUnprocessable()->assertJsonPath('code', 'NEEDS_ROLE');
     $this->school->call('PUT', "/courses/{$this->course}/staff/{$this->ayuda}", ['role' => 'ASSISTANT'])->assertNoContent();
 
     $edit = fn () => $this->school->call('PUT', "/courses/{$this->course}", ['title' => 'Otro']);

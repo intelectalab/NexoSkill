@@ -1,4 +1,4 @@
-import type { Goes, Kind, Network, Shown } from './api';
+import type { Goes, Kind, Network, Shown, Tone } from './api';
 
 export const texts = {
   page: {
@@ -26,6 +26,8 @@ export const texts = {
     empty: 'Esta sección está vacía: no se publica hasta que escribas algo.',
     stopPhotos: 'Detener las fotos',
     playPhotos: 'Seguir pasando las fotos',
+    teachers: (names: string[]) =>
+      `${names.length === 1 ? 'Docente' : 'Docentes'}: ${names.join(', ')}`,
     noCampuses: 'Todavía no hay sedes abiertas: no se publica.',
   },
   networks: {
@@ -56,9 +58,7 @@ export const texts = {
     pending: 'Tienes cambios sin publicar',
     see: 'Abrir la página',
     turn: 'Mostrar la página pública',
-    saving: 'Guardando…',
     saved: 'Borrador guardado',
-    wrong: 'Corrige lo marcado en rojo para guardarlo.',
     locked:
       'Tu plan permite cambiar los textos, el logo y el contacto. Las secciones, las imágenes y los colores vienen con la marca propia.',
     sections: 'Secciones',
@@ -76,7 +76,7 @@ export const texts = {
   },
   kinds: {
     HERO: ['Portada', 'Lo primero que se ve: un mensaje, una imagen y un botón.'],
-    COURSES: ['Cursos destacados', 'Salen solos de tu catálogo, con su precio.'],
+    COURSES: ['Cursos destacados', 'Los que marcaste para la página pública.'],
     WHY: ['Por qué estudiar aquí', 'Lo que te distingue.'],
     TEACHERS: ['Docentes', 'Quiénes enseñan.'],
     REVIEWS: ['Opiniones', 'Lo que dicen tus alumnos, con su permiso.'],
@@ -137,6 +137,8 @@ export const texts = {
     notice: 'Aviso de arriba',
     addNotice: 'Agregar un aviso arriba, como «Matrícula abierta»',
     noAddress: 'Escribe la dirección en «Datos de contacto y WhatsApp» para ver el mapa.',
+    noOutside:
+      'Ningún curso está en la página pública. Enciende «Se muestra en la página pública» en un curso.',
     noPlans: 'Todavía no tienes planes por mes a la venta: no se publica.',
     name: 'Nombre',
     does: 'Qué hace',
@@ -169,10 +171,17 @@ export const texts = {
       ENTER: 'A la pantalla de ingreso',
     } satisfies Record<Goes, string>,
     which: 'Qué cursos se ven',
-    whichAll: 'Todo el catálogo, los destacados primero',
+    whichAll: 'Todos, los destacados primero',
     whichFeatured: 'Solo los destacados',
-    whichAbout: 'Los cursos, los precios y cuáles son destacados se cambian en',
-    prices: 'Cursos y precios',
+    whichAbout:
+      'Salen los cursos con «Se muestra en la página pública» encendido. Lo cambias en el menú de cada curso, en',
+    courses: 'Cursos',
+    card: 'Cómo es cada tarjeta',
+    cards: {
+      CATALOG: ['Catálogo', 'Categoría, resumen, horas, certificado y precio'],
+      ACADEMIC: ['Ficha académica', 'Nivel, módulos, horas, docente y objetivos, sin precio'],
+      PROMO: ['Promoción', 'Precio, cupos e inicio'],
+    } satisfies Record<'CATALOG' | 'ACADEMIC' | 'PROMO', [name: string, about: string]>,
     show: 'Qué mostrar en cada tarjeta',
     showNote: 'Lo que un curso no tenga, no sale en su tarjeta.',
     noPrice: 'Sin el precio tampoco sale «Comprar»: quien quiera el curso te escribe.',
@@ -189,6 +198,7 @@ export const texts = {
       SUMMARY: 'Resumen',
       CONTENT: 'Qué trae',
       CERTIFICATE: 'Si entrega certificado',
+      TEACHER: 'Docente',
       FREE: 'Cuánto se prueba gratis',
       PRICE: 'Precio y cuotas',
       SEATS: 'Si ya no hay cupos',
@@ -301,7 +311,11 @@ export const texts = {
       TINT: 'Tono suave',
       BRAND: 'Tu color',
       DARK: 'Oscuro',
-    },
+      ACCENT: 'Tu acento',
+      OWN: 'Otro color',
+    } satisfies Record<Tone, string>,
+    ownHint: 'Solo para esta sección. No cambia con tu marca.',
+    chosen: 'elegido',
     size: 'Espacio',
     sizes: { S: 'Poco', M: 'Normal', L: 'Amplio' },
     align: 'Texto',

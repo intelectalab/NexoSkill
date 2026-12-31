@@ -26,11 +26,13 @@ final class WebBody
         'VIDEO' => ['WIDE', 'RIGHT', 'LEFT'], 'CONTACT' => ['LIST', 'CARDS'], 'CAMPUSES' => ['GRID', 'CARDS'], 'PLANS' => ['GRID', 'STRIP'], 'MAP' => ['WIDE', 'SIDE'], 'ASK' => ['PLAIN', 'BOX'],
     ];
 
-    /** AUTO: una clara y otra gris, como siempre. */
-    private const array TONES = ['AUTO', 'PLAIN', 'SOFT', 'TINT', 'BRAND', 'DARK'];
+    /** AUTO: una clara y otra gris, como siempre. OWN: el de «color», solo de esa sección. */
+    private const array TONES = ['AUTO', 'PLAIN', 'SOFT', 'TINT', 'BRAND', 'DARK', 'ACCENT', 'OWN'];
+
+    private const string COLOR = '/^#[0-9a-f]{6}$/Di';
 
     /** Lo que la tarjeta de un curso puede contar. Lo que un curso no tiene, se omite. */
-    public const array SHOWS = ['IMAGE', 'CATEGORY', 'LEVEL', 'MODULES', 'HOURS', 'MODE', 'START', 'GOALS', 'SUMMARY', 'CONTENT', 'FREE', 'PRICE', 'SEATS', 'ACCESS', 'CERTIFICATE'];
+    public const array SHOWS = ['IMAGE', 'CATEGORY', 'LEVEL', 'MODULES', 'HOURS', 'MODE', 'START', 'GOALS', 'SUMMARY', 'CONTENT', 'FREE', 'PRICE', 'SEATS', 'ACCESS', 'CERTIFICATE', 'TEACHER'];
 
     /** Lo que mostraba antes de poder elegirlo: así ninguna página cambia sola. */
     private const array SHOWN = ['IMAGE', 'CATEGORY', 'LEVEL', 'MODULES', 'HOURS', 'MODE', 'START', 'GOALS', 'SUMMARY', 'CONTENT', 'FREE', 'PRICE', 'SEATS'];
@@ -114,6 +116,7 @@ final class WebBody
             // Quien tenía abierta la página de antes no los manda
             'sections.*.look' => ['sometimes', 'nullable', 'string', 'max:10'],
             'sections.*.tone' => ['sometimes', Rule::in(self::TONES)],
+            'sections.*.color' => ['sometimes', 'nullable', 'required_if:sections.*.tone,OWN', 'string', 'regex:'.self::COLOR],
             'sections.*.size' => ['sometimes', 'in:S,M,L'],
             'sections.*.align' => ['sometimes', 'in:LEFT,CENTER'],
             'sections.*.link' => ['sometimes', 'nullable', 'string', 'max:500', 'url:https'],
@@ -142,6 +145,7 @@ final class WebBody
         $messages = [
             'sections.min' => 'Deja al menos una sección.', 'sections.max' => 'Admite hasta 20 secciones.',
             'sections.*.title.*' => 'Admite hasta 120 letras.', 'sections.*.text.*' => 'Admite hasta 10 000 letras.', 'sections.*.button.*' => 'Admite hasta 40 letras.',
+            'sections.*.color.*' => 'Elige un color.',
             'sections.*.link.*' => 'Pega la dirección del video, que empiece con https://',
             'sections.*.items.max' => 'Admite hasta 30.', 'sections.*.items.*.text.*' => 'Admite hasta 1500 letras.', 'sections.*.items.*.*' => 'Admite hasta 160 letras.',
             'whatsapp.*' => 'Escribe el número con el código del país, por ejemplo 51 999 888 777.', 'email.*' => 'Escribe un correo válido.', 'phone.*' => 'Escribe un teléfono válido, de hasta 20 números.',
@@ -188,14 +192,15 @@ final class WebBody
      * Lo que ve cualquiera: sin las secciones apagadas ni las que no tienen nada que mostrar.
      *
      * @param  array<string, mixed>  $body
+     * @param  bool  $courses  vende, o tiene algún curso que mostrar
      * @return array<string, mixed>
      */
-    public static function visible(array $body, bool $sells): array
+    public static function visible(array $body, bool $sells, bool $courses): array
     {
         /** @var list<array<string, mixed>> $sections */
         $sections = $body['sections'];
         $says = fn (array $s): bool => match ($s['kind']) {
-            'COURSES' => $sells,
+            'COURSES' => $courses,
             // Las sedes salen de otra parte: si no hay ninguna abierta, la página no pinta la sección
             'HERO', 'CAMPUSES' => true,
             'CONTACT' => $sells || $s['text'] !== null || array_filter([$body['phone'], $body['email'], $body['address'], $body['whatsapp']]) !== [],
@@ -286,7 +291,11 @@ final class WebBody
         $looks = self::LOOKS[$kind] ?? [''];
         $pick = fn (string $field, array $all): string => in_array($s[$field] ?? null, $all, true) ? (string) $s[$field] : (string) $all[0];
 
-        return ['id' => self::text($s['id'] ?? null), 'kind' => $kind, 'look' => $pick('look', $looks), 'tone' => $pick('tone', self::TONES), 'size' => $pick('size', ['M', 'S', 'L']), 'align' => $pick('align', ['LEFT', 'CENTER']), 'link' => self::text($s['link'] ?? null), 'on' => (bool) ($s['on'] ?? false), 'menu' => (bool) ($s['menu'] ?? false), 'all' => (bool) ($s['all'] ?? true),
+        $color = self::text($s['color'] ?? null);
+        $color = $color !== null && preg_match(self::COLOR, $color) === 1 ? mb_strtolower($color) : null;
+        $tone = $pick('tone', self::TONES);
+
+        return ['id' => self::text($s['id'] ?? null), 'kind' => $kind, 'look' => $pick('look', $looks), 'tone' => $tone === 'OWN' && $color === null ? 'AUTO' : $tone, 'color' => $color, 'size' => $pick('size', ['M', 'S', 'L']), 'align' => $pick('align', ['LEFT', 'CENTER']), 'link' => self::text($s['link'] ?? null), 'on' => (bool) ($s['on'] ?? false), 'menu' => (bool) ($s['menu'] ?? false), 'all' => (bool) ($s['all'] ?? true),
             'title' => self::text($s['title'] ?? null), 'text' => self::text($s['text'] ?? null), 'image' => self::text($s['image'] ?? null), 'button' => self::text($s['button'] ?? null), 'to' => self::text($s['to'] ?? null) ?? 'CONTACT',
             'show' => $kind === 'COURSES' ? array_values(array_intersect(self::SHOWS, is_array($s['show'] ?? null) ? $s['show'] : self::SHOWN)) : [],
             'items' => array_values(array_map(fn (array $i): array => ['title' => self::text($i['title'] ?? null), 'detail' => self::text($i['detail'] ?? null), 'text' => self::text($i['text'] ?? null), 'image' => self::text($i['image'] ?? null), 'allowed' => (bool) ($i['allowed'] ?? false)], $items))];

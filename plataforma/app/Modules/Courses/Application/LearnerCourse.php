@@ -186,7 +186,7 @@ final readonly class LearnerCourse implements CourseItems
     /**
      * El curso con cada módulo abierto o cerrado para esa persona: la única respuesta, al listar y al entregar.
      *
-     * @param  array{open: list<string>, waits: array<string, array{on: string, company: bool}>, rest: bool, in_order: bool}|null  $gate
+     * @param  array{open: list<string>, waits: array<string, array{on: string, company: bool, part: int|null, paid: bool}>, rest: bool, in_order: bool}|null  $gate
      * @param  array<string, true>|null  $done  null: todavía no se consultó
      * @return array<string, mixed>
      */
@@ -208,7 +208,7 @@ final readonly class LearnerCourse implements CourseItems
      * Cierra los módulos que todavía no se pagaron y los que esperan que termine o apruebe el anterior.
      *
      * @param  array<string, mixed>  $snapshot
-     * @param  array{open: list<string>, waits: array<string, array{on: string, company: bool}>, rest: bool, in_order: bool}|null  $gate  null: no se paga por módulos
+     * @param  array{open: list<string>, waits: array<string, array{on: string, company: bool, part: int|null, paid: bool}>, rest: bool, in_order: bool}|null  $gate  null: no se paga por módulos
      * @param  array<string, true>  $done
      * @param  array<string, bool>  $passed
      * @return array<string, mixed>
@@ -235,7 +235,7 @@ final readonly class LearnerCourse implements CourseItems
             }
             $lock = match (true) {
                 // Pagado o no, primero se dice qué pago falta
-                $isSold && ! ($how === 'EARNED' && $ready) => ['reason' => 'MODULE', 'at' => $wait['on'] ?? null, 'company' => $wait['company'] ?? false],
+                $isSold && ! ($how === 'EARNED' && $ready) => ['reason' => 'MODULE', 'at' => $wait['on'] ?? null, 'company' => $wait['company'] ?? false, 'part' => $wait['part'] ?? null, 'paid' => $wait['paid'] ?? false],
                 $gate !== null && $gate['in_order'] && $before !== null && ! self::isDone($before, $done) => ['reason' => 'PREVIOUS', 'item' => $before['title']],
                 $how === 'PREVIOUS' && ! $ready => ['reason' => 'PREVIOUS', ...$asks],
                 default => null,
@@ -572,7 +572,8 @@ final readonly class LearnerCourse implements CourseItems
 
         $content = $item['content'];
         if ($item['type'] === ItemType::Activity->value) {
-            $content = ['activity' => [...self::withStars($this->runner->open($studentId, $courseId, $itemId, $content['question_ids'])), 'needed' => $this->progress->needed($courseId, $itemId)]];
+            $content = ['activity' => [...self::withStars($this->runner->open($studentId, $courseId, $itemId, $content['question_ids'])), 'needed' => $this->progress->needed($courseId, $itemId),
+                'layout' => $content['layout'] ?? 'AUTO', 'style' => $content['style'] ?? 'PLAIN']];
         }
         if (ItemType::from($item['type'])->isActivity()) {
             // Tienen su propia pantalla, que entrega solo lo que toca en cada momento. Al niño se le lee la consigna aquí mismo
@@ -617,7 +618,8 @@ final readonly class LearnerCourse implements CourseItems
     {
         [, , $item] = $this->solvable($studentId, $courseId, $itemId);
 
-        return [...$this->runner->again($studentId, $courseId, $itemId, $item['content']['question_ids']), 'needed' => $this->progress->needed($courseId, $itemId)];
+        return [...$this->runner->again($studentId, $courseId, $itemId, $item['content']['question_ids']), 'needed' => $this->progress->needed($courseId, $itemId),
+            'layout' => $item['content']['layout'] ?? 'AUTO', 'style' => $item['content']['style'] ?? 'PLAIN'];
     }
 
     /**
@@ -788,7 +790,7 @@ final readonly class LearnerCourse implements CourseItems
      * @param  array<string, mixed>  $item
      * @param  array<string, true>  $done
      * @param  array<string, string>  $titles
-     * @return array{reason: string, at?: string|null, item?: string, percent?: int|null, company?: bool, any?: bool, missing?: list<array<string, mixed>>}|null
+     * @return array{reason: string, at?: string|null, item?: string, percent?: int|null, company?: bool, part?: int|null, paid?: bool, any?: bool, missing?: list<array<string, mixed>>}|null
      */
     private static function lock(array $snapshot, array $item, array $done, array $titles, ?string $hold): ?array
     {

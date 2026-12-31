@@ -141,15 +141,20 @@ export const ai = {
 
 /** La cuenta de IA de la institución. La llave se manda y no vuelve. */
 export interface OwnKey {
-  data: { secret_last: string; connected_at: string } | null;
+  data: { provider: string; secret_last: string; connected_at: string } | null;
   /** Hay IA en la institución, con esa llave o con la de la plataforma. */
   open: boolean;
+  /** Con quién se puede conectar, y cuál se propone. `pdf`: lee exámenes en PDF. */
+  providers: { id: string; name: string; begins: string; pdf: boolean }[];
+  default: string;
 }
 export const ownKey = {
   show: (signal?: AbortSignal) =>
     request<OwnKey>('GET', '/institution/ai-key', signal ? { signal } : {}),
-  connect: (secret_key: string, teacher_limit: number) =>
-    request<OwnKey>('PUT', '/institution/ai-key', { body: { secret_key, teacher_limit } }),
+  connect: (provider: string, secret_key: string, teacher_limit: number) =>
+    request<OwnKey>('PUT', '/institution/ai-key', {
+      body: { provider, secret_key, teacher_limit },
+    }),
   disconnect: () => request<OwnKey>('DELETE', '/institution/ai-key'),
 };
 

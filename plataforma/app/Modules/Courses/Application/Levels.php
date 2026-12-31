@@ -22,6 +22,13 @@ final readonly class Levels implements ChildClassrooms
         return ($courseLevel ?? DB::table('tenant_settings')->value('level')) === Level::Kinder->value;
     }
 
+    /** @return list<string> los que eligieron un aspecto propio y siguen en uso */
+    public function used(): array
+    {
+        /** @var list<string> */
+        return $this->context->elevate(fn (): array => DB::table('courses')->whereNotNull('level')->where('status', '<>', 'ARCHIVED')->distinct()->orderBy('level')->pluck('level')->all());
+    }
+
     public function manageable(): array
     {
         $kinder = $this->isKinder(null);

@@ -73,9 +73,22 @@ final class QuestionSheet
         ['kind' => 'Por etapas', 'level' => '3', 'stem' => 'Compras {n} cuadernos a 5 cada uno y pagas con 100. | ¿Cuánto cuestan? | ¿Cuánto te dan de vuelto?', 'topic' => 'Problemas de dos pasos', 'unit' => 'Matemática', 'variables' => 'n=3..12', 'formula' => '5*n | 100 - r1', 'explanation' => 'r1 es el resultado de la primera etapa.'],
     ];
 
-    public static function template(string $path): void
+    /** @return list<string> los tipos que caben en una fila */
+    public static function kinds(): array
     {
-        self::write($path, self::SAMPLES);
+        return array_keys(self::KINDS);
+    }
+
+    /** Como se escribe en la columna «Tipo». */
+    public static function nameOf(string $kind): string
+    {
+        return self::KINDS[$kind][0];
+    }
+
+    /** Un ejemplo de cada tipo o, si se dice uno, solo los suyos. */
+    public static function template(string $path, ?string $kind = null): void
+    {
+        self::write($path, $kind === null ? self::SAMPLES : array_filter(self::SAMPLES, fn (array $row): bool => $row['kind'] === self::KINDS[$kind][0]));
     }
 
     /** @param iterable<array<string, string>> $rows por columna */

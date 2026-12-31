@@ -174,7 +174,8 @@ final readonly class QuestionStore
             // Sin categoría no se detiene a nadie: queda en una aparte, y después se mueve
             $row = ['skill_id' => $clean['topic_id'] ?? $this->banks->place($bankId, [Banks::NONE]), 'complexity_level' => ($clean['level'] ?? null) === null ? null : (int) $clean['level'], ...(isset($clean['exam_only']) ? ['exam_only' => (bool) $clean['exam_only']] : [])];
             if ($questionId === null) {
-                in_array($data['kind'], KindCatalog::MATH, true) && $this->plan->demand('MATH');
+                $needs = KindCatalog::planKey($data['kind']);
+                $needs === null || $this->plan->demand($needs);
                 $questionId = (string) Str::uuid7();
                 DB::table('questions')->insert([...$row, 'id' => $questionId, 'tenant_id' => $this->context->tenantId(), 'created_by' => $this->person->id()]);
             } else {
@@ -402,6 +403,7 @@ final readonly class QuestionStore
             ->where('q.id', $questionId)->first(['q.skill_id', 'q.complexity_level', 'q.exam_only', 'q.status', 'q.created_by', 'q.current_version_id', 't.bank_id', 't.title as topic', 'b.course_id']);
         abort_if($place === null, 404);
         $this->banks->authorize($place->bank_id);
+        abort_unless($this->banks->withoutTheirExams(DB::table('questions as q')->where('q.id', $questionId))->exists(), 403, 'Esta pregunta puede salir en un examen de un curso que estudias.');
 
         return $place;
     }

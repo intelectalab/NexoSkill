@@ -14,7 +14,7 @@ beforeEach(function (): void {
     School::db()->table('tenant_settings')->where('tenant_id', $this->school->tenant)->update(['level' => 'CENTER', 'template_json' => '{"off":[]}']);
     $this->school->person('COORDINATOR', 'admin@ejemplo.test');
     $this->school->signIn('admin@ejemplo.test')->assertOk();
-    $made = $this->school->call('POST', '/courses', ['title' => 'Costura', 'summary' => 'Aprende a coser.'])->json('data');
+    $made = $this->school->call('POST', '/courses', ['title' => 'Costura', 'summary' => 'Aprende a coser.', 'is_public' => true])->json('data');
     $this->course = $made['id'];
     $this->school->call('POST', "/courses/{$this->course}/items", ['section_id' => $made['sections'][0]['id'], 'type' => 'TEXT', 'title' => 'Uno', 'text' => 'x'])->assertCreated();
     $this->school->call('POST', "/courses/{$this->course}/publish")->assertOk();
@@ -40,13 +40,13 @@ it('la tarjeta cuenta lo de siempre hasta que se elige otra cosa, y dice si da c
     ($this->cards)([])->assertOk();
     $show = ($this->web)()->json('data.page.sections.1.show');
     expect($show)->toContain('PRICE', 'IMAGE', 'CONTENT')->not->toContain('CERTIFICATE')->not->toContain('ACCESS');
-    ($this->web)()->assertJsonPath('data.courses.0.price', '4321.00')->assertJsonPath('data.courses.0.certificate', false)->assertJsonPath('data.courses.0.access_days', null);
+    ($this->web)()->assertJsonPath('data.courses.0.price', '4321.00')->assertJsonPath('data.courses.0.certificate', null)->assertJsonPath('data.courses.0.access_days', null);
 
     School::db()->table('courses')->where('id', $this->course)->update(['access_days' => 90]);
     School::db()->table('certificate_settings')->insert(['tenant_id' => $this->school->tenant, 'course_id' => $this->course, 'is_enabled' => true]);
-    ($this->cards)(['show' => ['CERTIFICATE', 'PRICE']])->assertOk();
+    ($this->cards)(['show' => ['CERTIFICATE', 'PRICE', 'ACCESS']])->assertOk();
     // Siempre en el mismo orden, y sin lo que no existe
-    ($this->web)()->assertJsonPath('data.page.sections.1.show', ['PRICE', 'CERTIFICATE'])->assertJsonPath('data.courses.0.certificate', true)->assertJsonPath('data.courses.0.access_days', 90);
+    ($this->web)()->assertJsonPath('data.page.sections.1.show', ['PRICE', 'ACCESS', 'CERTIFICATE'])->assertJsonPath('data.courses.0.certificate', true)->assertJsonPath('data.courses.0.access_days', 90);
     ($this->cards)(['show' => ['OTRA']])->assertUnprocessable();
 });
 
@@ -61,6 +61,8 @@ it('un precio oculto no sale del servidor', function (): void {
     ($this->cards)(['show' => ['IMAGE', 'SUMMARY']])->assertOk();
     $shown = ($this->web)()->assertJsonPath('data.courses.0.price', null)->assertJsonPath('data.courses.0.modules', null)->assertJsonPath('data.courses.0.parts', 1)->assertJsonPath('data.courses.0.buy', false)->assertJsonPath('data.bundles.0.price', null);
     expect($shown->getContent())->not->toContain('4321')->not->toContain('8642');
+    // Lo demás que se ocultó tampoco viaja
+    $shown->assertJsonPath('data.courses.0.sections', [])->assertJsonPath('data.courses.0.access_days', null)->assertJsonPath('data.courses.0.certificate', null);
     // Quien arma la página lo sigue viendo
     $this->school->call('GET', '/institution/web')->assertJsonPath('data.courses.0.price', '4321.00');
 });

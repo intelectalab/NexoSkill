@@ -94,6 +94,13 @@ export function barOf(color: string) {
   return { fill, ink, soft: mix(fill, ink, 0.14), line: mix(fill, ink, 0.28) };
 }
 
+/** Un fondo de cualquier color y la letra que se lee encima. El color casi nunca se mueve: solo un tono medio, y apenas. */
+export function groundOf(color: string): { fill: string; ink: string } {
+  const ink =
+    contrast(color, WHITE) >= contrast(color, palette.light.ink) ? WHITE : palette.light.ink;
+  return { fill: adjust(color, [ink], TEXT, ink === WHITE ? BLACK : WHITE), ink };
+}
+
 /** El lado del ingreso, si eligió su color: oscuro lo justo para llevar letra blanca. */
 export function doorVariables(look: Look): Record<string, string> {
   if (!look.door_color) return {};

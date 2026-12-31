@@ -27,6 +27,28 @@ describe('la paleta fija se lee en los dos temas', () => {
       expect(contrast(text, bg), `${text} sobre ${bg}`).toBeGreaterThanOrEqual(4.5);
   });
 
+  it('las opciones en «Vivo», y ninguna es verde ni roja', () => {
+    const { light, dark, ink } = palette.options;
+    for (const [colors, letter, back] of [
+      [light, ink.light, palette.light.surface],
+      [dark, ink.dark, palette.dark.surface],
+    ] as const)
+      for (const color of colors) {
+        expect(contrast(letter, color), color).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(color, back), color).toBeGreaterThanOrEqual(3);
+        const [r = 0, g = 0, b = 0] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+        // El verde manda sobre los otros dos; el rojo, también
+        expect(g > r * 1.2 && g > b * 1.2, color).toBe(false);
+        expect(r > g * 1.8 && r > b * 1.8 && g < 64, color).toBe(false);
+      }
+  });
+
+  it('el fondo de «Vivo intenso», con los colores de noche encima', () => {
+    const { ink, muted, ok, bad, warn, pen } = palette.dark;
+    for (const text of [ink, muted, ok, bad, warn, pen])
+      expect(contrast(text, palette.show), text).toBeGreaterThanOrEqual(4.5);
+  });
+
   it('las portadas de los cursos', () => {
     for (const world of palette.worlds)
       expect(contrast('#ffffff', world)).toBeGreaterThanOrEqual(4.5);
@@ -79,6 +101,11 @@ describe.each(BRANDS)('con el color %s', (color) => {
         expect(contrast(text, bg), `${text} sobre ${bg}`).toBeGreaterThanOrEqual(4.5);
     },
   );
+
+  it('sobre «Vivo intenso» se leen los enlaces y se distinguen los botones', () => {
+    expect(contrast(brand.dark.text, palette.show)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(brand.dark.fill, palette.show)).toBeGreaterThanOrEqual(3);
+  });
 
   it('y también sobre el tono sobrio del diseño formal', () => {
     expect(contrast('#ffffff', formalSide(color))).toBeGreaterThanOrEqual(10);

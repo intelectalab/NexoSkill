@@ -70,17 +70,62 @@ export interface Sources {
   topics: { id: string; path: string; questions: number }[];
 }
 
+/** Lo que se elige para abrir una partida. */
+export interface Start {
+  quizzes: string[];
+  topics: string[];
+  written?: string;
+  /** La actividad del curso desde donde se juega. */
+  item?: string;
+  count: number;
+  seconds: number;
+}
+
+/** Lo que se está escribiendo: cuántas entran y qué le falta a cada una de las otras. */
+export interface Checked {
+  ready: number;
+  problems: { line: number | null; name: string; message: string }[];
+}
+
+/** La partida que es una actividad de un módulo. */
+export interface GameItemState {
+  staff: boolean;
+  text: string;
+  closed: boolean;
+  games: { id: string; title: string; players: number; code?: string }[];
+  /** Al alumno: si ya la hizo. */
+  done?: boolean;
+  /** Al docente: quién jugó, a quién se la marcó y a quién le falta. */
+  people?: { id: string; name: string; state: 'PLAYED' | 'MARKED' | 'MISSING' }[];
+}
+
 const data = <T>(response: { data: T }) => response.data;
 const of = (game: string) => `/live-games/${game}`;
 
 export const live = {
   sources: (course: string, signal: AbortSignal) =>
     request<{ data: Sources }>('GET', `/courses/${course}/live-games`, { signal }).then(data),
-  start: (
-    course: string,
-    body: { quiz?: string; topic?: string; count: number; seconds: number },
-  ) =>
-    request<{ data: { id: string } }>('POST', `/courses/${course}/live-games`, { body }).then(data),
+  /** Con `written` entran también las que se escribieron en el momento, y quedan en el banco del curso. */
+  start: (course: string, body: Start) =>
+    request<{ data: { id: string } }>(
+      'POST',
+      `/courses/${course}/live-games${body.written === undefined ? '' : '/written'}`,
+      { body },
+    ).then(data),
+  check: (course: string, written: string, signal: AbortSignal) =>
+    request<{ data: Checked }>('POST', `/courses/${course}/live-games/written/check`, {
+      body: { written },
+      signal,
+    }).then(data),
+  item: (course: string, item: string, signal: AbortSignal) =>
+    request<{ data: GameItemState }>('GET', `/courses/${course}/game/${item}`, { signal }).then(
+      data,
+    ),
+  /** A quien faltó, su docente se la da por hecha. */
+  mark: (course: string, item: string, students: string[]) =>
+    request<{ data: GameItemState }>('POST', `/courses/${course}/game/${item}/done`, {
+      body: { students },
+    }).then(data),
   host: (game: string, signal: AbortSignal) =>
     request<{ data: HostedGame }>('GET', `${of(game)}/host`, { signal }).then(data),
   /** `from`: en qué pregunta está. Tocar dos veces no salta una. */

@@ -35,8 +35,6 @@ export const texts = {
     newQuiz: 'Crear cuestionario',
     newTask: 'Crear tarea',
     mocks: 'Simulacros de este curso',
-    mocksOff:
-      'La pestaña «Simulacros» está apagada en los ajustes de este curso: tus alumnos no los ven.',
     rewards: 'Retos',
     back: 'Volver a Evaluaciones',
     empty: 'Este curso todavía no evalúa',
@@ -51,7 +49,7 @@ export const texts = {
   },
   quizForm: {
     questions: 'Preguntas del cuestionario',
-    noGames: 'Los juegos y los casos por pasos no aparecen: dicen al momento si acertó.',
+    noGames: 'Los juegos y los casos por pasos no se eligen aquí: dicen al momento si acertó.',
     points: 'Puntos por pregunta',
     same: 'Todas valen lo mismo',
     pointsHint: 'Apágalo si las más difíciles valen más.',

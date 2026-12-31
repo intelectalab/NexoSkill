@@ -19,7 +19,7 @@ use stdClass;
 /**
  * Cómo vende la institución un curso por módulos. Todo lo decide ella, curso por curso.
  *
- * @phpstan-type Terms array{initial: string, parts: non-empty-list<string>, first_part: 'SAME_DAY'|'NEXT_MONTH'|'DATE', first_part_on: string|null, due_day: int|null, full_discount: int, sells_to: string, in_order: bool, opens_unpaid: bool, paid_certificate: bool, initial_opens_first: bool, modules: array<string, int|null>|null, listed: bool, featured: bool}
+ * @phpstan-type Terms array{initial: string, parts: non-empty-list<string>, first_part: 'SAME_DAY'|'NEXT_MONTH'|'DATE', first_part_on: string|null, due_day: int|null, every: int, every_unit: 'DAY'|'WEEK'|'MONTH', may_advance: bool, full_discount: int, sells_to: string, in_order: bool, opens_unpaid: bool, paid_certificate: bool, initial_opens_first: bool, modules: array<string, int|null>|null, free: list<string>, listed: bool}
  */
 final readonly class ModuleOffers
 {
@@ -35,7 +35,7 @@ final readonly class ModuleOffers
         return $this->context->elevate(function () use ($courseId): ?ModulePlan {
             $offer = DB::table('course_offers')->where('course_id', $courseId)->where('mode', 'MODULES')->first();
 
-            return $offer === null || ! $this->features->mayPause() ? null : $this->read($offer, $this->sections($courseId)['published']);
+            return $offer === null || ! $this->features->mayPause() ? null : $this->read($offer, $this->shown($courseId));
         });
     }
 
@@ -73,13 +73,26 @@ final readonly class ModuleOffers
         $sections = $this->sections($courseId)['draft'];
         $plan = $this->read($offer, $sections);
         $map = $this->map($offer, $sections, $plan->amounts);
+        $free = $this->free([$courseId]);
 
         return [
-            'initial' => $offer->initial_price, 'parts' => array_map(Money::text(...), array_slice($plan->amounts, 1)), 'first_part' => $offer->first_part, 'first_part_on' => $offer->first_part_on, 'due_day' => $offer->due_day,
+            'initial' => $offer->initial_price, 'parts' => array_map(Money::text(...), array_slice($plan->amounts, 1)), 'first_part' => $offer->first_part, 'first_part_on' => $offer->first_part_on, 'due_day' => $offer->due_day, 'every' => $offer->every, 'every_unit' => $offer->every_unit, 'may_advance' => $offer->may_advance,
             'full_discount' => $offer->full_discount, 'in_order' => $offer->in_order, 'opens_unpaid' => $offer->opens_unpaid, 'paid_certificate' => $offer->paid_certificate, 'initial_opens_first' => $offer->initial_opens_first, 'auto' => $offer->modules_auto,
-            'modules' => array_map(fn (array $s): array => ['id' => $s['id'], 'title' => $s['title'], 'part' => $map[$s['id']] ?? null], $sections),
+            'modules' => array_map(fn (array $s): array => ['id' => $s['id'], 'title' => $s['title'], 'part' => $map[$s['id']] ?? null, 'free' => in_array($s['id'], $free, true)], $sections),
             'calendar' => $plan->calendar($this->calendar->today()), 'total' => Money::text($plan->total()), 'full' => Money::text($plan->full()),
         ];
+    }
+
+    /**
+     * Los módulos de muestra: se abren sin pago.
+     *
+     * @param  list<string>  $courseIds
+     * @return list<string>
+     */
+    public function free(array $courseIds): array
+    {
+        /** @var list<string> */
+        return DB::table('course_offer_modules as m')->join('course_offers as o', 'o.course_id', '=', 'm.course_id')->where('o.mode', 'MODULES')->whereIn('m.course_id', $courseIds)->where('m.is_free', true)->pluck('m.section_id')->map(strval(...))->all();
     }
 
     /** Cuántas cuotas proponer: una por módulo, sin contar la bienvenida. */
@@ -150,12 +163,12 @@ final readonly class ModuleOffers
             }
             $tenant = $this->context->tenantId();
             $row = ['mode' => 'MODULES', 'price' => Money::text($total), 'max_parts' => count($terms['parts']) + 1, 'free_sections' => 0, 'initial_price' => $terms['initial'], 'modules_auto' => $opens === null,
-                ...array_diff_key($terms, ['initial' => 0, 'parts' => 0, 'modules' => 0])];
+                ...array_diff_key($terms, ['initial' => 0, 'parts' => 0, 'modules' => 0, 'free' => 0])];
             DB::table('course_offers')->upsert([['tenant_id' => $tenant, 'course_id' => $courseId, ...$row]], ['tenant_id', 'course_id'], array_keys($row));
             DB::table('course_offer_parts')->where('course_id', $courseId)->delete();
             DB::table('course_offer_parts')->insert(array_map(fn (string $amount, int $n): array => ['tenant_id' => $tenant, 'course_id' => $courseId, 'part' => $n + 1, 'amount' => $amount], $terms['parts'], array_keys($terms['parts'])));
             DB::table('course_offer_modules')->where('course_id', $courseId)->delete();
-            DB::table('course_offer_modules')->insert(array_map(fn (string $section, int $part): array => ['tenant_id' => $tenant, 'course_id' => $courseId, 'section_id' => $section, 'part' => $part], array_keys($opens ?? []), array_values($opens ?? [])));
+            DB::table('course_offer_modules')->insert(array_map(fn (string $section, int $part): array => ['tenant_id' => $tenant, 'course_id' => $courseId, 'section_id' => $section, 'part' => $part, 'is_free' => $part === 0 && in_array($section, $terms['free'], true)], array_keys($opens ?? []), array_values($opens ?? [])));
             $this->audit->note('sale.price_changed', 'course', $courseId, ['name' => $title, 'price' => Money::text($total), 'listed' => $terms['listed']]);
 
             return ['created' => $created, 'kept' => $kept];
@@ -172,7 +185,7 @@ final readonly class ModuleOffers
             $opens[$part][$section] = $titles[$section];
         }
 
-        return new ModulePlan($amounts, $opens, $offer->first_part, $offer->first_part_on, $offer->due_day, $offer->in_order, $offer->opens_unpaid, $offer->paid_certificate, $offer->full_discount);
+        return new ModulePlan($amounts, $opens, $offer->first_part, $offer->first_part_on, $offer->due_day, $offer->in_order, $offer->opens_unpaid, $offer->paid_certificate, $offer->full_discount, $offer->every, $offer->every_unit, $offer->may_advance);
     }
 
     /** @return non-empty-list<int> */
@@ -285,6 +298,14 @@ final readonly class ModuleOffers
     private static function welcomes(array $sections): bool
     {
         return count($sections) > 1 && preg_match(self::WELCOME, $sections[0]['title']) === 1;
+    }
+
+    /** @return list<array{id: string, title: string, content: bool}> lo que ve quien estudia; antes de publicarlo, el borrador: se puede matricular desde ya */
+    private function shown(string $courseId): array
+    {
+        $sections = $this->sections($courseId);
+
+        return $sections['published'] !== [] ? $sections['published'] : $sections['draft'];
     }
 
     /** @return array{draft: list<array{id: string, title: string, content: bool}>, published: list<array{id: string, title: string, content: bool}>} */

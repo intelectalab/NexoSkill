@@ -43,6 +43,8 @@ export interface Order {
   /** INITIAL y MODULE: se vendió por módulos, y cada pago abre los suyos. */
   kind: 'NORMAL' | 'INITIAL' | 'MODULE';
   opens: string[];
+  /** La institución lo matriculó y debe esto: no lo anula solo. */
+  by_hand?: boolean;
   /** Varias cuotas pagadas en una sola operación: cuántas y cuánto suman. */
   together: { parts: number; total: string } | null;
   items: { course_id: string | null; title: string; price: string }[];
@@ -116,6 +118,8 @@ export interface ModulePlan {
   in_order: boolean;
   opens_unpaid: boolean;
   paid_certificate: boolean;
+  /** Pagar antes abre antes. */
+  may_advance?: boolean;
 }
 
 interface ForSale {
@@ -172,15 +176,23 @@ export interface Catalog {
   areas?: { name: string; drawing: string | null }[];
   data: CatalogCourse[];
   bundles: CatalogBundle[];
+  /** El dato con que el alumno dice qué quiere estudiar. Null: la institución no lo pide. */
+  interest?: { name: string; choices: string[]; mine: string | null } | null;
+  /** Los cursos de lo que eligió, donde todavía no está. */
+  for_you?: string[];
   plans: PlanOffer[];
   /** El plan que ya tiene, o que pidió y falta pagar. */
   subscription: { plan_id: string; active: boolean } | null;
 }
 export type WebCourse = Omit<
   CatalogCourse,
-  'enrolled' | 'order' | 'trial' | 'full' | 'waiting' | 'price'
+  'enrolled' | 'order' | 'trial' | 'full' | 'waiting' | 'price' | 'modules'
 > & {
-  /** Null: la institución eligió no mostrarlo. */
+  /** Desde cuánto y cuánto en total: el calendario se ve al comprar. */
+  modules?: Pick<ModulePlan, 'start' | 'total'> | null;
+  /** Quién lo dicta, si se eligió mostrarlo. */
+  teachers?: string[];
+  /** Null: no tiene, o la institución eligió no mostrarlo. */
   price: string | null;
   /** Hoy se puede comprar y pagar en línea. */
   buy?: boolean;
@@ -219,6 +231,8 @@ export interface Quote {
   calendar?: PlanPart[];
 }
 export type Buyers = 'ALL' | 'PEOPLE' | 'COMPANIES';
+/** Las cuotas vencen cada tantos días, semanas o meses. */
+export type Every = 'DAY' | 'WEEK' | 'MONTH';
 export type FirstPart = 'SAME_DAY' | 'NEXT_MONTH' | 'DATE';
 /** Lo que decide la institución al vender por módulos. */
 export interface ModuleTerms extends Omit<ModulePlan, 'start'> {
@@ -227,11 +241,13 @@ export interface ModuleTerms extends Omit<ModulePlan, 'start'> {
   first_part: FirstPart;
   first_part_on: string | null;
   due_day: number | null;
+  every?: number;
+  every_unit?: Every;
   initial_opens_first: boolean;
   /** Un módulo por cuota, en orden. */
   auto: boolean;
-  /** part: el pago que lo abre; null, ninguno. */
-  modules: { id: string; title: string; part: number | null }[];
+  /** part: el pago que lo abre; null, ninguno. free: de muestra, se abre sin pago. */
+  modules: { id: string; title: string; part: number | null; free?: boolean }[];
 }
 export interface ModuleInput extends Omit<
   ModuleTerms,
@@ -243,8 +259,9 @@ export interface ModuleInput extends Omit<
   sells_to: Buyers;
   /** Null: un módulo por cuota, en orden. */
   opens: Record<string, number | null> | null;
+  /** Los módulos de muestra. */
+  samples?: string[];
   listed: boolean;
-  featured: boolean;
 }
 export interface Offer {
   id: string;
@@ -252,8 +269,9 @@ export interface Offer {
   price: string | null;
   parts: number;
   listed: boolean;
-  /** Va primero en la página de cursos. */
-  featured: boolean;
+  /** Se muestra en la página pública, y va primero. Son del curso, no de su precio. */
+  public?: boolean;
+  featured?: boolean;
   /** Cuántas secciones se prueban sin pagar. */
   free: number;
   /** Las que tienen algo: al menos una se compra. */
@@ -618,6 +636,8 @@ export const levelTest = {
 
 export const shop = {
   catalog: (signal: AbortSignal) => request<Catalog>('GET', '/catalog', { signal }),
+  chooseInterest: (choice: string | null) =>
+    request<Catalog>('PUT', '/catalog/interest', { body: { choice } }),
   quote: (id: string, bundle: boolean, coupon: string) =>
     request<Data<Quote>>('POST', '/catalog/quote', { body: { id, bundle, coupon } }).then(data),
   buy: (id: string, bundle: boolean, how: { parts: number; coupon: string }) =>
@@ -735,7 +755,14 @@ export const sales = {
     request<null>('POST', `/sales/receivables/${due}/drop`, { body: { reason } }),
   price: (
     courseId: string,
-    body: { price: string; parts: number; listed: boolean; free: number; featured: boolean },
+    body: {
+      price: string;
+      parts: number;
+      listed: boolean;
+      free: number;
+      public?: boolean;
+      featured?: boolean;
+    },
   ) => request<Offers>('PUT', `/sales/offers/${courseId}`, { body }),
   overdue: (overdue: Overdue) => request<Offers>('PUT', '/sales/overdue', { body: { overdue } }),
   bundle: (id: string | null, body: BundleInput) =>

@@ -36,6 +36,9 @@ export function summary(
           : opens.length === 0 && say.always,
     ...opens.map((one) => `${one}.`),
     minutes > 0 ? say.lasts(minutes) : say.noLimit,
+    modeOf(quiz) === 'FORWARD' &&
+      Number(quiz.question_seconds) > 0 &&
+      say.each(Number(quiz.question_seconds)),
     minutes > 0 && quiz.expired === 'GRACE' && say.grace(Number(quiz.grace)),
     minutes > 0 && quiz.expired === 'DISCARD' && say.discard,
     Number(quiz.attempts) === 1 ? say.one : say.many(Number(quiz.attempts)),
@@ -90,6 +93,7 @@ export function preset(quiz: QuizSettings, name: Preset, closes: boolean): QuizS
     behaviour: 'DEFERRED',
     sequential: false,
     per_page: 1,
+    question_seconds: null,
     expired: 'SUBMIT',
     wrong_penalty: 0,
     max_exits: null,

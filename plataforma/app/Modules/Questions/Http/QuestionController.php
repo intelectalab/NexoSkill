@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Questions\Http;
 
+use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Questions\Application\Banks;
 use App\Modules\Questions\Application\Preview;
@@ -85,6 +86,17 @@ final readonly class QuestionController
         $this->questions->publishMany($ids);
 
         return new JsonResponse(null, 204);
+    }
+
+    /** Los textos de las opciones de las que se eligieron en un curso. */
+    public function options(Request $request, string $course, QuestionList $list, CourseDirectory $courses): JsonResponse
+    {
+        $courses->authorize($course);
+        $request->validate(['question_ids' => ['required', 'array', 'list', 'max:100'], 'question_ids.*' => ['uuid', 'distinct']], ['question_ids.*' => 'Elige hasta 100 preguntas.']);
+        /** @var list<string> $ids */
+        $ids = $request->input('question_ids');
+
+        return new JsonResponse(['data' => $list->options($course, $ids)]);
     }
 
     public function show(string $question): JsonResponse

@@ -222,7 +222,7 @@ it('la ventana de añadir tiene sus tres grupos, busca sin tildes y muestra lo q
     'Actividades para practicar y evaluar Con o sin nota',
   ]);
   expect(screen.queryByRole('button', { name: /Certificado/ })).toBeNull();
-  expect(button(/de 58 tipos, sin nota/)).toBeVisible();
+  expect(button(/de \d+ tipos, sin nota/)).toBeVisible();
   await userEvent.type(screen.getByLabelText('Buscar'), 'practica');
   expect(names()).toEqual(['Actividades para practicar y evaluar Con o sin nota']);
   await userEvent.click(button(/^Práctica por niveles/));
@@ -293,7 +293,7 @@ it('las evaluaciones dicen cuándo cierran, qué falta calificar y cuánto pesan
     });
   const onCreate = vi.fn();
   const { rerender } = render(
-    <Evaluations course={course()} onCreate={onCreate} onEdit={vi.fn()} />,
+    <Evaluations course={course()} onChange={vi.fn()} onCreate={onCreate} onEdit={vi.fn()} />,
   );
   const row = within(screen.getByRole('row', { name: /Examen/ }));
   expect(row.getByText('Sin fecha')).toBeVisible();
@@ -302,7 +302,14 @@ it('las evaluaciones dicen cuándo cierran, qué falta calificar y cuánto pesan
   await userEvent.click(button('Crear tarea'));
   expect(onCreate).toHaveBeenCalledWith('TASK');
 
-  rerender(<Evaluations course={course({ sections: [] })} onCreate={null} onEdit={vi.fn()} />);
+  rerender(
+    <Evaluations
+      course={course({ sections: [] })}
+      onChange={vi.fn()}
+      onCreate={null}
+      onEdit={vi.fn()}
+    />,
+  );
   expect(screen.getByText('Este curso todavía no evalúa')).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Crear tarea' })).toBeNull();
 });

@@ -62,6 +62,7 @@ final class ParticipationServiceProvider extends ServiceProvider
                     Route::delete('/', [WallController::class, 'destroy']);
                     Route::post('approve', [WallController::class, 'approve']);
                     Route::put('like', [WallController::class, 'like']);
+                    Route::put('column', [WallController::class, 'move']);
                     Route::get('comments', [CommentController::class, 'index']);
                     Route::post('comments', [CommentController::class, 'store']);
                     Route::delete('comments/{comment}', [CommentController::class, 'destroyInWall'])->whereUuid('comment');

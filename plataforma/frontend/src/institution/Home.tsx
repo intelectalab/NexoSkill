@@ -19,6 +19,7 @@ import { ScalesPage } from '../grades/ScalesPage';
 import { OpenAnswers, TaskWork, ToGrade } from '../grades/ToGrade';
 import { Messages } from '../messages/Messages';
 import { Announcements } from '../notices/Announcements';
+import { PopupsPage } from '../notices/popups/PopupsPage';
 import { Mails } from '../notices/Mails';
 import { StaffItem } from '../participation/SharedView';
 import { inCourse, MY_PATH } from '../practice/place';
@@ -58,6 +59,7 @@ import { GuestContext } from '../teachers/guest';
 import { Present } from '../teachers/Present';
 import { Areas } from '../training/Areas';
 import { Assignments } from '../training/Assignments';
+import { RecordPage } from '../training/RecordPage';
 import { Account } from './Account';
 import { type Institution, type Me, api } from './api';
 import { Appearance } from './Appearance';
@@ -69,6 +71,7 @@ import { People } from './people/People';
 import { BeyondPlan } from './BeyondPlan';
 import { IntegrationsPage } from './IntegrationsPage';
 import { ModulesPage } from './ModulesPage';
+import { LimitsPage } from '../ai/chat/LimitsPage';
 import { CreditsPage } from '../ai/CreditsPage';
 import { OwnKey } from '../ai/OwnKey';
 import { PlanPage } from '../billing/PlanPage';
@@ -81,6 +84,8 @@ import { StudentHome } from './StudentHome';
 import { isAccount } from './paths';
 import { WebEditor } from '../web/WebEditor';
 import { TemplatePage } from './TemplatePage';
+import { texts } from './texts';
+import { OtherCourses, useRightRole } from './TwoRoles';
 
 /** Lo que solo tiene sentido con una institución detrás. */
 const NOT_PERSONAL: Feature[] = ['families', 'timetable', 'campuses', 'sales', 'training'];
@@ -92,11 +97,14 @@ export function Home({
   me,
   onLeave,
   onLook,
+  onTurn,
 }: {
   institution: Institution;
   me: Me;
   onLeave: () => void;
   onLook: (changes: Partial<Institution>) => void;
+  /** Mira ahora con otro de sus roles. */
+  onTurn: (me: Me) => void;
 }) {
   const path = usePath();
   const given = institution.template ?? PLAIN;
@@ -125,6 +133,7 @@ export function Home({
     place: { name: institution.name, logo: institution.logo ?? null },
   };
   const item = itemFor(me, path, template);
+  const { places, waiting } = useRightRole(me, path, template, onTurn);
   const signOut = () => void api.signOut().then(onLeave, onLeave);
 
   const may = (permission: Parameters<typeof allows>[1]) =>
@@ -163,15 +172,17 @@ export function Home({
         '/ventas',
         '/pagos',
         '/integraciones',
+        '/creditos-ia',
         me.role === 'TEACHER' ? '/alumnos' : '/avance',
       ].includes(at));
   const moved = movedTo(path, me.role);
   const oldMocks = me.role === 'STUDENT' && /^\/simulacros(\/|$)/.test(path);
   useEffect(() => {
+    if (waiting) return;
     if (moved !== null) navigate(moved, { replace: true });
     else if (oldMocks) return;
     else if (item.path !== path && !inside) navigate(item.path, { replace: true });
-  }, [item.path, path, inside, moved, oldMocks]);
+  }, [item.path, path, inside, moved, oldMocks, waiting]);
   const [, , courseId, itemId, ...rest] = path.split('/');
 
   // Una práctica es una cosa a la vez: sin menú ni encabezado
@@ -182,6 +193,7 @@ export function Home({
 
   const page = (() => {
     if (moved !== null) return null;
+    if (waiting) return <p role="status">{texts.loading}</p>;
     if (isAccount(path)) return <Account me={me} part={courseId} onSignOut={signOut} />;
     if (oldMocks) return <OldMocks attempt={itemId} />;
     if (cards !== undefined)
@@ -196,6 +208,7 @@ export function Home({
       return <Help role={me.role} ticketId={courseId} />;
     if (forMoodle) return <PickForMoodle />;
     if (at === '/anuncios') return <Announcements role={me.role} />;
+    if (at === '/avisos-emergentes') return <PopupsPage />;
     if (at === '/mensajes') return <Messages role={me.role} threadId={courseId} />;
     if (at === '/pagos' && courseId === 'pagar' && itemId) return <PayMonth id={itemId} />;
     if (at === '/pagos' && me.role === 'STUDENT') return <MyMonths />;
@@ -225,6 +238,7 @@ export function Home({
     if (at === '/pagina-publica')
       return <WebEditor institution={institution} onTurn={(web) => onLook({ web })} />;
     if (at === '/institucion') return <DetailsPage onSaved={onLook} />;
+    if (at === '/capacitacion' && courseId === 'registro') return <RecordPage />;
     if (at === '/capacitacion') return courseId === 'areas' ? <Areas /> : <Assignments />;
     if (at === '/modulos') return <ModulesPage institution={institution} onSaved={onLook} />;
     if (at === '/integraciones')
@@ -249,7 +263,12 @@ export function Home({
       );
     if (at === '/correos') return <Mails />;
     if (at === '/plan-y-consumo') return <PlanPage personal={personal} />;
-    if (at === '/creditos-ia') return <CreditsPage />;
+    if (at === '/creditos-ia')
+      return courseId === 'limites' ? (
+        <LimitsPage admin={me.role === 'COORDINATOR'} />
+      ) : (
+        <CreditsPage />
+      );
     if (at === '/moodle') return <MoodlePage />;
     if (at === '/herramientas') return <ToolsPage />;
     if (at === '/presentar') return <Present />;
@@ -345,11 +364,17 @@ export function Home({
                   me={me}
                   current={outside ? path : item.path}
                   onSignOut={signOut}
+                  onTurn={(role) => {
+                    // El curso abierto es del otro rol: se empieza por el inicio
+                    navigate('/');
+                    void api.turn(role).then(onTurn, onLeave);
+                  }}
                 >
                   {!outside && item.feature && template.beyond?.includes(item.feature) && (
                     <BeyondPlan name={item.label} plan={may('institution.manage')} />
                   )}
                   {page}
+                  {(path === '/' || path === '/cursos') && <OtherCourses me={me} places={places} />}
                 </Shell>
               )}
             </TemplateContext>

@@ -117,6 +117,21 @@ function sampleContent(string $kind): array
         ]],
         'timeline' => ['events' => [['text' => 'Independencia', 'year' => 1821], ['text' => 'Batalla de Ayacucho', 'year' => 1824]], 'from' => 1800, 'to' => 1850, 'margin' => 1],
         'build_chart' => ['bars' => [['label' => 'Enero', 'value' => 20], ['label' => 'Febrero', 'value' => 35]], 'max' => 50, 'step' => 5, 'unit' => 'mm'],
+        'unit_calc' => ['variables' => $a, 'rules' => '', 'formula' => 'a*f', 'unit' => 'mcg', 'others' => ['g'], 'tolerance' => 1.0, 'equal' => [['unit' => 'mg', 'rate' => '']], 'per' => '10',
+            'table' => ['name' => 'f', 'title' => 'Dosis por kilo', 'rows' => [['text' => 'Adulto', 'value' => 50.0], ['text' => 'Niño', 'value' => 50.0]]],
+            'wrong' => [['formula' => 'a + f', 'message' => 'RESERVADO: se multiplica.']]],
+        'compare_docs' => ['left' => 'Factura', 'right' => 'Guía', 'rows' => [
+            ['field' => 'Cliente', 'left' => 'Andina SAC', 'right' => 'ANDINA S.A.C.', 'same' => true, 'why' => ''],
+            ['field' => 'Peso', 'left' => '120 kg', 'right' => '210 kg', 'same' => false, 'why' => 'RESERVADO: están al revés.'],
+            ['field' => 'Destino', 'left' => 'Callao', 'right' => 'Callao', 'same' => false, 'why' => ''],
+            ['field' => 'Bultos', 'left' => '8', 'right' => '', 'same' => false, 'why' => '']]],
+        'critical_order' => ['steps' => [['text' => 'Avisar', 'critical' => false, 'why' => ''], ['text' => 'Cortar', 'critical' => false, 'why' => ''], ['text' => 'Verificar', 'critical' => true, 'why' => 'RESERVADO: puede quedar energía.'], ['text' => 'Reparar', 'critical' => false, 'why' => '']], 'extras' => ['Correr']],
+        'priority_order' => ['cases' => [['text' => 'Sin sistema', 'why' => 'RESERVADO: para a todos.'], ['text' => 'Sin correo', 'why' => ''], ['text' => 'Sin tinta', 'why' => 'RESERVADO: puede esperar.']]],
+        'range_check' => ['rows' => [
+            ['name' => 'Potasio', 'case' => 'Adulto', 'value' => 6.8, 'unit' => 'mmol/L', 'low' => 3.5, 'high' => 5.0, 'critical_low' => 2.5, 'critical_high' => 6.5, 'why' => 'RESERVADO: se llama al médico.'],
+            ['name' => 'Presión', 'case' => '', 'value' => 31.0, 'unit' => '', 'low' => '', 'high' => 30.0, 'critical_low' => '', 'critical_high' => '', 'why' => ''],
+            ['name' => 'Frío', 'case' => 'Lote 2', 'value' => 8.0, 'unit' => '°C', 'low' => 2.0, 'high' => 8.0, 'critical_low' => '', 'critical_high' => '', 'why' => '']], 'show_critical' => false],
+        'label_image' => ['image' => $image, 'spots' => [['name' => 'Motor', 'x' => 30.0, 'y' => 20.0], ['name' => 'Faja', 'x' => 60.0, 'y' => 70.0]], 'extras' => ['Polea']],
         'slider_lab' => ['height' => 6, 'margin' => 0.2],
         'paused_scene' => ['scenes' => [
             ['image' => $image, 'text' => 'El agua hierve.', 'question' => ['text' => '¿Qué sale?', 'feedback' => 'RESERVADO: es vapor.', 'options' => [['text' => 'Vapor', 'correct' => true], ['text' => 'Humo', 'correct' => false]]]],

@@ -20,8 +20,8 @@ export type Kind =
   | 'EVENTS'
   | 'MAP'
   | 'ASK';
-/** El fondo de una sección. AUTO: una clara y otra gris. */
-export type Tone = 'AUTO' | 'PLAIN' | 'SOFT' | 'TINT' | 'BRAND' | 'DARK';
+/** El fondo de una sección. AUTO: una clara y otra gris. OWN: el de `color`. */
+export type Tone = 'AUTO' | 'PLAIN' | 'SOFT' | 'TINT' | 'BRAND' | 'ACCENT' | 'DARK' | 'OWN';
 export type Size = 'S' | 'M' | 'L';
 /** A dónde lleva el botón de una sección. */
 export type Goes = 'COURSES' | 'CONTACT' | 'WHATSAPP' | 'ENTER';
@@ -40,6 +40,7 @@ export type Shown =
   | 'SUMMARY'
   | 'CONTENT'
   | 'CERTIFICATE'
+  | 'TEACHER'
   | 'FREE'
   | 'PRICE'
   | 'SEATS';
@@ -72,6 +73,8 @@ export interface Section {
   /** Su forma: cada una tiene las suyas (sections.ts). */
   look: string;
   tone: Tone;
+  /** Solo de esta sección: no cambia con la marca. */
+  color?: string | null;
   size: Size;
   align: 'LEFT' | 'CENTER';
   /** La dirección de un video. */
@@ -102,12 +105,14 @@ export type Page = {
 
 /** Lo que la página no guarda, porque sale de la institución: sus cursos y sus sedes. */
 export interface Stock {
-  /** Sin ventas no hay cursos que mostrar ni Prospectos donde llegue una consulta. */
+  /** Sin ventas no hay precios ni Prospectos donde llegue una consulta. */
   sells: boolean;
   courses: WebCourse[];
   bundles: WebBundle[];
   plans: WebPlan[];
   campuses: { name: string; address: string | null }[];
+  /** El dato que dice qué le interesa a quien escribe. */
+  asks?: { name: string; choices: string[] } | null;
 }
 export interface State {
   open: boolean;

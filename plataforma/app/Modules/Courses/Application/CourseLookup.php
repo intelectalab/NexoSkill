@@ -80,6 +80,27 @@ final readonly class CourseLookup implements CourseDirectory
         )->pluck('question_id')->all());
     }
 
+    public function examsOf(string $studentId): array
+    {
+        $courses = DB::table('enrollments')->where('student_id', $studentId)->whereIn('status', Enrollments::INSIDE)->pluck('course_id')->all();
+        if ($courses === []) {
+            return ['questions' => [], 'topics' => []];
+        }
+        $areas = DB::table('mock_exam_areas as a')->join('mock_exams as m', 'm.id', '=', 'a.mock_exam_id')->whereIn('m.course_id', $courses)->select('a.id');
+        // Del borrador y de lo publicado: uno puede ir por delante del otro
+        $published = fn (string $path): Builder => DB::table('courses as c')->join('course_versions as v', 'v.id', '=', 'c.published_version_id')->whereIn('c.id', $courses)
+            ->selectRaw("(jsonb_path_query(v.snapshot, '$.sections[*].items[*] ? (@.type == \"QUIZ\").content.$path') #>> '{}')::uuid as id");
+
+        /** @var array{questions: list<string>, topics: list<string>} */
+        return [
+            'questions' => DB::table('assessment_items as q')->join('course_items as i', 'i.id', '=', 'q.assessment_id')->whereIn('i.course_id', $courses)->select('q.question_id as id')
+                ->union(DB::table('mock_area_questions')->whereIn('area_id', $areas)->select('question_id as id'))->union($published('questions[*].id'))->pluck('id')->all(),
+            'topics' => DB::table('assessments as q')->join('course_items as i', 'i.id', '=', 'q.id')->whereIn('i.course_id', $courses)->whereNotNull('q.selection_json')
+                ->selectRaw("(jsonb_array_elements(q.selection_json) ->> 'topic')::uuid as id")
+                ->union(DB::table('mock_area_topics')->whereIn('area_id', $areas)->select('skill_id as id'))->union($published('picks[*].topic'))->pluck('id')->all(),
+        ];
+    }
+
     public function practiceTopics(array $courseIds): array
     {
         $rows = $courseIds === [] ? [] : DB::table('courses as c')->join('course_versions as v', 'v.id', '=', 'c.published_version_id')->whereIn('c.id', $courseIds)->distinct()
@@ -96,6 +117,8 @@ final readonly class CourseLookup implements CourseDirectory
     {
         /** @var array<string, string> */
         return DB::table('course_teachers as t')->join('courses as c', 'c.id', '=', 't.course_id')->where('t.user_id', $teacherId ?? $this->access->person()->id())
+            // Quien estudia un curso no lo dicta, aunque figure en las dos listas
+            ->whereNotExists(fn (Builder $q) => $q->from('enrollments as e')->whereColumn('e.course_id', 't.course_id')->whereColumn('e.student_id', 't.user_id')->whereIn('e.status', Enrollments::INSIDE))
             ->orderBy('c.title')->pluck('c.title', 'c.id')->all();
     }
 

@@ -7,7 +7,7 @@ namespace App\Modules\Ai\Application;
 use App\Modules\Ai\Domain\AccountProblem;
 use SensitiveParameter;
 
-/** Quien escribe. Se cambia en la configuración, sin tocar lo demás. */
+/** Quien escribe. Hay uno por proveedor, y cuál toca a cada pedido lo elige `Providers`: lo demás no lo sabe. */
 interface AiProvider
 {
     /** Sin llave, ni de la plataforma ni de la institución, no se ofrece nada de esto. */

@@ -112,12 +112,7 @@ it('una sección se arrastra con un solo pedido, y también se mueve con botones
 
 it('trae de otro curso lo que se marca, a la sección elegida', async () => {
   routes['GET /courses'] = () =>
-    json({
-      data: [
-        { id: 'c1', title: 'Ciencias' },
-        { id: 'c2', title: 'Biología' },
-      ],
-    });
+    json({ data: [{ id: 'c2', title: 'Biología', short_name: 'BIO-1' }], total: 1 });
   routes['GET /courses/c2'] = () =>
     json({
       data: course({
@@ -139,9 +134,7 @@ it('trae de otro curso lo que se marca, a la sección elegida', async () => {
   await edit();
   await userEvent.click(button('Traer de otro curso: Unidad 2'));
   const dialog = within(screen.getByRole('dialog', { name: 'Traer a «Unidad 2»' }));
-  const pick = await dialog.findByLabelText('Curso');
-  expect(within(pick).queryByRole('option', { name: 'Ciencias' })).toBeNull();
-  await userEvent.selectOptions(pick, 'Biología');
+  await userEvent.click(await dialog.findByRole('option', { name: /Biología.*BIO-1/ }));
   await userEvent.click(await dialog.findByRole('checkbox', { name: 'Todo: Célula' }));
   expect(dialog.queryByRole('checkbox', { name: /Certificado/ })).toBeNull();
   expect(dialog.getByRole('button', { name: 'Traer 2 elementos' })).toBeEnabled();

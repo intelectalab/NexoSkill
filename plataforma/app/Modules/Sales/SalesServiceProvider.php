@@ -8,6 +8,8 @@ use App\Modules\Courses\Application\Contracts\CourseSales;
 use App\Modules\Courses\Application\Contracts\PaidModules;
 use App\Modules\Courses\Application\Contracts\SeatHolds;
 use App\Modules\Courses\Domain\Events\CourseCopied;
+use App\Modules\Courses\Domain\Events\EnrolledByHand;
+use App\Modules\Courses\Domain\Events\StudentRemoved;
 use App\Modules\Sales\Application\CheckOnlinePayments;
 use App\Modules\Sales\Application\Contracts\PastSales;
 use App\Modules\Sales\Application\Contracts\PaymentDates;
@@ -21,6 +23,7 @@ use App\Modules\Sales\Application\RaiseMonthly;
 use App\Modules\Sales\Application\RemindInstallments;
 use App\Modules\Sales\Application\RenewPlans;
 use App\Modules\Sales\Application\Takings;
+use App\Modules\Sales\Application\WhenEnrolledByHand;
 use App\Modules\Sales\Domain\OnlineGateway;
 use App\Modules\Sales\Domain\RedirectGateway;
 use App\Modules\Sales\Http\CampaignController;
@@ -66,6 +69,8 @@ final class SalesServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Event::listen(CourseCopied::class, [CopyOffer::class, 'handle']);
+        Event::listen(EnrolledByHand::class, [WhenEnrolledByHand::class, 'entered']);
+        Event::listen(StudentRemoved::class, [WhenEnrolledByHand::class, 'left']);
         $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->job(new RemindInstallments)->dailyAt('09:00')->timezone('America/Lima'));
         $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->job(new RaiseMonthly)->dailyAt('08:30')->timezone('America/Lima'));
         // De madrugada: al terminar un plan se cierran cursos, y a esa hora casi nadie está rindiendo algo
@@ -96,6 +101,7 @@ final class SalesServiceProvider extends ServiceProvider
 
             Route::middleware('person:STUDENT')->group(function (): void {
                 Route::get('catalog', [CatalogController::class, 'index']);
+                Route::put('catalog/interest', [CatalogController::class, 'interest'])->middleware('throttle:purchases');
                 Route::get('catalog/level', [LevelController::class, 'show']);
                 Route::post('catalog/level', [LevelController::class, 'start'])->middleware('throttle:purchases');
                 Route::post('catalog/level/{test}/questions/{question}', [LevelController::class, 'answer'])->whereUuid(['test', 'question']);

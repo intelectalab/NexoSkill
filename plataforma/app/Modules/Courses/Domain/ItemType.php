@@ -25,6 +25,7 @@ enum ItemType: string
     case Glossary = 'GLOSSARY';
     case Video = 'VIDEO';         // Con preguntas en sus pausas
     case Live = 'LIVE';           // Clase por videollamada, en un enlace externo
+    case Game = 'GAME';           // Partida en vivo: todo el curso responde a la vez, sin nota
     case Practice = 'PRACTICE';   // Un tema del banco, en un nivel
     case Scorm = 'SCORM';         // Paquete hecho en un programa de autor
     case External = 'EXTERNAL';   // Otra plataforma, que puede mandar la nota
@@ -40,7 +41,7 @@ enum ItemType: string
     public function completion(): ?Completion
     {
         return match ($this) {
-            self::Activity, self::Quiz, self::Task, self::Choice, self::Survey, self::Live, self::Practice, self::Scorm, self::External, self::Certificate => Completion::Submit,
+            self::Activity, self::Quiz, self::Task, self::Choice, self::Survey, self::Live, self::Game, self::Practice, self::Scorm, self::External, self::Certificate => Completion::Submit,
             self::Forum, self::Wall, self::Glossary => Completion::Post,
             self::Video => Completion::Watch,
             default => null,
@@ -53,10 +54,10 @@ enum ItemType: string
         return in_array($this, [self::Quiz, self::Task, self::Scorm, self::External, self::Activity, self::Video], true);
     }
 
-    /** Lo lleva el módulo Participation, con su propia pantalla. */
+    /** Lo lleva el módulo Participation, con su propia pantalla. La de una partida es de LiveGames. */
     public function isShared(): bool
     {
-        return in_array($this, [self::Forum, self::Wall, self::Choice, self::Survey, self::Glossary, self::Video, self::Live], true);
+        return in_array($this, [self::Forum, self::Wall, self::Choice, self::Survey, self::Glossary, self::Video, self::Live, self::Game], true);
     }
 
     /** Lo que puede llevar un curso de kinder: nada que saque a otra página, que converse con otros ni que dé un archivo. En el muro, la docente ve cada foto antes que nadie. */

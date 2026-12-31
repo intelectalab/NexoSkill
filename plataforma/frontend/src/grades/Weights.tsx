@@ -1,6 +1,9 @@
 import { Empty } from '../ui/Empty';
 import { useState } from 'react';
 
+import { texts as course } from '../courses/texts';
+import { HowToButton } from '../institution/HowTo';
+import { toolGuides } from '../institution/itemGuides';
 import { numberOrEmpty, removeAt, replaceAt } from '../questions/kinds/define';
 import { Rows } from '../questions/kinds/rows';
 import { Button } from '../ui/Button';
@@ -79,7 +82,10 @@ function WeightsForm({
 
   return (
     <form className="grid gap-6" onSubmit={save.onSubmit} noValidate>
-      <p className="text-muted">{t.detail}</p>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <p className="text-muted">{t.detail}</p>
+        <HowToButton guide={toolGuides.weights} name={course.editor.views.weights} />
+      </div>
       <Check
         checked={grouped}
         onChange={(e) => {

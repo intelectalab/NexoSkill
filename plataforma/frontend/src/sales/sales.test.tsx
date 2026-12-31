@@ -266,7 +266,14 @@ it('pone el precio de un curso y cómo se paga', async () => {
   );
   await userEvent.click(screen.getByRole('button', { name: 'Guardar: Álgebra' }));
   await waitFor(() =>
-    expect(body('PUT /sales/offers/c1')).toEqual({ price: '80', parts: 3, listed: true, free: 2 }),
+    expect(body('PUT /sales/offers/c1')).toEqual({
+      price: '80',
+      parts: 3,
+      listed: true,
+      free: 2,
+      public: false,
+      featured: false,
+    }),
   );
   expect(body('PUT /sales/instructions')).toEqual({ instructions: 'Yape al 999' });
 });

@@ -35,12 +35,15 @@ export function AmountForm({
   errors,
   hint = t.formulaHint,
   withMargin = true,
+  unit: about = { label: t.unit, hint: t.unitHint },
 }: {
   value: Amount;
   onChange: (next: Amount) => void;
   errors: Record<string, string>;
   hint?: string;
   withMargin?: boolean;
+  /** Cómo se pide la unidad, si aquí se trata distinto. */
+  unit?: { label: string; hint: string };
 }) {
   const set = (change: Partial<Amount>) => onChange({ ...value, ...change });
   return (
@@ -55,8 +58,8 @@ export function AmountForm({
       />
       <div className="grid items-start gap-4 sm:grid-cols-2">
         <Field
-          label={t.unit}
-          hint={t.unitHint}
+          label={about.label}
+          hint={about.hint}
           value={value.unit}
           maxLength={30}
           autoCapitalize="none"

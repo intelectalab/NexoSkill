@@ -31,6 +31,7 @@ import {
 } from 'react';
 
 import { ColorField } from '../../institution/ColorField';
+import type { Level } from '../../theme/palette';
 import { Button } from '../../ui/Button';
 import { Check as CheckBox } from '../../ui/Check';
 import { Field } from '../../ui/Field';
@@ -94,7 +95,7 @@ export function Editor({
   errors: Record<string, string>;
   onStem?: (stem: string) => void;
   /** Si solo se mira: nada se toca ni se arrastra, y trae sus propias plantillas. */
-  still?: { templates: Template[]; wide?: boolean; paper?: boolean };
+  still?: { templates: Template[]; wide?: boolean; paper?: boolean; level?: Level };
 }) {
   const wide = still?.wide ?? false;
   const paper = still?.paper ?? false;
@@ -671,6 +672,7 @@ export function Editor({
             templates={still?.templates ?? templates}
             wide={wide}
             paper={paper}
+            {...(still?.level && { level: still.level })}
             onAdd={add}
             onDraft={(next, stem) => {
               change(next);

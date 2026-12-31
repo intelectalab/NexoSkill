@@ -48,6 +48,7 @@ final readonly class LeadBook
             'others' => $this->side->own() === null ? [] : $this->wished()->limit(100)->pluck('interest')->all(),
             'products' => $this->side->products(),
             'fields' => $this->side->own()?->all('LEAD') ?? [],
+            'areas' => $this->side->own() === null ? [] : $this->side->db()->table('course_categories')->orderBy('position')->orderBy('name')->get(['id', 'name'])->all(),
             'campaigns' => $this->query()->whereNotNull('l.utm_campaign')->groupByRaw('lower(l.utm_campaign)')->orderByRaw('max(l.created_at) desc')->limit(100)->selectRaw('min(l.utm_campaign) AS campaign')->pluck('campaign')->all(),
             'country' => $this->side->country(),
             'countries' => $this->countries(),
@@ -209,7 +210,7 @@ final readonly class LeadBook
     {
         return [
             'owner' => ['nullable', 'string', 'regex:/^(me|none|[0-9a-f-]{36})$/D'], 'stage' => ['nullable', 'uuid'], 'kind' => ['nullable', Rule::in(array_keys(self::KINDS))], 'source' => ['nullable', Rule::in(array_keys(self::SOURCES))],
-            'plan' => ['nullable', 'string', 'max:160'], 'tag' => ['nullable', 'string', 'max:30'], 'when' => ['nullable', Rule::in(self::WHEN)], 'q' => ['nullable', 'string', 'max:100'], 'campaign' => ['nullable', 'string', 'max:150'], 'country' => ['nullable', Rule::in(Country::codes())], 'job' => ['nullable', 'string', 'max:80'], 'own' => ['nullable', 'array', 'max:20'], 'own.*' => ['nullable', 'string', 'max:100'],
+            'plan' => ['nullable', 'string', 'max:160'], 'tag' => ['nullable', 'string', 'max:30'], 'when' => ['nullable', Rule::in(self::WHEN)], 'q' => ['nullable', 'string', 'max:100'], 'campaign' => ['nullable', 'string', 'max:150'], 'country' => ['nullable', Rule::in(Country::codes())], 'job' => ['nullable', 'string', 'max:80'], 'area' => ['nullable', 'uuid'], 'own' => ['nullable', 'array', 'max:20'], 'own.*' => ['nullable', 'string', 'max:100'],
         ];
     }
 
@@ -246,6 +247,11 @@ final readonly class LeadBook
         foreach ($platform ? [] : $request->array('own') as $field => $value) {
             is_string($value) && trim($value) !== '' && Str::isUuid($field) && $query->whereExists(fn (Builder $v) => $v->from('own_values as v')->whereColumn('v.lead_id', 'l.id')->where('v.field_id', $field)->whereLike('v.value', '%'.addcslashes(trim($value), '%_\\').'%'));
         }
+
+        // A quién anunciarle un curso de esa categoría: quien la eligió en el dato que recomienda, o ya preguntó por uno de sus cursos
+        $query->when(! $platform && $is('area') !== '', fn (Builder $q) => $q->where(fn (Builder $w) => $w
+            ->whereExists(fn (Builder $v) => $v->from('own_values as i')->join('own_choice_categories as k', fn ($j) => $j->on('k.field_id', '=', 'i.field_id')->on('k.choice', '=', 'i.value'))->whereColumn('i.lead_id', 'l.id')->where('k.category_id', $is('area')))
+            ->orWhereExists(fn (Builder $c) => $c->from('courses as o')->join('course_categories as g', 'g.name', '=', 'o.category')->whereColumn('o.id', 'l.course_id')->where('g.id', $is('area')))));
 
         $query->when($is('campaign') !== '', fn (Builder $q) => $q->whereRaw('lower(l.utm_campaign) = lower(?)', [$is('campaign')]))
             ->when($is('country') !== '', fn (Builder $q) => $q->whereRaw('l.phone_full ~ ?', [Country::pattern($is('country'))]))

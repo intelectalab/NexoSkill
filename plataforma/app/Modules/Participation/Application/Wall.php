@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Participation\Application;
 
 use App\Shared\Tenancy\TenantContext;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use stdClass;
@@ -30,7 +31,7 @@ final readonly class Wall
         $comments = $talk ? DB::table('item_comments')->whereIn('wall_post_id', $ids)->groupBy('wall_post_id')->selectRaw('wall_post_id, count(*) as n')->pluck('n', 'wall_post_id') : [];
         $likes = DB::table('wall_likes')->whereIn('post_id', $ids)->get(['post_id', 'author_id'])->groupBy('post_id');
 
-        return ['text' => $room->content['text'], 'review' => $room->content['review'], 'accepts' => self::accepts($room), 'columns' => $room->content['columns'] ?? [], 'likes' => $room->content['social'] ?? true, 'comments' => $talk, 'open' => $room->staff || ! $room->closed, 'staff' => $room->staff, 'more' => $rows->count() > self::PAGE,
+        return ['text' => $room->content['text'], 'review' => $room->content['review'], 'accepts' => self::accepts($room), 'columns' => $room->content['columns'] ?? [], 'can_move' => self::moves($room), 'likes' => $room->content['social'] ?? true, 'comments' => $talk, 'open' => $room->staff || ! $room->closed, 'staff' => $room->staff, 'more' => $rows->count() > self::PAGE,
             'posts' => $shown->map(fn (stdClass $p): array => [
                 'id' => $p->id, 'body' => $p->body, 'author' => $authors[$p->author_id] ?? null, 'at' => $p->created_at, 'pending' => $p->status === 'PENDING', 'files' => $files[$p->id] ?? [], 'column' => $p->column_id, 'comments' => (int) ($comments[$p->id] ?? 0),
                 'likes' => $likes->get($p->id)?->count() ?? 0, 'liked' => $likes->get($p->id)?->contains('author_id', $room->personId) ?? false, 'can_delete' => $room->staff || $p->author_id === $room->personId,
@@ -66,6 +67,30 @@ final readonly class Wall
     public static function accepts(Room $room): string
     {
         return $room->content['accepts'] ?? 'ALL';
+    }
+
+    /** Queda en esa columna para todos. No cambia nada más: lo que espera revisión la sigue esperando. */
+    public function move(Room $room, string $postId, string $columnId): void
+    {
+        $room->requireOpen();
+        abort_if(self::moves($room) === 'NONE', 403, 'En este muro solo mueve el docente.');
+        if (! in_array($columnId, array_column($room->content['columns'] ?? [], 'id'), true)) {
+            throw ValidationException::withMessages(['column_id' => 'Esa columna ya no está. Vuelve a abrir el muro.']);
+        }
+        // La base no deja a un alumno cambiar una publicación: lo hace el servidor, solo con la suya y solo la columna
+        $moved = $this->context->elevate(fn (): int => DB::table('wall_posts')->where('activity_id', $room->itemId)->where('id', $postId)
+            ->when(! $room->staff, fn (Builder $q) => $q->where('author_id', $room->personId))->update(['column_id' => $columnId]));
+        abort_if($moved === 0, 404);
+    }
+
+    /** @return 'ALL'|'OWN'|'NONE' qué publicaciones puede pasar de columna quien entró */
+    private static function moves(Room $room): string
+    {
+        return match (true) {
+            count($room->content['columns'] ?? []) < 2 => 'NONE',
+            $room->staff => 'ALL',
+            default => ($room->content['move'] ?? 'TEACHER') === 'AUTHOR' && ! $room->closed ? 'OWN' : 'NONE',
+        };
     }
 
     public function approve(Room $room, string $postId): void

@@ -116,7 +116,6 @@ const offer: CourseOffer = {
   price: null,
   parts: 1,
   listed: false,
-  featured: false,
   free: 0,
   sections: 0,
   trying: 0,
@@ -280,7 +279,8 @@ it('cada módulo dice cómo está, una sola vez', async () => {
     lock,
     text: null,
   });
-  const mine = { reason: 'MODULE', at: '2027-03-12', company: false };
+  const mine = { reason: 'MODULE', at: '2027-03-12', company: false, part: 3 };
+  const early = { reason: 'MODULE', at: '2027-05-12', company: false, part: 4, paid: true };
   const theirs = { reason: 'MODULE', at: '2027-04-12', company: true };
   const before = { reason: 'PREVIOUS', item: 'Módulo 1' };
   const section = (id: string, module: unknown, lock: unknown = null) => ({
@@ -303,6 +303,7 @@ it('cada módulo dice cómo está, una sola vez', async () => {
         section('C', before, before),
         section('D', mine, mine),
         section('E', theirs, theirs),
+        section('F', early, early),
       ],
     },
   };
@@ -310,9 +311,10 @@ it('cada módulo dice cómo está, una sola vez', async () => {
   expect(await screen.findByText('Aprobado')).toBeVisible();
   expect(screen.getByText('Abierto')).toBeVisible();
   expect(screen.getByText('Primero termina «Módulo 1»')).toBeVisible();
-  expect(screen.getByText(/^Se abre con tu pago del 12 de mar/)).toBeVisible();
-  expect(screen.getByText(/^Se abre cuando tu empresa pague, el 12 de abr/)).toBeVisible();
-  // Lo de la empresa no lo paga quien estudia
+  expect(screen.getByText(/^Paga la cuota 3 y sigue\. Vence el 12 de mar/)).toBeVisible();
+  expect(screen.getByText(/^Se abre cuando tu empresa pague\. Vence el 12 de abr/)).toBeVisible();
+  expect(screen.getByText(/^Ya pagaste la cuota 4\. Se abre el 12 de may/)).toBeVisible();
+  // Lo de la empresa no lo paga quien estudia, ni lo que ya está pagado
   expect(screen.getAllByRole('link', { name: /^Pagar:/ })).toHaveLength(1);
 });
 
@@ -505,7 +507,7 @@ it('al subir las cuotas se crean los módulos que faltan, y «Deshacer» deja to
       ...{ initial: '100.00', amounts: ['150.00'], first_part: 'SAME_DAY', first_part_on: null },
       ...{ due_day: null, full_discount: 0, sells_to: 'ALL', in_order: false, opens: null },
       ...{ opens_unpaid: false, paid_certificate: false, initial_opens_first: false },
-      ...{ listed: true, featured: false },
+      ...{ listed: true },
     } as ModuleInput),
   } as unknown as CourseOffer;
   const reload = vi.fn();

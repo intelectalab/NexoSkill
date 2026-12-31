@@ -12,6 +12,7 @@ import { Confirm } from '../../ui/Confirm';
 import { Field } from '../../ui/Field';
 import { Notice } from '../../ui/Notice';
 import { Select } from '../../ui/Select';
+import { Switch } from '../../ui/Switch';
 import { TextArea } from '../../ui/TextArea';
 import { TextEditor } from '../../ui/TextEditor';
 import { courses } from '../api';
@@ -23,6 +24,7 @@ import { Pair } from './controls';
 import { CoverEditor } from './CoverEditor';
 import { texts } from './texts';
 import type { StepProps, Values } from './values';
+import { Outside } from './Outside';
 import { Visible } from './Visible';
 
 const t = texts.basic;
@@ -58,6 +60,7 @@ export function Basic({
         />
       </div>
       <Visible course={step.course} onSaved={step.onSaved} />
+      <Outside {...step} />
       <Pair>
         <CategoryField
           value={v.category}
@@ -100,6 +103,14 @@ export function Basic({
         onChange={(e) => set({ level: e.target.value as Values['level'] })}
         error={fields.level}
       />
+      <div>
+        <Switch
+          label={say(t.template)}
+          on={v.is_template}
+          onChange={(is_template) => set({ is_template })}
+        />
+        <p className="text-muted">{say(t.templateHint)}</p>
+      </div>
     </>
   );
 }

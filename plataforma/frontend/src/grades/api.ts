@@ -2,6 +2,7 @@ import type { Person } from '../courses/api';
 import type { FileInfo } from '../files';
 import { request } from '../http';
 import type { Board as GameBoard, Played, Prompt, Result, Review } from '../questions/api';
+import type { Layout, Style } from '../questions/presentation';
 import type { Picked } from '../questions/QuestionPicker';
 
 /* Lo que configura el docente en un cuestionario o una tarea */
@@ -17,6 +18,11 @@ export interface QuizSettings {
   behaviour: 'DEFERRED' | 'IMMEDIATE' | 'INTERACTIVE';
   per_page: number | '';
   sequential: boolean;
+  /** Un borrador de antes no trae estos tres. */
+  layout?: Layout;
+  style?: Style;
+  /** Solo si va de una en una y sin volver. */
+  question_seconds?: number | '' | null;
   expired: 'SUBMIT' | 'GRACE' | 'DISCARD';
   grace: number | '' | null;
   /** Minutos entre un intento y otro. */
@@ -48,6 +54,9 @@ export interface ExamRules {
   wrong_penalty: number;
   partial: boolean;
   max_exits: number | null;
+  layout?: Layout;
+  style?: Style;
+  question_seconds?: number | null;
 }
 export type EndReason = 'SUBMITTED' | 'TIME' | 'TEACHER' | 'EXITS' | 'DISCARDED';
 export type WorkType = 'PDF' | 'IMAGE' | 'WORD' | 'EXCEL' | 'ZIP';
@@ -134,6 +143,8 @@ export interface QuizAttempt {
   percent: number | null;
   message?: string | null;
   seconds_left: number | null;
+  /** Lo que queda para la pregunta en la que está, si cada una tiene su tiempo. */
+  question_left?: number | null;
   /** Ya no responde: solo le queda entregar. */
   grace: boolean;
   rules: ExamRules;
@@ -446,6 +457,7 @@ export interface ExamState {
   opens_at: string | null;
   closes_at: string | null;
   minutes: number | null;
+  question_seconds?: number | null;
   attempts: number;
   has_code: boolean;
   max_exits: number | null;

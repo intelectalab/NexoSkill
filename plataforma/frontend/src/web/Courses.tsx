@@ -8,7 +8,6 @@ import { plainDay } from '../dates';
 import { eachPart, money, type WebBundle, type WebCourse } from '../sales/api';
 import { texts as moduleTexts } from '../sales/moduleTexts';
 import { PlanDetail } from '../sales/PlanDetail';
-import { PlanRules, PlanTable } from '../sales/PlanTable';
 import { texts as sale } from '../sales/texts';
 import { hrefOf } from '../router';
 import { useSay } from '../template';
@@ -35,31 +34,36 @@ interface Card {
   owner: string;
   onAsk: (wanted: Wanted) => void;
   onBuy: ((course: string) => void) | undefined;
+  /** Hay dónde recibir una consulta. */
+  asks: boolean;
 }
 
 /** Los cursos, los planes y los paquetes que se venden, tal como están en el catálogo. */
 export function Courses({
-  stock: { courses, bundles, plans },
+  stock: { sells, courses, bundles, plans },
   all,
   look = 'GRID',
   show = SHOWN,
   whatsapp = null,
   owner = '',
+  empty = t.noCourses,
   onAsk,
   onBuy,
 }: {
   stock: Stock;
   all: boolean;
   look?: string;
+  /** Qué se dice si no hay ninguno. */
+  empty?: string;
 } & Pick<Card, 'onAsk'> &
   Partial<Card>) {
   const say = useSay();
   const priced = show.includes('PRICE');
-  const card = { look, show, whatsapp, owner, onAsk, onBuy };
+  const card = { look, show, whatsapp, owner, onAsk, onBuy, asks: sells };
   const featured = courses.filter((one) => one.featured);
   // Sin ninguno destacado se ven todos: la sección no puede quedar vacía por eso
   const whole = all || featured.length === 0;
-  if (courses.length + bundles.length + plans.length === 0) return <p>{say(t.noCourses)}</p>;
+  if (courses.length + bundles.length + plans.length === 0) return <p>{say(empty)}</p>;
   if (!whole) return <CourseCards title={null} courses={featured} {...card} />;
   return (
     <div className="grid gap-6">
@@ -185,6 +189,7 @@ function CourseCard({
   owner,
   onAsk,
   onBuy,
+  asks,
 }: Card & { course: WebCourse; look: string; asked: boolean }) {
   const content = useRef<HTMLDetailsElement>(null);
   const want = useRef<HTMLDivElement>(null);
@@ -240,6 +245,9 @@ function CourseCard({
           </button>
         </h3>
         {facts && <span className="text-[0.9375rem]">{facts}</span>}
+        {has('TEACHER') && course.teachers !== undefined && course.teachers.length > 0 && (
+          <span className="text-[0.9375rem] break-words">{t.teachers(course.teachers)}</span>
+        )}
         {more.length > 0 && <span className="text-[0.9375rem]">{more.join(' · ')}</span>}
         {has('IMAGE') && <ArtCredit course={course} />}
       </span>
@@ -279,13 +287,15 @@ function CourseCard({
         {has('PRICE') && <Price item={course} />}
         {has('SEATS') && course.closed && <span className="font-semibold">{course.closed}</span>}
         <div ref={want} className="flex flex-wrap items-center gap-2">
-          <Button
-            look="plain"
-            aria-label={`${t.want}: ${course.title}`}
-            onClick={() => onAsk({ ...course, bundle: false })}
-          >
-            {t.want}
-          </Button>
+          {asks && (
+            <Button
+              look="plain"
+              aria-label={`${t.want}: ${course.title}`}
+              onClick={() => onAsk({ ...course, bundle: false })}
+            >
+              {t.want}
+            </Button>
+          )}
           {has('PRICE') && course.buy && onBuy && (
             <Button
               aria-label={`${sale.catalog.buy}: ${course.title}`}
@@ -353,29 +363,20 @@ function Share({ id, title }: { id: string; title: string }) {
 function Price({ item }: { item: WebCourse | WebBundle }) {
   if (item.price === null) return null;
   const plan = 'modules' in item ? item.modules : null;
+  // Una sola línea: el calendario se ve al comprar
+  if (plan)
+    return (
+      <p>
+        <b className="text-2xl">{moduleTexts.from(money(plan.start))}</b> {moduleTexts.toStart} ·{' '}
+        {moduleTexts.whole(money(plan.total), item.parts - 1)}
+      </p>
+    );
   return (
     <div className="grid justify-items-start gap-2">
       <span className="text-2xl font-bold">
-        {'with_key' in item && item.with_key != null
-          ? sale.catalog.gratis
-          : plan
-            ? moduleTexts.from(money(plan.start))
-            : money(item.price)}
+        {'with_key' in item && item.with_key != null ? sale.catalog.gratis : money(item.price)}
       </span>
-      {plan && (
-        <>
-          <span>{moduleTexts.toStart}</span>
-          <span className="text-muted">{moduleTexts.whole(money(plan.total), item.parts - 1)}</span>
-          <details className="w-full">
-            <summary className="min-h-11 cursor-pointer content-center font-semibold">
-              {moduleTexts.buyer}
-            </summary>
-            <PlanTable parts={plan.calendar} total={plan.total} />
-            <PlanRules plan={plan} />
-          </details>
-        </>
-      )}
-      {!plan && item.parts > 1 && (
+      {item.parts > 1 && (
         <span>{sale.catalog.upTo(item.parts, money(eachPart(item.price, item.parts)[0]))}</span>
       )}
     </div>

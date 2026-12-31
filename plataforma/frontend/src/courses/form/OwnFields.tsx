@@ -6,9 +6,12 @@ import { isShared } from '../../participation/api';
 import { SharedFields } from '../../participation/SharedFields';
 import { moved } from '../../questions/kinds/rows';
 import { Recorder } from '../../questions/audio';
+import { FaceFields } from '../../questions/FaceFields';
+import { FaceContext, faceOf } from '../../questions/presentation';
 import { QuestionPicker } from '../../questions/QuestionPicker';
 import { PackageFields } from '../../scorm/PackageFields';
 import { ToolFields } from '../../tools/ToolFields';
+import type { Level } from '../../theme/palette';
 import { Button } from '../../ui/Button';
 import { Check } from '../../ui/Check';
 import { Field } from '../../ui/Field';
@@ -34,6 +37,8 @@ interface Props {
   courseId: string;
   type: ItemType;
   kinder: boolean;
+  /** El de los alumnos del curso. */
+  level: Level;
   /** Se está creando, no cambiando. */
   fresh: boolean;
   values: Values;
@@ -49,6 +54,7 @@ export function OwnFields({
   courseId,
   type,
   kinder,
+  level,
   fresh,
   values: v,
   opens,
@@ -191,16 +197,35 @@ export function OwnFields({
       );
     case 'SLIDES':
       return (
-        <SlidesField value={v.slides} onChange={(slides) => set({ slides })} errors={errors} />
+        <SlidesField
+          value={v.slides}
+          level={level}
+          onChange={(slides) => set({ slides })}
+          errors={errors}
+        />
       );
     case 'ACTIVITY':
       return (
-        <QuestionPicker
-          courseId={courseId}
-          picked={v.chosen}
-          onChange={(chosen) => set({ chosen })}
-          error={errors.question_ids}
-        />
+        <>
+          {/* A un niño se le muestran siempre igual */}
+          {!kinder && (
+            <FaceFields
+              courseId={courseId}
+              picked={v.chosen}
+              value={faceOf(v.face)}
+              onChange={(next) => onChange((now) => ({ face: { ...faceOf(now.face), ...next } }))}
+              errors={{ layout: errors.layout, style: errors.style }}
+            />
+          )}
+          <FaceContext value={faceOf(kinder ? null : v.face)}>
+            <QuestionPicker
+              courseId={courseId}
+              picked={v.chosen}
+              onChange={(chosen) => set({ chosen })}
+              error={errors.question_ids}
+            />
+          </FaceContext>
+        </>
       );
     case 'PRACTICE':
       return (

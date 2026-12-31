@@ -2,8 +2,10 @@ import { useId, useRef, useState } from 'react';
 
 import { branchOf, categoryOptions } from '../questions/categories';
 import { numberOrEmpty, removeAt, replaceAt } from '../questions/kinds/define';
+import { FaceFields } from '../questions/FaceFields';
 import { kinds } from '../questions/kinds';
 import { Rows } from '../questions/kinds/rows';
+import { FaceContext, faceOf } from '../questions/presentation';
 import { QuestionPicker } from '../questions/QuestionPicker';
 import { useSay } from '../template';
 import { Button } from '../ui/Button';
@@ -35,6 +37,9 @@ export const emptyQuiz: QuizSettings = {
   behaviour: 'DEFERRED',
   per_page: 1,
   sequential: false,
+  layout: 'AUTO',
+  style: 'PLAIN',
+  question_seconds: null,
   expired: 'SUBMIT',
   grace: null,
   delay: 0,
@@ -115,87 +120,7 @@ export function QuizFields({ courseId, value, onChange, errors, window, opens }:
   const names = Object.keys(t.presetNames) as (keyof typeof t.presetNames)[];
   return (
     <>
-      <QuestionPicker
-        courseId={courseId}
-        label={q.questions}
-        // En una práctica que corrige al momento, un juego no rompe nada; en un examen, sí
-        games={games}
-        max={100}
-        picked={value.questions}
-        onChange={(next) =>
-          set({
-            questions: next.map((p) => ({
-              ...p,
-              points: value.questions.find((x) => x.id === p.id)?.points ?? (same ? each : 1),
-            })),
-          })
-        }
-        error={errors['graded.questions']}
-        above={
-          <div className="flex flex-wrap items-start gap-x-6 gap-y-2">
-            <Check
-              checked={same}
-              hint={same ? q.pointsHint : undefined}
-              onChange={(e) => turnSame(e.target.checked)}
-            >
-              {q.same}
-            </Check>
-            {same && (
-              <div className="w-40">
-                <Field
-                  label={q.points}
-                  type="number"
-                  min={0.25}
-                  max={100}
-                  step="any"
-                  value={each}
-                  onChange={(e) => {
-                    const points = numberOrEmpty(e.target.value);
-                    set({ questions: value.questions.map((x) => ({ ...x, points })) });
-                  }}
-                  error={value.questions.map((_, i) => pointsError(i)).find(Boolean)}
-                />
-              </div>
-            )}
-          </div>
-        }
-        beside={(picked, i) =>
-          !same && (
-            <PointsOf
-              at={i}
-              value={value.questions[i]?.points ?? 1}
-              error={pointsError(i)}
-              onChange={(points) =>
-                set({
-                  questions: value.questions.map((x) =>
-                    x.id === picked.id ? { ...x, points } : x,
-                  ),
-                })
-              }
-            />
-          )
-        }
-      />
-      {!games && <p className="text-muted">{q.noGames}</p>}
-      {stray.length > 0 && (
-        <div role="alert" className="bg-warn-soft grid justify-items-start gap-2 rounded-xl p-4">
-          <p>{t.stray(stray.length)}</p>
-          <Button
-            look="plain"
-            onClick={() => set({ questions: value.questions.filter((x) => !stray.includes(x)) })}
-          >
-            {t.dropStray}
-          </Button>
-        </div>
-      )}
-      <Picks courseId={courseId} value={value} set={set} errors={errors} />
-      {(value.questions.length > 0 || value.picks.length > 0) && (
-        <p className="text-muted">{q.total(pointsIn(value))}</p>
-      )}
-      <div className="grid items-start gap-4 sm:grid-cols-2">
-        {number('minutes', q.minutes, 1, 600, say(q.minutesHint))}
-        {number('attempts', q.attempts, 1, 10, q.attemptsHint)}
-      </div>
+      {/* Lo que vale para todas va antes que la lista: con cien preguntas, lo de abajo no se encuentra */}
       <div className="grid items-start gap-4 sm:grid-cols-2">
         <Select
           label={t.mode}
@@ -207,6 +132,18 @@ export function QuizFields({ courseId, value, onChange, errors, window, opens }:
           }}
         />
         {number('per_page', t.perPage, 0, 50, t.perPageHint)}
+      </div>
+      {mode === 'FORWARD' && number('question_seconds', t.seconds, 5, 3600, t.secondsHint, null)}
+      <FaceFields
+        courseId={courseId}
+        picked={value.questions}
+        value={faceOf(value)}
+        onChange={set}
+        errors={{ layout: errors['graded.layout'], style: errors['graded.style'] }}
+      />
+      <div className="grid items-start gap-4 sm:grid-cols-2">
+        {number('minutes', q.minutes, 1, 600, say(q.minutesHint))}
+        {number('attempts', q.attempts, 1, 10, q.attemptsHint)}
       </div>
       <Check checked={value.shuffle} onChange={(e) => set({ shuffle: e.target.checked })}>
         {say(q.shuffle)}
@@ -287,6 +224,85 @@ export function QuizFields({ courseId, value, onChange, errors, window, opens }:
           error={errors['graded.weight']}
         />
       </More>
+      <FaceContext value={faceOf(value)}>
+        <QuestionPicker
+          courseId={courseId}
+          label={q.questions}
+          // En una práctica que corrige al momento, un juego no rompe nada; en un examen, sí
+          games={games}
+          max={100}
+          picked={value.questions}
+          onChange={(next) =>
+            set({
+              questions: next.map((p) => ({
+                ...p,
+                points: value.questions.find((x) => x.id === p.id)?.points ?? (same ? each : 1),
+              })),
+            })
+          }
+          error={errors['graded.questions']}
+          above={
+            <div className="flex flex-wrap items-start gap-x-6 gap-y-2">
+              <Check
+                checked={same}
+                hint={same ? q.pointsHint : undefined}
+                onChange={(e) => turnSame(e.target.checked)}
+              >
+                {q.same}
+              </Check>
+              {same && (
+                <div className="w-40">
+                  <Field
+                    label={q.points}
+                    type="number"
+                    min={0.25}
+                    max={100}
+                    step="any"
+                    value={each}
+                    onChange={(e) => {
+                      const points = numberOrEmpty(e.target.value);
+                      set({ questions: value.questions.map((x) => ({ ...x, points })) });
+                    }}
+                    error={value.questions.map((_, i) => pointsError(i)).find(Boolean)}
+                  />
+                </div>
+              )}
+            </div>
+          }
+          beside={(picked, i) =>
+            !same && (
+              <PointsOf
+                at={i}
+                value={value.questions[i]?.points ?? 1}
+                error={pointsError(i)}
+                onChange={(points) =>
+                  set({
+                    questions: value.questions.map((x) =>
+                      x.id === picked.id ? { ...x, points } : x,
+                    ),
+                  })
+                }
+              />
+            )
+          }
+        />
+        {!games && <p className="text-muted">{q.noGames}</p>}
+        {stray.length > 0 && (
+          <div role="alert" className="bg-warn-soft grid justify-items-start gap-2 rounded-xl p-4">
+            <p>{t.stray(stray.length)}</p>
+            <Button
+              look="plain"
+              onClick={() => set({ questions: value.questions.filter((x) => !stray.includes(x)) })}
+            >
+              {t.dropStray}
+            </Button>
+          </div>
+        )}
+      </FaceContext>
+      <Picks courseId={courseId} value={value} set={set} errors={errors} />
+      {(value.questions.length > 0 || value.picks.length > 0) && (
+        <p className="text-muted">{q.total(pointsIn(value))}</p>
+      )}
       <section className="bg-soft grid gap-2 rounded-2xl p-5" aria-label={t.summary}>
         <p className="font-semibold">{t.summary}</p>
         <p>{say(summary(value, window, opens))}</p>

@@ -22,11 +22,16 @@ final class KnownKeys implements PlanCatalog
         return $found;
     }
 
+    public function complete(array $limits): array
+    {
+        return PlanKeys::complete($limits);
+    }
+
     public function lines(array $limits, bool $once = false): array
     {
         $lines = [];
         foreach ($limits === [] ? [] : PlanKeys::all() as $key) {
-            $value = array_key_exists($key, $limits) ? $limits[$key] : 0;
+            $value = PlanKeys::in($limits, $key);
             $name = PlanKeys::name($key);
             if ($value === 0 || in_array($key, PlanKeys::notYet(), true)) {
                 continue;

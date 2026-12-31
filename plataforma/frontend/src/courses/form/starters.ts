@@ -27,7 +27,13 @@ const forum = (
   name,
   values: () => ({ title, shared: { text: body, attach: true, mode, ...more } }),
 });
-const wall = (name: string, title: string, body: string, columns: string[]): Starter => ({
+const wall = (
+  name: string,
+  title: string,
+  body: string,
+  columns: string[],
+  more: Partial<SharedSettings['WALL']> = {},
+): Starter => ({
   name,
   values: () => ({
     title,
@@ -36,6 +42,7 @@ const wall = (name: string, title: string, body: string, columns: string[]): Sta
       review: true,
       social: true,
       columns: columns.map((label) => ({ label })),
+      ...more,
     },
   }),
 });
@@ -175,11 +182,14 @@ export const starters: Partial<Record<ItemType, Starter[]>> = {
       'Sube una foto de tu trabajo y cuenta en una línea cómo lo hiciste.',
       [],
     ),
-    wall('Lluvia de ideas', 'Lluvia de ideas', 'Escribe tus ideas. Todas valen.', [
-      'Ideas',
-      'En marcha',
-      'Listo',
-    ]),
+    wall('Lluvia de ideas', 'Lluvia de ideas', 'Escribe tus ideas. Todas valen.', []),
+    // Son etapas: cada publicación pasa de una columna a la siguiente
+    wall(
+      'Tablero del proyecto',
+      'Tablero del proyecto',
+      'Escribe cada cosa por hacer. Pasa a «En marcha» al empezarla y a «Listo» al terminarla.',
+      ['Ideas', 'En marcha', 'Listo'],
+    ),
     wall('Antes y después', 'Antes y después', 'Sube una foto de antes y otra de después.', [
       'Antes',
       'Después',

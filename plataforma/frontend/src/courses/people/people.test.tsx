@@ -282,7 +282,7 @@ it('una ruta avisa que los cursos nuevos de una categoría no entran solos, y va
   expect(await screen.findByText(/no entran solos/)).toBeInTheDocument();
 });
 
-it('antes de matricular a mano en un curso por módulos se avisa que entra sin pagar', async () => {
+it('al matricular a mano en un curso por módulos se elige cómo paga, y lo normal es cobrar', async () => {
   const eva = { id: 'eva', first_name: 'Eva', last_name: 'Soto', email: 'e@uno.test', code: null };
   routes = {
     'GET /course-people': () => json([eva]),
@@ -307,22 +307,27 @@ it('antes de matricular a mano en un curso por módulos se avisa que entra sin p
   // Una sección entera
   await userEvent.selectOptions(await screen.findByLabelText('Agregar sección'), 'g1');
   await userEvent.click(button('Agregar'));
-  expect(screen.getByText(/tendrá todos los módulos abiertos sin pagar/)).toBeVisible();
+  expect(screen.getByLabelText('Cómo paga')).toHaveValue('MODULES');
   expect(sent('POST /courses/c1/groups')).toEqual([]);
-  await userEvent.click(button('Matricular sin pagar'));
-  await vi.waitFor(() => expect(sent('POST /courses/c1/groups')).toEqual([{ group_id: 'g1' }]));
+  // La otra salida abre la venta con el curso ya puesto
+  expect(button('Crear la orden de venta')).toBeVisible();
+  await userEvent.click(button('Matricular'));
+  await vi.waitFor(() =>
+    expect(sent('POST /courses/c1/groups')).toEqual([{ group_id: 'g1', charge: 'MODULES' }]),
+  );
 
   await userEvent.click(button('Agregar personas'));
+  // Aquí se elige en la misma ventana: ni un paso más. Lo que ya pagó dice con qué
+  expect(screen.queryByLabelText('Cómo pagó')).toBeNull();
+  await userEvent.selectOptions(screen.getByLabelText('Cómo paga'), 'PAID');
+  expect(screen.getByLabelText('Cómo pagó')).toHaveValue('CASH');
   await userEvent.type(screen.getByLabelText(/^Buscar alumno por/), 'eva');
   await userEvent.click(await screen.findByRole('button', { name: /Agregar.*Eva/ }));
-  expect(sent('POST /courses/c1/participants')).toEqual([]);
-  // La otra salida abre la venta con el curso y la persona ya puestos
-  await userEvent.click(button('Crear la orden de venta'));
-  expect(location.pathname).toBe('/ventas');
-  expect(JSON.parse((history.state as { open: string }).open)).toEqual({
-    course: 'c1',
-    person: eva,
-  });
+  await vi.waitFor(() =>
+    expect(sent('POST /courses/c1/participants')).toEqual([
+      expect.objectContaining({ student_ids: ['eva'], charge: 'PAID', method: 'CASH' }),
+    ]),
+  );
 });
 
 it('un docente recibe el aviso, pero no el camino a las ventas', async () => {

@@ -3,7 +3,8 @@ import { useContext, useState } from 'react';
 import { Field } from '../../ui/Field';
 import { ImageField } from '../ImageField';
 import { texts } from '../texts';
-import { levelOfStudents } from '../../theme/level';
+import { isYoung, levelOfStudents } from '../../theme/level';
+import type { Level } from '../../theme/palette';
 import { backgrounds, drawing, drawingsBeyond, drawingsFor, shapes } from './catalog';
 import { type Draft, draw, newKey, type Piece, shape, write } from './draft';
 import type { Template } from './lookOnly';
@@ -27,6 +28,7 @@ export function Tools({
   templates,
   wide,
   paper = false,
+  level = levelOfStudents(),
   onAdd,
   onDraft,
 }: {
@@ -34,20 +36,28 @@ export function Tools({
   templates: Template[];
   wide: boolean;
   paper?: boolean;
+  /** El de los alumnos del curso, si no es el de la institución. */
+  level?: Level;
   onAdd: (piece: Piece) => void;
   /** Con indicación, si es una plantilla. */
   onDraft: (next: Draft, stem?: string) => void;
 }) {
-  const [tab, setTab] = useState<Tab>(draft.elements.length === 0 ? 'templates' : 'drawings');
+  const young = isYoung(level);
+  const [tab, setTab] = useState<Tab>(
+    draft.elements.length === 0 ? 'templates' : young ? 'drawings' : 'photos',
+  );
   // Una de cada plantilla, para dibujarla en pequeño
   const [looks] = useState(() => templates.map((x) => x.make()));
   const [q, setQ] = useState('');
+  /** Eligió «Foto para rotular» y falta la foto. */
+  const [labeling, setLabeling] = useState(false);
   const fields = useContext(Fields);
-  const tabs = (Object.keys(t.tabs) as Tab[]).filter(
-    (x) => x !== 'fields' || Object.keys(fields).length > 0,
-  );
+  // A los adultos, primero las fotos y las formas, y los dibujos después
+  const order = Object.keys(t.tabs) as Tab[];
+  const tabs = (
+    young ? order : [...new Set<Tab>(['templates', 'photos', 'shapes', ...order])]
+  ).filter((x) => x !== 'fields' || Object.keys(fields).length > 0);
   // Primero los de la edad de sus alumnos
-  const level = levelOfStudents();
   const found = [...drawingsFor(level), ...drawingsBeyond(level)]
     .map(({ name, drawings }) => ({
       name,
@@ -77,6 +87,16 @@ export function Tools({
         ))}
       </div>
 
+      {tab === 'templates' && labeling && draft.image === null && (
+        <div role="status" className="bg-soft grid gap-3 rounded-xl p-3">
+          <ImageField
+            label={t.labelPhoto}
+            value={null}
+            onChange={(image) => onDraft({ ...draft, image })}
+          />
+          <p>{t.labelHint}</p>
+        </div>
+      )}
       {tab === 'templates' && (
         <>
           <p className="text-muted text-[0.9375rem]">{t.templateHint}</p>
@@ -104,7 +124,15 @@ export function Tools({
                   )}
                   <button
                     type="button"
-                    onClick={() => onDraft(template.make(), template.stem)}
+                    onClick={() => {
+                      const made = template.make();
+                      // La foto que ya está puesta se queda
+                      onDraft(
+                        template.photo ? { ...made, image: draft.image } : made,
+                        template.stem,
+                      );
+                      if (template.photo && draft.image === null) setLabeling(true);
+                    }}
                     className="text-left leading-snug font-semibold after:absolute after:inset-0"
                   >
                     {template.name}

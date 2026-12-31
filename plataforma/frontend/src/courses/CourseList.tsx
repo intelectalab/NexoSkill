@@ -44,6 +44,7 @@ export function CourseList({
 }) {
   const [query, setQuery] = useState('');
   const [list, setList] = useState<CourseSummary[] | null>(null);
+  const [total, setTotal] = useState(0);
   const [categories, setCategories] = useState<string[]>([]);
   const [category, setCategory] = useState('');
   const [state, setState] = useState<State>('');
@@ -55,6 +56,7 @@ export function CourseList({
   const [attempt, setAttempt] = useState(0);
   const edits = useMay('courses.edit');
   const creates = useMay('courses.create');
+  const publishes = useMay('courses.publish');
   const say = useSay();
   const { personal = false, visiting = false, ai = false } = useContext(TemplateContext);
   // Quien enseña aquí y tiene además su cuenta personal puede traer lo que armó en ella
@@ -63,14 +65,16 @@ export function CourseList({
     'personal',
   );
   const reload = () => setAttempt((n) => n + 1);
+  const templates = state === 'TEMPLATE';
 
   useEffect(() => {
     const controller = new AbortController();
     const timer = setTimeout(
       () => {
-        courses.cards(query, controller.signal).then(
+        courses.cards(query, controller.signal, { templates }).then(
           (next) => {
             setList(next.data);
+            setTotal(next.total ?? next.data.length);
             setCategories(next.categories ?? []);
             setError(null);
           },
@@ -85,15 +89,29 @@ export function CourseList({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, attempt]);
+  }, [query, attempt, templates]);
 
   const shown = list?.filter(
     (c) =>
-      (state === '' ? c.state !== 'OVER' : c.state === state) &&
+      (templates
+        ? c.is_template === true
+        : state === 'WEB'
+          ? onWeb(c)
+          : state === ''
+            ? c.state !== 'OVER'
+            : c.state === state) &&
       (category === '' || c.category === category),
   );
   const nothing =
-    list?.length === 0 ? (query ? t.noResults : admin ? t.empty : t.emptyTeacher) : t.noFilter;
+    list?.length === 0
+      ? query
+        ? t.noResults
+        : templates
+          ? t.noTemplates
+          : admin
+            ? t.empty
+            : t.emptyTeacher
+      : t.noFilter;
 
   return (
     <section className="grid gap-6">
@@ -173,6 +191,9 @@ export function CourseList({
       <p role="status" className={!shown || shown.length === 0 ? 'text-muted' : 'sr-only'}>
         {!shown ? !error && texts.loading : shown.length === 0 && say(nothing)}
       </p>
+      {list && total > list.length && (
+        <p className="text-muted">{say(t.some(list.length, total))}</p>
+      )}
       {shown && shown.length > 0 && (
         <ul className={cardGrid}>
           {shown.map((course) => (
@@ -187,6 +208,24 @@ export function CourseList({
                           run: () => navigate(`/cursos/${course.id}/ajustes`),
                         },
                         ...(creates ? [{ label: t.duplicate, run: () => setCopying(course) }] : []),
+                        ...(publishes && !personal && course.state !== 'OVER'
+                          ? [
+                              {
+                                label: course.is_public ? t.takeOffWeb : t.putOnWeb,
+                                run: () =>
+                                  void courses
+                                    .settings(course.id, { is_public: !course.is_public })
+                                    .then(reload, (e: unknown) => setError(asApiError(e).message)),
+                              },
+                            ]
+                          : []),
+                        {
+                          label: course.is_template ? t.dropTemplate : t.makeTemplate,
+                          run: () =>
+                            void courses
+                              .settings(course.id, { is_template: !course.is_template })
+                              .then(reload, (e: unknown) => setError(asApiError(e).message)),
+                        },
                         course.archived
                           ? {
                               label: t.restore,
@@ -244,6 +283,9 @@ export function CourseList({
   );
 }
 
+/** Hoy sale en la página pública: marcado, visible y sin terminar. */
+const onWeb = (c: CourseSummary) => c.is_public === true && c.state === 'ACTIVE';
+
 function StaffCard({
   course: c,
   actions,
@@ -268,11 +310,21 @@ function StaffCard({
       tag={<Status tone={tone}>{label}</Status>}
       menu={actions.length > 0 && <Menu label={t.actions(c.title)} actions={actions} />}
     >
-      {c.short_name && <span className="font-semibold break-words">{c.short_name}</span>}
+      {(c.short_name || c.is_template) && (
+        <span className="flex flex-wrap items-center gap-2">
+          {c.short_name && <span className="font-semibold break-words">{c.short_name}</span>}
+          {c.is_template && <Status>{t.template}</Status>}
+        </span>
+      )}
       {(c.teachers ?? []).length > 0 && (
         <span className="text-muted break-words">{c.teachers?.join(', ')}</span>
       )}
       <span className="text-[0.9375rem]">{say(factsOf(c))}</span>
+      {onWeb(c) && (
+        <span className="text-[0.9375rem] font-semibold">
+          {c.is_featured ? t.onWebFirst : t.onWeb}
+        </span>
+      )}
       {c.publish_at && !c.published && (
         <span className="text-[0.9375rem] font-semibold">{t.scheduled(c.publish_at)}</span>
       )}

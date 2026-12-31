@@ -56,6 +56,9 @@ final readonly class WriterController
         if (array_intersect($kinds, ['quantity', ...array_diff(QuestionShapes::MATH, ['numeric', 'tangent'])]) !== [] && ! $this->plan->allows('MATH')) {
             throw ValidationException::withMessages(['kinds' => 'Tu plan no incluye las preguntas de matemáticas. Elige otros tipos.']);
         }
+        if (array_intersect($kinds, QuestionShapes::GAMES) !== [] && ($why = $this->plan->refusal('GAMES')) !== null) {
+            throw ValidationException::withMessages(['kinds' => "$why Elige otros tipos."]);
+        }
         $order = new QuestionOrder($request->string('bank_id')->value(), $topicId, $topic, $request->integer('level'), $request->integer('count'), $kinds, $request->string('material')->value());
 
         $job = $this->credits->reserve($request->string('key')->value(), 'QUESTIONS', ['QUESTION' => $order->count], Str::limit("Preguntas: $topic", 137), $place['course_id']);

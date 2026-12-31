@@ -13,7 +13,7 @@ import { Words } from '../ui/live/Words';
 import type { Item, Page, Section, Stock } from './api';
 import { Courses, PlanCards, strip, type Wanted } from './Courses';
 import { type PageEdit, useItems } from './Live';
-import { blankItem, listed } from './sections';
+import { blankItem, isStrong, listed } from './sections';
 import { texts } from './texts';
 
 const Media = lazy(() => import('../ui/text/Media').then((m) => ({ default: m.Media })));
@@ -90,6 +90,7 @@ export function Inside({
           all={section.all}
           show={section.show}
           whatsapp={page.whatsapp}
+          {...(edit && { empty: l.noOutside })}
           {...{ look, owner, onAsk, onBuy }}
         />
       );
@@ -363,7 +364,7 @@ export function Inside({
     case 'ASK':
       return (
         <div
-          className={`text-ink w-full max-w-xl text-left ${look === 'BOX' || section.tone === 'BRAND' || section.tone === 'DARK' ? 'border-line bg-surface rounded-2xl border p-5 @xl:p-8' : ''}`}
+          className={`text-ink w-full max-w-xl text-left ${look === 'BOX' || isStrong(section) ? 'border-line bg-surface rounded-2xl border p-5 @xl:p-8' : ''}`}
         >
           <div inert={send === undefined}>
             <AskForm country={country} send={send ?? (() => Promise.resolve())} />

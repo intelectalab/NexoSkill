@@ -16,6 +16,8 @@ use App\Modules\Questions\Domain\Kinds\CaseTrueFalse;
 use App\Modules\Questions\Domain\Kinds\Circuit;
 use App\Modules\Questions\Domain\Kinds\Classify;
 use App\Modules\Questions\Domain\Kinds\ClinicalCase;
+use App\Modules\Questions\Domain\Kinds\CompareDocs;
+use App\Modules\Questions\Domain\Kinds\CriticalOrder;
 use App\Modules\Questions\Domain\Kinds\Crossword;
 use App\Modules\Questions\Domain\Kinds\CurveDrag;
 use App\Modules\Questions\Domain\Kinds\Dictation;
@@ -27,6 +29,7 @@ use App\Modules\Questions\Domain\Kinds\FoldBox;
 use App\Modules\Questions\Domain\Kinds\HeartSound;
 use App\Modules\Questions\Domain\Kinds\Integral;
 use App\Modules\Questions\Domain\Kinds\Interval;
+use App\Modules\Questions\Domain\Kinds\LabelImage;
 use App\Modules\Questions\Domain\Kinds\LetterFormula;
 use App\Modules\Questions\Domain\Kinds\MarkWords;
 use App\Modules\Questions\Domain\Kinds\MatchCharts;
@@ -38,7 +41,9 @@ use App\Modules\Questions\Domain\Kinds\Numeric;
 use App\Modules\Questions\Domain\Kinds\Ordering;
 use App\Modules\Questions\Domain\Kinds\PaintParts;
 use App\Modules\Questions\Domain\Kinds\PausedScene;
+use App\Modules\Questions\Domain\Kinds\PriorityOrder;
 use App\Modules\Questions\Domain\Kinds\Quantity;
+use App\Modules\Questions\Domain\Kinds\RangeCheck;
 use App\Modules\Questions\Domain\Kinds\Reading;
 use App\Modules\Questions\Domain\Kinds\RecallCards;
 use App\Modules\Questions\Domain\Kinds\SafeLadder;
@@ -59,6 +64,7 @@ use App\Modules\Questions\Domain\Kinds\TraceMark;
 use App\Modules\Questions\Domain\Kinds\TraceMeasure;
 use App\Modules\Questions\Domain\Kinds\TrueFalse;
 use App\Modules\Questions\Domain\Kinds\TypicalOptions;
+use App\Modules\Questions\Domain\Kinds\UnitCalculation;
 use App\Modules\Questions\Domain\Kinds\ValueSet;
 use App\Modules\Questions\Domain\Kinds\WordSearch;
 use App\Modules\Questions\Domain\Kinds\WorkedSolution;
@@ -126,10 +132,30 @@ final class KindCatalog
         'surface_3d' => Surface::class,
         'time_function' => TimeFunction::class,
         'satisfies' => EquationFunction::class,
+        'unit_calc' => UnitCalculation::class,
+        'compare_docs' => CompareDocs::class,
+        'critical_order' => CriticalOrder::class,
+        'priority_order' => PriorityOrder::class,
+        'range_check' => RangeCheck::class,
+        'label_image' => LabelImage::class,
     ];
 
     /** Los que calcula el servicio de matemática: el plan puede no traerlos. */
     public const array MATH = ['symbolic', 'stepwise', 'quantity', 'split_quantity', 'multi_stage', 'param_single', 'param_tf', 'letter_formula', 'integral', 'matrix', 'value_set', 'multi_part', 'time_function', 'satisfies', 'interval'];
+
+    /** Para jugar, explorar y decidir. */
+    public const array GAMES = ['drag_classify', 'mark_words', 'crossword', 'wordsearch', 'memory_pairs', 'recall_cards', 'time_attack', 'branched_story', 'paused_scene', 'find_image', 'compare_slider', 'timeline', 'build_chart', 'board'];
+
+    public const array HEALTH = ['hotspot', 'trace_mark', 'heart_sound', 'trace_measure', 'branched_clinical', 'slider_lab'];
+
+    /** Los que un plan puede no traer, por la clave que lo dice. Solo se pide al crear: lo que ya existe sigue igual. */
+    public const array BY_PLAN = ['MATH' => self::MATH, 'GAMES' => self::GAMES, 'HEALTH' => self::HEALTH];
+
+    /** Con qué clave del plan se incluye. Null: lo traen todos. */
+    public static function planKey(string $code): ?string
+    {
+        return array_find_key(self::BY_PLAN, fn (array $codes): bool => in_array($code, $codes, true));
+    }
 
     /** @return list<string> */
     public static function codes(): array

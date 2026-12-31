@@ -131,15 +131,26 @@ final readonly class ContentController
         $this->access->authorize($course);
         $request->validate([
             'from' => ['required', 'uuid', Rule::notIn([$course])],
-            'section_id' => ['required', 'uuid', Rule::exists('course_sections', 'id')->where('course_id', $course)],
-            'items' => ['required', 'array', 'list', 'max:50'],
+            // Todo a un módulo, o cada cosa al suyo: sin módulo, a uno nuevo con ese título
+            'section_id' => ['required_without:places', 'uuid', $here = Rule::exists('course_sections', 'id')->where('course_id', $course)],
+            'items' => ['required_without:places', 'array', 'list', 'max:50'],
             'items.*' => ['uuid', 'distinct'],
-        ], ['from.*' => 'Elige otro curso.', 'section_id.*' => 'Elige un módulo de este curso.', 'items.max' => 'Trae hasta 50 cosas a la vez.', 'items.*' => 'Elige qué traer.']);
+            'places' => ['array', 'list', 'between:1,50'],
+            'places.*.section_id' => ['nullable', 'uuid', $here],
+            'places.*.title' => ['required_without:places.*.section_id', 'nullable', 'string', 'max:160'],
+            'places.*.items' => ['required', 'array', 'list'],
+            'places.*.items.*' => ['uuid', 'distinct'],
+        ], ['from.*' => 'Elige otro curso.', 'section_id.*' => 'Elige un módulo de este curso.', 'items.max' => 'Trae hasta 50 cosas a la vez.', 'items.*' => 'Elige qué traer.',
+            'places.*.section_id.*' => 'Elige un módulo de este curso.', 'places.*.title.*' => 'Escribe el nombre del módulo, de hasta 160 letras.', 'places.*.items.*' => 'Elige qué traer.', 'places.*' => 'Elige qué traer.']);
         $from = $request->string('from')->value();
         $this->access->authorize($from);
-        /** @var list<string> $items */
-        $items = $request->input('items');
-        $copy->bring($from, $course, $request->string('section_id')->value(), $items);
+        /** @var list<array{section_id: string|null, title: string, items: list<string>}> $places */
+        $places = array_map(fn (array $p): array => ['section_id' => $p['section_id'] ?? null, 'title' => (string) ($p['title'] ?? ''), 'items' => $p['items']],
+            $request->input('places') ?? [$request->only(['section_id', 'items'])]);
+        if (count(array_merge([], ...array_column($places, 'items'))) > 50) {
+            throw ValidationException::withMessages(['items' => 'Trae hasta 50 cosas a la vez.']);
+        }
+        $copy->bring($from, $course, $places);
 
         return $this->respond($course, 201);
     }

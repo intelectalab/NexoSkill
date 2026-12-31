@@ -4,6 +4,7 @@ import { isPrice, priceOf, short } from '../../sales/amounts';
 import {
   type Buyers,
   type CourseOffer,
+  type Every,
   type FirstPart,
   money,
   type ModuleInput,
@@ -20,7 +21,7 @@ import { NumberField, Pair } from './controls';
 const t = texts.setup;
 const MOST = 11;
 
-export type Terms = Omit<ModuleInput, 'listed' | 'featured' | 'paid_certificate'> & {
+export type Terms = Omit<ModuleInput, 'listed' | 'paid_certificate'> & {
   /** A cada cuota que se quede sin nada que abrir se le crea un módulo vacío. */
   create?: true;
 };
@@ -53,12 +54,16 @@ export function ModuleSale({
   );
   const [differs, setDiffers] = useState(new Set(saved?.parts).size > 1);
   const [fixed, setFixed] = useState(saved?.due_day != null);
+  const [every, setEvery] = useState(String(saved?.every ?? 1));
   const [dueDay, setDueDay] = useState(String(saved?.due_day ?? 1));
   const [discount, setDiscount] = useState(String(saved?.full_discount ?? 0));
   const [rest, setRest] = useState({
     first_part: saved?.first_part ?? ('SAME_DAY' as FirstPart),
     first_part_on: saved?.first_part_on ?? '',
     initial_opens_first: saved?.initial_opens_first ?? false,
+    every_unit: saved?.every_unit ?? ('MONTH' as Every),
+    may_advance: saved?.may_advance ?? true,
+    samples: saved?.modules.filter((m) => m.free).map((m) => m.id) ?? [],
     in_order: saved?.in_order ?? false,
     opens_unpaid: saved?.opens_unpaid ?? false,
     sells_to: offer.sells_to,
@@ -81,6 +86,7 @@ export function ModuleSale({
     differs?: boolean;
     fixed?: boolean;
     dueDay?: string;
+    every?: string;
     discount?: string;
     rest?: Partial<typeof rest>;
     fill?: boolean;
@@ -91,7 +97,11 @@ export function ModuleSale({
     const all = { ...rest, ...next.rest };
     const own = next.differs ?? differs;
     const parts = Array.from({ length: n ?? 0 }, (_, i) => written[own ? i : 0] ?? '');
-    const day = (next.fixed ?? fixed) ? whole(next.dueDay ?? dueDay, 1, 31) : undefined;
+    const often = whole(next.every ?? every, 1, 31);
+    const day =
+      (next.fixed ?? fixed) && all.every_unit === 'MONTH'
+        ? whole(next.dueDay ?? dueDay, 1, 31)
+        : undefined;
     const less = whole((next.discount ?? discount) || '0', 0, 90);
     const { opens } = all;
     // Pide más módulos de los que había: se crean en el acto. Elegir a mano qué abre cada pago no crea nada
@@ -105,6 +115,7 @@ export function ModuleSale({
         !isPrice(first) ||
         !parts.every(isPrice) ||
         day === null ||
+        often === null ||
         less === null ||
         (all.first_part === 'DATE' && all.first_part_on === '')
         ? null
@@ -115,6 +126,7 @@ export function ModuleSale({
             amounts: parts.map(priceOf),
             first_part_on: all.first_part === 'DATE' ? all.first_part_on : null,
             due_day: day ?? null,
+            every: often,
             full_discount: less,
             opens:
               opens &&
@@ -198,7 +210,7 @@ export function ModuleSale({
       )}
       <Select
         label={t.firstPart}
-        options={t.firstParts}
+        options={t.firstParts(whole(every, 1, 31) ?? 1, rest.every_unit)}
         value={rest.first_part}
         onChange={(e) => set({ first_part: e.target.value as FirstPart })}
         error={fields.first_part}
@@ -244,7 +256,7 @@ export function ModuleSale({
           <p className="text-muted">{t.waiting}</p>
         ) : (
           <div aria-busy={saving} className={saving ? 'opacity-60' : ''}>
-            <PlanTable parts={named(saved, fresh)} total={saved.total} />
+            <PlanTable parts={named(saved, fresh)} total={saved.total} checks />
             {saved.full_discount > 0 && <p>{t.full(money(saved.full))}</p>}
           </div>
         )}
@@ -280,14 +292,31 @@ export function ModuleSale({
           <Select
             label={t.due}
             options={t.dues}
-            value={fixed ? 'fixed' : 'same'}
+            value={rest.every_unit !== 'MONTH' ? rest.every_unit : fixed ? 'fixed' : 'same'}
             onChange={(e) => {
-              const next = e.target.value === 'fixed';
-              setFixed(next);
-              tell({ fixed: next });
+              const next = e.target.value;
+              const every_unit = next === 'WEEK' || next === 'DAY' ? next : 'MONTH';
+              // «Cada 15 días» no pasa a «cada 15 meses»
+              const often = every_unit === rest.every_unit ? every : '1';
+              setFixed(next === 'fixed');
+              setEvery(often);
+              setRest({ ...rest, every_unit });
+              tell({ fixed: next === 'fixed', every: often, rest: { every_unit } });
             }}
           />
-          {fixed && (
+          <NumberField
+            label={t.every(rest.every_unit)}
+            hint={t.everyHint}
+            min={1}
+            max={31}
+            value={every}
+            onChange={(text) => {
+              setEvery(text);
+              tell({ every: text });
+            }}
+            error={fields.every}
+          />
+          {fixed && rest.every_unit === 'MONTH' && (
             <NumberField
               label={t.dueDay}
               hint={t.dueDayHint}
@@ -307,6 +336,13 @@ export function ModuleSale({
             value={rest.in_order ? 'order' : 'pay'}
             onChange={(e) => set({ in_order: e.target.value === 'order' })}
           />
+          <Check
+            hint={t.advanceHint}
+            checked={rest.may_advance}
+            onChange={(e) => set({ may_advance: e.target.checked })}
+          >
+            {t.advance}
+          </Check>
           {saved && saved.modules.length > 0 && (
             <fieldset className="grid gap-4">
               <legend className="mb-2 font-bold">{t.which}</legend>
@@ -320,18 +356,30 @@ export function ModuleSale({
                       label={t.whichOf(title)}
                       options={Object.fromEntries([
                         ['none', t.none],
+                        ['free', t.sample],
                         ...Array.from({ length: n + 1 }, (_, p) => [
                           `p${String(p)}`,
                           texts.partName(p),
                         ]),
                       ])}
-                      value={at === null || at > n ? 'none' : `p${String(at)}`}
+                      value={
+                        rest.samples.includes(id)
+                          ? 'free'
+                          : at === null || at > n
+                            ? 'none'
+                            : `p${String(at)}`
+                      }
                       onChange={(e) => {
                         const next = e.target.value;
                         set({
+                          samples:
+                            next === 'free'
+                              ? [...rest.samples, id]
+                              : rest.samples.filter((other) => other !== id),
                           opens: {
                             ...(rest.opens ?? opensOf(saved.modules)),
-                            [id]: next === 'none' ? null : Number(next.slice(1)),
+                            [id]:
+                              next === 'none' ? null : next === 'free' ? 0 : Number(next.slice(1)),
                           },
                         });
                       }}
@@ -343,7 +391,7 @@ export function ModuleSale({
                 <Button
                   look="plain"
                   className="justify-self-start"
-                  onClick={() => set({ opens: null })}
+                  onClick={() => set({ opens: null, samples: [] })}
                 >
                   {t.again}
                 </Button>

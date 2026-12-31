@@ -9,6 +9,7 @@ use App\Modules\Agenda\Domain\Events\ExcuseSent;
 use App\Modules\Agenda\Domain\Events\ReminderCame;
 use App\Modules\Ai\Domain\Events\CourseWritten;
 use App\Modules\Ai\Domain\Events\CreditNews;
+use App\Modules\Ai\Domain\Events\StudentAtRisk;
 use App\Modules\Assessment\Domain\Events\DeadlineExtended;
 use App\Modules\Assessment\Domain\Events\GradeChanged;
 use App\Modules\Assessment\Domain\Events\MissingWritten;
@@ -182,6 +183,20 @@ final readonly class WhenToNotify
     {
         $to = $this->context->elevate(fn (): array => $this->people->administratorsWho('institution.manage') ?: $this->people->withRole('TEACHER'));
         $this->notifier->send($to, 'CREDITS', $event->title, $event->body, '/creditos-ia', $event->key, severity: $event->severity, action: 'Ver los créditos');
+    }
+
+    /** Lo que un alumno le escribió a la IA puede ser una señal de riesgo. Dice quién, dónde y cuándo; nunca qué escribió. Sale también de noche. */
+    public function risk(StudentAtRisk $event): void
+    {
+        $this->context->elevate(function () use ($event): void {
+            $who = $this->people->describe([$event->studentId])[$event->studentId] ?? ['first_name' => 'Un alumno', 'last_name' => ''];
+            $course = $event->courseId === null ? null : ($this->courses->titles([$event->courseId])[$event->courseId] ?? null);
+            $at = now()->setTimezone((string) (DB::table('tenant_settings')->value('timezone') ?? 'America/Lima'));
+            $this->notifier->send($event->to, 'RISK', 'Un alumno puede necesitar ayuda', trim("{$who['first_name']} {$who['last_name']}").' escribió en la ayuda con IA'.($course === null ? '' : " del curso «{$course}»")
+                .", el {$at->format('d/m/Y')} a las {$at->format('H:i')}, algo que puede ser una señal de riesgo. La IA no respondió: vio el mensaje de apoyo. Habla con esta persona cuanto antes.",
+                // Si escribe varias veces seguidas, llega un aviso por hora; en el registro quedan todas
+                '/creditos-ia/limites', "ai-risk:{$event->studentId}:{$at->format('Y-m-d-H')}", severity: 'URGENT', action: 'Ver los avisos', night: true);
+        });
     }
 
     /** A quien pidió un curso con IA: ya puede volver por él. */

@@ -648,7 +648,25 @@ export const texts = {
     detail: 'Toca «Probar» para responder como alumno. No se guarda nada.',
     try: 'Probar',
     use: 'Crear',
-    template: 'Descargar la plantilla',
+    template: 'Plantilla para IA (.json)',
+    sheet: 'Plantilla de Excel (.xlsx)',
+    aiOnly: 'Este tipo solo se trae por IA o se crea aquí.',
+    hereOnly: 'Este tipo solo se crea aquí.',
+    filter: 'Qué tipos ver',
+    filters: { ALL: 'Todos', QUIZ: 'Solo los que van en cuestionario' },
+    goes: {
+      play: 'Va en Actividad interactiva: no cuenta para la nota.',
+      any: 'Va en cualquiera: también en un cuestionario.',
+    },
+    /** Por qué no se puede crear desde un cuestionario con nota. */
+    noGrade: 'Este tipo no pone nota. Va en una Actividad interactiva.',
+    mixed: {
+      ask: '¿Vas a crear preguntas de varios tipos? Descarga la',
+      excel: 'plantilla de Excel',
+      then: ', que trae un ejemplo de cada uno, o la',
+      word: 'plantilla de Word',
+      end: '. Escribe las tuyas y súbelas en «Traer preguntas».',
+    },
     templateHint:
       '¿Usas una IA? Dale la plantilla de un tipo, pídele tus preguntas y trae lo que te responda en «Traer preguntas».',
     pending: 'Pronto',
@@ -726,7 +744,37 @@ export const texts = {
     explanation: 'Explicación',
     preview: 'Así la ve el alumno',
     previewAgain: 'Probar de nuevo',
-    seenAs: 'Ver como',
+    seenStyle: 'Estilo',
+    seenStyleHint: 'Aquí solo lo comparas. Se elige en el cuestionario o en la actividad.',
+    seenAs: 'Aspecto',
+    seenAsHint:
+      'El aspecto cambia según el nivel del curso. Aquí compruebas cómo se ve tu pregunta en cada uno.',
+  },
+  face: {
+    layout: 'Cómo se ven las opciones',
+    layouts: {
+      AUTO: 'Automática (recomendada)',
+      TILES: 'Fichas grandes',
+      GRID: 'En columnas',
+      LIST: 'En lista',
+    },
+    layoutHints: {
+      AUTO: 'Las cortas van en columnas y las largas, una debajo de otra.',
+      TILES: 'Para pocas opciones cortas.',
+      GRID: 'Dos por fila cuando son cuatro.',
+      LIST: 'Una debajo de otra.',
+    },
+    style: 'Estilo',
+    styles: { PLAIN: 'Sobrio', VIVID: 'Vivo', INTENSE: 'Vivo intenso' },
+    styleHints: {
+      PLAIN: 'Con el color de la institución. Para lo que lleva nota.',
+      VIVID: 'Cada opción con su color. Para practicar.',
+      INTENSE: 'Fondo de color, letra grande y el resultado a toda pantalla. Para jugar.',
+    },
+    long: (n: number) =>
+      n === 1
+        ? '1 pregunta tiene opciones largas: se partirán en varias líneas. En «Automática» iría en lista.'
+        : `${String(n)} preguntas tienen opciones largas: se partirán en varias líneas. En «Automática» irían en lista.`,
   },
   activity: {
     question: (n: number, total: number) => `Pregunta ${String(n)} de ${String(total)}`,
@@ -1597,6 +1645,8 @@ export const texts = {
     addPhoto: 'Agregar una foto',
     photoHint: 'Queda en la biblioteca de tu institución, con su autor.',
     backgroundPhoto: 'O usa una foto de fondo',
+    labelPhoto: 'Ahora elige tu foto',
+    labelHint: 'Después toca cada nombre para escribirlo y arrástralo a su lugar.',
     pick: 'Toca algo de la lámina para cambiar su tamaño, su color o qué hace.',
     pickStill: 'Toca algo de la lámina para cambiar su tamaño, su giro o su color.',
     role: '¿Qué hace?',
@@ -1658,6 +1708,7 @@ export const texts = {
     add: 'Agregar elemento',
     up: (text: string) => `Subir: ${text}`,
     down: (text: string) => `Bajar: ${text}`,
+    leave: (text: string) => `Sacar: ${text}`,
   },
   words: {
     text: 'Texto con espacios',

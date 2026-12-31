@@ -34,6 +34,7 @@ interface Details {
   legal_name: string | null;
   tax_id: string | null;
   address: string | null;
+  economic_activity?: string | null;
   contact_email: string | null;
   contact_phone: string | null;
   timezone: string;
@@ -95,6 +96,7 @@ function Form({
   const [ways, setWays] = useState(loaded.kid_doors ?? []);
   const say = useSay();
   const sells = useFeature('sales');
+  const trains = useFeature('training');
   const maySell = useMay('sales.manage');
   const people = useMay('people.manage');
   const exports = useMay('reports.view') && people;
@@ -125,7 +127,14 @@ function Form({
     setSaved(false);
   };
   const text = (
-    field: 'name' | 'legal_name' | 'tax_id' | 'address' | 'contact_email' | 'contact_phone',
+    field:
+      | 'name'
+      | 'legal_name'
+      | 'tax_id'
+      | 'address'
+      | 'economic_activity'
+      | 'contact_email'
+      | 'contact_phone',
   ) => ({
     value: draft[field] ?? '',
     error: form.fields[field],
@@ -163,6 +172,14 @@ function Form({
             <Field label={t.phone} type="tel" maxLength={20} {...text('contact_phone')} />
           </div>
           <Field label={t.street} hint={t.legalHint} maxLength={200} {...text('address')} />
+          {trains && (
+            <Field
+              label={t.activity}
+              hint={t.activityHint}
+              maxLength={150}
+              {...text('economic_activity')}
+            />
+          )}
           <Field label={t.email} type="email" maxLength={254} {...text('contact_email')} />
         </section>
 

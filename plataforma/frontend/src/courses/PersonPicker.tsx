@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 
+import { api } from '../institution/api';
+import { useSay } from '../template';
 import { Button } from '../ui/Button';
+import { Confirm } from '../ui/Confirm';
 import { Field } from '../ui/Field';
 import { courses, type Person } from './api';
 import { texts } from './texts';
@@ -21,6 +24,8 @@ export function PersonPicker({
 }) {
   const [query, setQuery] = useState('');
   const [found, setFound] = useState<Person[] | null>(null);
+  const [asking, setAsking] = useState<Person | null>(null);
+  const say = useSay();
 
   useEffect(() => {
     if (query.trim().length < 2) return;
@@ -64,11 +69,14 @@ export function PersonPicker({
                     {person.last_name}, {person.first_name}
                   </span>
                   <span className="text-muted block break-all">{person.code ?? person.email}</span>
+                  {person.needs_role && (
+                    <span className="text-muted block">{say(texts.people.onlyStudent)}</span>
+                  )}
                 </span>
                 <Button
                   look="plain"
                   aria-label={`${action}: ${person.first_name} ${person.last_name}`}
-                  onClick={() => onPick(person)}
+                  onClick={() => (person.needs_role ? setAsking(person) : onPick(person))}
                 >
                   {action}
                 </Button>
@@ -76,6 +84,20 @@ export function PersonPicker({
             ))}
           </ul>
         ))}
+      {asking && (
+        <Confirm
+          title={say(texts.people.giveRole)}
+          detail={say(texts.people.giveRoleDetail(`${asking.first_name} ${asking.last_name}`))}
+          action={say(texts.people.giveRoleYes)}
+          onConfirm={async () => {
+            await api.giveRole(asking.id, 'TEACHER');
+            const chosen = { ...asking, needs_role: false };
+            setFound((now) => now?.map((p) => (p.id === asking.id ? chosen : p)) ?? null);
+            onPick(chosen);
+          }}
+          onClose={() => setAsking(null)}
+        />
+      )}
     </div>
   );
 }

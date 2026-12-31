@@ -13,6 +13,8 @@ export const texts = {
   taxIdElse: 'Número de contribuyente',
   street: 'Dirección',
   legalHint: 'La razón social, el RUC y la dirección salen en tu Libro de Reclamaciones.',
+  activity: 'Actividad económica (opcional)',
+  activityHint: 'Por ejemplo, «Construcción de edificios». Sale en el registro de capacitación.',
   phone: 'Teléfono',
   email: 'Correo',
   payments: 'Cobros',

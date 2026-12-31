@@ -41,30 +41,35 @@ final readonly class PersonFinder
 
     private function find(string $condition, string $value): ?Person
     {
-        /** @var object{id: string, first_name: string, last_name: string, email: string|null, base_role: string, status: string, password_hash: string|null, password_changed_at: string|null, needs_authorization: bool, two_factor_secret_enc: string|null, role_name: string, restricted: bool, permissions: string}|null $row */
+        /** @var object{id: string, first_name: string, last_name: string, email: string|null, status: string, password_hash: string|null, password_changed_at: string|null, needs_authorization: bool, two_factor_secret_enc: string|null, roles: string|null}|null $row */
         $row = $this->context->elevate(fn () => DB::selectOne(
-            "select u.id, u.first_name, u.last_name, u.email, r.base_role, u.status, c.password_hash, c.password_changed_at, c.two_factor_secret_enc,
-                    app.needs_authorization(u.id) as needs_authorization, r.name as role_name, r.restricted,
-                    (select coalesce(jsonb_agg(rp.permission_code), '[]') from role_permissions rp where rp.tenant_id = r.tenant_id and rp.role_id = r.id) as permissions
+            "select u.id, u.first_name, u.last_name, u.email, u.status, c.password_hash, c.password_changed_at, c.two_factor_secret_enc,
+                    app.needs_authorization(u.id) as needs_authorization,
+                    -- El del personal primero: con él empieza quien tiene dos
+                    (select jsonb_agg(jsonb_build_object('role', r.base_role, 'name', r.name, 'permissions', case when r.restricted then
+                              (select coalesce(jsonb_agg(rp.permission_code), '[]') from role_permissions rp where rp.tenant_id = r.tenant_id and rp.role_id = r.id) end)
+                              order by array_position(array['COORDINATOR','TEACHER','STUDENT','PARENT'], r.base_role::text))
+                       from user_roles x join roles r on r.tenant_id = x.tenant_id and r.id = x.role_id
+                      where x.tenant_id = u.tenant_id and x.user_id = u.id) as roles
                from users u
                join learner_profiles p on p.tenant_id = u.tenant_id and p.user_id = u.id
-               join user_roles x on x.tenant_id = u.tenant_id and x.user_id = u.id
-               join roles r on r.tenant_id = x.tenant_id and r.id = x.role_id
                left join user_credentials c on c.tenant_id = u.tenant_id and c.user_id = u.id
               where $condition",
             [$value],
         ));
 
-        if ($row === null) {
+        // Sin ningún rol no hay cuenta que abrir
+        if ($row?->roles === null) {
             return null;
         }
-        /** @var list<string> $permissions */
-        $permissions = json_decode($row->permissions, true, flags: JSON_THROW_ON_ERROR);
+        /** @var non-empty-list<array{role: string, name: string, permissions: list<string>|null}> $given */
+        $given = json_decode($row->roles, true, flags: JSON_THROW_ON_ERROR);
+        $roles = array_map(fn (array $r): array => [...$r, 'role' => Role::from($r['role'])], $given);
 
         return new Person(
-            $row->id, $row->first_name, $row->last_name, $row->email, Role::from($row->base_role), $row->status,
+            $row->id, $row->first_name, $row->last_name, $row->email, $roles[0]['role'], $row->status,
             $row->password_hash, hash('sha256', $row->id.'|'.$row->password_changed_at.$row->two_factor_secret_enc), $row->needs_authorization, $row->two_factor_secret_enc,
-            $row->role_name, $row->restricted ? $permissions : null, in_array(config('auth.without_phone'), ['todas', $row->id], true),
+            $roles[0]['name'], $roles[0]['permissions'], in_array(config('auth.without_phone'), ['todas', $row->id], true), $roles,
         );
     }
 }

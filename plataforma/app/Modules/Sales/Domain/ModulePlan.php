@@ -15,12 +15,15 @@ final readonly class ModulePlan
     /**
      * @param  non-empty-list<int>  $amounts  en céntimos
      * @param  array<int, array<string, string>>  $opens  los módulos que abre cada pago: su nombre, por identificador
-     * @param  'SAME_DAY'|'NEXT_MONTH'|'DATE'  $firstPart  cuándo se paga la primera cuota
-     * @param  int|null  $dueDay  null: el mismo día del mes en que compró
+     * @param  'SAME_DAY'|'NEXT_MONTH'|'DATE'  $firstPart  cuándo se paga la primera cuota; NEXT_MONTH: un período después
+     * @param  int|null  $dueDay  null: el mismo día del mes en que compró. Solo si vence por meses
+     * @param  'DAY'|'WEEK'|'MONTH'  $unit  cada cuánto vence, con $every: cada 2 semanas
+     * @param  bool  $mayAdvance  pagar antes abre antes; si no, el módulo espera a su fecha
      */
     public function __construct(
         public array $amounts, public array $opens, public string $firstPart = 'SAME_DAY', public ?string $firstPartOn = null, public ?int $dueDay = null,
         public bool $inOrder = false, public bool $opensUnpaid = false, public bool $paidCertificate = false, public int $fullDiscount = 0,
+        public int $every = 1, public string $unit = 'MONTH', public bool $mayAdvance = true,
     ) {}
 
     public function total(): int
@@ -37,7 +40,7 @@ final readonly class ModulePlan
     /** Con un descuento en cada pago. Lo que se muestra y lo que se cobra salen de aquí: la suma siempre cuadra. */
     public function less(int $percent): self
     {
-        return new self(array_map(fn (int $a): int => $a - Money::percent($a, $percent), $this->amounts), $this->opens, $this->firstPart, $this->firstPartOn, $this->dueDay, $this->inOrder, $this->opensUnpaid, $this->paidCertificate, $this->fullDiscount);
+        return new self(array_map(fn (int $a): int => $a - Money::percent($a, $percent), $this->amounts), $this->opens, $this->firstPart, $this->firstPartOn, $this->dueDay, $this->inOrder, $this->opensUnpaid, $this->paidCertificate, $this->fullDiscount, $this->every, $this->unit, $this->mayAdvance);
     }
 
     /**
@@ -51,9 +54,14 @@ final readonly class ModulePlan
         $later = $this->firstPart === 'NEXT_MONTH' ? 1 : 0;
         $dates = [$today];
         for ($n = 0; $n < count($this->amounts) - 1; $n++) {
-            $day = $start->copy()->addMonthsNoOverflow($n + $later);
+            $steps = ($n + $later) * $this->every;
+            $day = match ($this->unit) {
+                'DAY' => $start->copy()->addDays($steps),
+                'WEEK' => $start->copy()->addWeeks($steps),
+                'MONTH' => $start->copy()->addMonthsNoOverflow($steps),
+            };
             // La primera cuota va el día que se eligió; las demás, el día fijo del mes
-            if ($this->dueDay !== null && $n + $later > 0) {
+            if ($this->dueDay !== null && $this->unit === 'MONTH' && $n + $later > 0) {
                 $day->day(min($this->dueDay, $day->daysInMonth));
             }
             $dates[] = $day->toDateString();

@@ -10,6 +10,7 @@ use App\Modules\Courses\Application\Contracts\CourseSeats;
 use App\Modules\Courses\Application\Contracts\Waiting;
 use App\Modules\Files\Application\Contracts\WorkStore;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
+use App\Modules\Sales\Application\Interests;
 use App\Modules\Sales\Application\Offers;
 use App\Modules\Sales\Application\OnlinePayments;
 use App\Modules\Sales\Application\Orders;
@@ -29,14 +30,16 @@ use stdClass;
 /** Lo que hace quien compra. Un niño nunca ve precios. */
 final readonly class CatalogController
 {
-    public function __construct(private Offers $offers, private Orders $orders, private Features $features, private CourseDirectory $courses, private CurrentPerson $person, private OnlinePayments $online, private CourseSeats $seats, ChildClassrooms $classrooms, private Plans $plans, private Subscriptions $subscriptions, private TenantContext $context, private Waiting $waiting)
+    public function __construct(private Offers $offers, private Orders $orders, private Features $features, private CourseDirectory $courses, private CurrentPerson $person, private OnlinePayments $online, private CourseSeats $seats, ChildClassrooms $classrooms, private Plans $plans, private Subscriptions $subscriptions, private TenantContext $context, private Waiting $waiting, private Interests $interests)
     {
         abort_if($classrooms->isKeptFromPrices($person->id()), 404);
     }
 
     public function index(): JsonResponse
     {
-        return new JsonResponse([...($this->features->sells() ? $this->offers->catalog($this->courses->attended($this->person->id()), $this->orders->openByProduct(), $this->seats->tried($this->person->id()), waiting: $this->waiting->of($this->person->id())) : ['data' => [], 'bundles' => [], 'areas' => []]), 'plans' => $this->plans->listed(), 'subscription' => $this->subscription()]);
+        $shown = $this->features->sells() ? $this->offers->catalog($this->courses->attended($this->person->id()), $this->orders->openByProduct(), $this->seats->tried($this->person->id()), waiting: $this->waiting->of($this->person->id())) : ['data' => [], 'bundles' => [], 'areas' => []];
+
+        return new JsonResponse([...$shown, ...$this->interests->of($this->person->id(), $shown['data']), 'plans' => $this->plans->listed(), 'subscription' => $this->subscription()]);
     }
 
     public function buy(Request $request, string $course): JsonResponse
@@ -59,6 +62,14 @@ final readonly class CatalogController
         $this->offers->startTrial($course, $this->person->id());
 
         return new Response(status: 204);
+    }
+
+    /** Qué quiere estudiar: con eso se le recomiendan cursos. */
+    public function interest(Request $request): JsonResponse
+    {
+        $this->interests->choose($this->person->id(), $request->string('choice')->value() ?: null);
+
+        return $this->index();
     }
 
     /** El curso está lleno: se le avisa cuando haya un cupo. */

@@ -46,8 +46,9 @@ final readonly class CalendarLink
         if (! is_string($owner)) {
             return null;
         }
-        $entries = $this->behalf->run($owner, fn (): array => $this->calendar->between(CarbonImmutable::now()->subMonth(), CarbonImmutable::now()->addYear()));
+        $entries = $this->behalf->runWithEachRole($owner, fn (): array => $this->calendar->between(CarbonImmutable::now()->subMonth(), CarbonImmutable::now()->addYear()));
 
-        return $entries === null ? null : CalendarFile::write($entries, $home);
+        // Lo que ve con sus dos roles, como lo que es de todos, va una sola vez
+        return $entries === null ? null : CalendarFile::write(array_values(array_column(array_map(fn (array $e): array => ["{$e['kind']}|{$e['id']}", $e], array_merge(...$entries)), 1, 0)), $home);
     }
 }

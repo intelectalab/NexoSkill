@@ -52,10 +52,18 @@ return [
     // Bancos de imágenes libres. Wikimedia exige decir quién consulta: un nombre y una dirección de contacto. Sin eso no se ofrece.
     // Openverse da su llave gratis en api.openverse.org; sin ella solo se busca en Wikimedia Commons
     'free_images' => ['agent' => (string) env('FREE_IMAGES_AGENT', ''), 'openverse_id' => (string) env('OPENVERSE_CLIENT_ID', ''), 'openverse_secret' => (string) env('OPENVERSE_CLIENT_SECRET', '')],
-    // Crear con IA. La llave la crea NexoSkill con el proveedor; sin ella no se ofrece. Quien revisa puede ser otro modelo
-    'ai' => ['key' => (string) env('AI_API_KEY', ''), 'model' => (string) env('AI_MODEL', 'claude-sonnet-5-6'), 'check_model' => (string) env('AI_CHECK_MODEL', 'claude-opus-5-6'),
-        // Dólares por millón de tokens, lo que entra y lo que sale: para el tope del día y para comparar con lo cobrado
-        'prices' => ['claude-sonnet-5-6' => [2, 10], 'claude-sonnet-5-5' => [2, 10], 'claude-sonnet-5' => [2, 10], 'claude-opus-5-6' => [4, 20], 'claude-opus-5-5' => [4, 20], 'claude-opus-4-8' => [5, 25], 'claude-haiku-5-5' => [0.1, 0.5], 'claude-fable-5-2' => [8, 40]]],
+    // Crear con IA. La llave la crea NexoSkill con su proveedor (`provider`); sin ella solo crea quien conecta su propia cuenta.
+    // Una institución puede conectar la suya, de cualquiera de los tres. Quien revisa puede ser otro modelo.
+    // Precios en dólares por millón de tokens (lo que entra, lo que sale y lo que entra repetido): para el tope del día y para comparar con lo cobrado
+    'ai' => ['key' => (string) env('AI_API_KEY', ''), 'provider' => (string) (env('AI_PROVIDER') ?: 'anthropic'), 'vendors' => [
+        'anthropic' => ['model' => (string) (env('AI_MODEL') ?: 'claude-sonnet-5-6'), 'check_model' => (string) (env('AI_CHECK_MODEL') ?: 'claude-opus-5-6'),
+            'prices' => ['claude-sonnet-5-6' => [2, 10], 'claude-sonnet-5-5' => [2, 10], 'claude-sonnet-5' => [2, 10], 'claude-opus-5-6' => [4, 20], 'claude-opus-5-5' => [4, 20], 'claude-opus-4-8' => [5, 25], 'claude-haiku-5-5' => [0.1, 0.5], 'claude-fable-5-2' => [8, 40]]],
+        'openai' => ['model' => (string) (env('OPENAI_MODEL') ?: 'gpt-6.2-sol'), 'check_model' => (string) (env('OPENAI_CHECK_MODEL') ?: 'gpt-6.3-astra'),
+            'prices' => ['gpt-6.3-astra' => [8, 40, 0.4], 'gpt-6.2-astra' => [8, 40, 0.4], 'gpt-6.2-sol' => [2, 10, 0.1], 'gpt-6.1-sol' => [2, 10, 0.1], 'gpt-6.1-terra' => [1, 5, 0.05], 'gpt-6-luna' => [0.1, 0.5, 0.01]]],
+        // Cobra el doble en sus horas de más uso: se anota ese precio. Las fotos solo las lee deepseek-flash
+        'deepseek' => ['model' => (string) (env('DEEPSEEK_MODEL') ?: 'deepseek-flash'), 'check_model' => (string) (env('DEEPSEEK_CHECK_MODEL') ?: 'deepseek-v4-pro'),
+            'prices' => ['deepseek-flash' => [0.3, 1.2, 0.006], 'deepseek-v4-pro' => [1.32, 3.96, 0.044]]],
+    ]],
     'mercadopago' => ['url' => env('MERCADOPAGO_URL', 'https://api.mercadopago.com')],
     'culqi' => ['url' => env('CULQI_URL', 'https://api.culqi.com')],
     // A quién se le escribe cuando algo falla. Vacío: solo queda en el registro.

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Courses\Application;
 
+use App\Modules\Courses\Application\Contracts\PublicCourses;
 use App\Modules\Courses\Domain\Events\DraftChanged;
 use App\Modules\Courses\Domain\Events\SeatFreed;
 use App\Modules\Identity\Application\Contracts\AuditTrail;
@@ -19,7 +20,7 @@ use Illuminate\Validation\ValidationException;
  * Lo que se decide al crear un curso y después en sus ajustes. Llega por partes: lo que no viene, no cambia.
  * Lo que describe al curso se publica con él; su categoría, las fechas, los cupos, la clave y sus pestañas rigen apenas se guardan.
  */
-final readonly class CourseSetup
+final readonly class CourseSetup implements PublicCourses
 {
     private const array PUBLISHED = ['title', 'summary', 'sequential', 'level', 'drawing', 'world', 'difficulty', 'goals', 'mode', 'hours'];
 
@@ -47,6 +48,10 @@ final readonly class CourseSetup
             'goals' => ['nullable', 'string', 'max:2000'],
             'mode' => ['in:GUIDED,SELF,MOCKS'],
             'self_enroll' => ['boolean'], 'has_practice' => ['boolean'], 'has_ranking' => ['boolean'], 'has_mocks' => ['boolean'],
+            // Sirve de punto de partida: no cambia nada para sus alumnos
+            'is_template' => ['boolean'],
+            // «Se muestra en la página pública» y «Destacarlo»: del curso, tenga o no un precio
+            'is_public' => ['boolean'], 'is_featured' => ['boolean'],
             'hours' => ['nullable', 'integer', 'between:1,2000'],
             'starts_on' => $day, 'ends_on' => $day, 'enroll_from' => $day, 'enroll_until' => $day,
             'access_days' => ['nullable', 'integer', 'between:1,3650'],
@@ -75,7 +80,7 @@ final readonly class CourseSetup
         if (array_key_exists('title', $clean) && $clean['title'] === null) {
             throw ValidationException::withMessages(['title' => 'Escribe el nombre del curso, de hasta 160 letras.']);
         }
-        foreach (['sequential', 'self_enroll', 'has_practice', 'has_ranking', 'has_mocks'] as $field) {
+        foreach (['sequential', 'self_enroll', 'has_practice', 'has_ranking', 'has_mocks', 'is_template', 'is_public', 'is_featured'] as $field) {
             if (isset($clean[$field])) {
                 $clean[$field] = (bool) $clean[$field];
             }
@@ -103,6 +108,9 @@ final readonly class CourseSetup
             $this->checkShortName($courseId, $clean['short_name'] ?? null);
             $this->checkWays($courseId, $clean);
 
+            if (isset($clean['is_public']) && $clean['is_public'] !== DB::table('courses')->where('id', $courseId)->value('is_public')) {
+                $this->audit->note($clean['is_public'] ? 'course.on_web' : 'course.off_web', 'course', $courseId);
+            }
             if ($clean !== []) {
                 DB::table('courses')->where('id', $courseId)->update([...$clean,
                     ...(array_intersect(array_keys($clean), self::PUBLISHED) === [] ? [] : ['draft_changed_at' => DB::raw('clock_timestamp()')])]);
@@ -119,6 +127,23 @@ final readonly class CourseSetup
             }
             array_intersect(array_keys($clean), ['seats', 'enroll_from', 'enroll_until', 'enroll_key', 'ends_on']) === [] || event(new SeatFreed($courseId));
         });
+    }
+
+    public function onWeb(): array
+    {
+        // La lee también quien llega sin cuenta
+        return $this->context->elevate(fn (): array => DB::table('courses')->where('is_public', true)->where('status', 'PUBLISHED')->pluck('is_featured', 'id')->map(fn (mixed $first): bool => (bool) $first)->all());
+    }
+
+    public function marks(): array
+    {
+        return DB::table('courses')->get(['id', 'is_public', 'is_featured'])->mapWithKeys(fn (object $c): array => [(string) $c->id => ['public' => (bool) $c->is_public, 'featured' => (bool) $c->is_featured]])->all();
+    }
+
+    public function mark(string $courseId, ?bool $public, ?bool $featured): void
+    {
+        $marks = array_filter(['is_public' => $public, 'is_featured' => $featured], is_bool(...));
+        $marks === [] || $this->save($courseId, $marks);
     }
 
     /** Los alumnos dejan de verlo. Sus matrículas, notas y avance quedan como están, y lo recuperan igual al mostrarlo. */

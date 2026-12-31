@@ -337,10 +337,14 @@ function Except({
     <Dialog title={t.exceptTitle} onClose={onClose}>
       <form className="grid gap-5" noValidate onSubmit={save.onSubmit}>
         <p className="break-words">{people.map((s) => s.name).join('; ')}</p>
-        {state.minutes !== null && (
+        {(state.minutes !== null || state.question_seconds) && (
           <Field
             label={t.percent}
-            hint={t.percentHint(state.minutes)}
+            hint={
+              state.minutes === null
+                ? t.percentEach(state.question_seconds ?? 0)
+                : t.percentHint(state.minutes)
+            }
             type="number"
             min={0}
             max={300}

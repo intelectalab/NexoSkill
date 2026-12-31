@@ -1,7 +1,8 @@
-import { Info } from 'lucide-react';
+import { Info, Lock } from 'lucide-react';
 import { type KeyboardEvent, useState } from 'react';
 
 import { groups as kindGroups, kinds } from '../questions/kinds';
+import { useKinds } from '../questions/useKinds';
 import { useSay } from '../template';
 import type { Level } from '../theme/palette';
 import { Dialog } from '../ui/Dialog';
@@ -106,6 +107,7 @@ export function AddDialog({
   const groups = texts.families
     .map((group) => ({ ...group, types: group.types.filter((type) => can(type) && matches(type)) }))
     .filter((group) => group.types.length > 0);
+  const { locked } = useKinds();
   const games = onGame
     ? kindGroups
         .filter((group) => t.games.includes(group.name))
@@ -178,8 +180,10 @@ export function AddDialog({
                 <li key={code}>
                   <button
                     type="button"
-                    onClick={() => onGame?.(code)}
-                    className="border-line hover:border-brand-ink flex h-full w-full items-start gap-3 rounded-xl border-2 px-3 py-3 text-left"
+                    // Apagado se sigue encontrando con el teclado, y se lee por qué
+                    aria-disabled={locked[code] === undefined ? undefined : true}
+                    onClick={() => locked[code] === undefined && onGame?.(code)}
+                    className={`border-line flex h-full w-full items-start gap-3 rounded-xl border-2 px-3 py-3 text-left ${locked[code] === undefined ? 'hover:border-brand-ink' : 'cursor-default border-dashed'}`}
                   >
                     <kind.icon
                       aria-hidden="true"
@@ -190,6 +194,12 @@ export function AddDialog({
                       <span className="text-muted block text-[0.9375rem] leading-snug">
                         {kind.detail}
                       </span>
+                      {locked[code] !== undefined && (
+                        <span className="mt-1.5 flex items-start gap-1.5 text-[0.9375rem] leading-snug font-semibold">
+                          <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                          {locked[code]}
+                        </span>
+                      )}
                     </span>
                   </button>
                 </li>

@@ -9,7 +9,7 @@ import { TextArea } from '../ui/TextArea';
 import { TextEditor } from '../ui/TextEditor';
 import type { Item, Section, Shown } from './api';
 import { ImageField } from './ImageField';
-import { blankItem, listed } from './sections';
+import { blankItem, CARDS, listed, sameCard } from './sections';
 import { texts } from './texts';
 
 const t = texts.fields;
@@ -197,8 +197,23 @@ export function SectionForm({
             />
           )}
           <p className="text-muted">
-            {t.whichAbout} <Link to="/ventas/precios">{t.prices}</Link>.
+            {t.whichAbout} <Link to="/cursos">{t.courses}</Link>.
           </p>
+          <fieldset className="grid gap-2">
+            <legend className="mb-1 font-semibold">{t.card}</legend>
+            {(Object.keys(CARDS) as (keyof typeof CARDS)[]).map((one) => (
+              <button
+                key={one}
+                type="button"
+                aria-pressed={sameCard(section.show, CARDS[one])}
+                onClick={() => onChange({ show: CARDS[one] })}
+                className="border-line hover:bg-soft aria-pressed:border-brand-ink aria-pressed:bg-soft grid min-h-11 rounded-xl border-2 px-3 py-2 text-left"
+              >
+                <b>{t.cards[one][0]}</b>
+                <span className="text-muted text-[0.9375rem]">{t.cards[one][1]}</span>
+              </button>
+            ))}
+          </fieldset>
           <fieldset className="grid gap-1">
             <legend className="mb-1 font-semibold">{t.show}</legend>
             <p className="text-muted">{t.showNote}</p>

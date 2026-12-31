@@ -17,19 +17,21 @@ final class HelpStudent implements ShouldBeEncrypted, ShouldQueue
 
     public const string FAILED = 'No se pudo escribir la ayuda. No cuenta para tu mes. Intenta otra vez.';
 
+    public const string HELD = 'La respuesta tocaba algo que tu institución no permite aquí. No cuenta para tu mes. Pregúntale a tu docente.';
+
     public int $timeout = 330;
 
     public int $tries = 1;
 
-    public function __construct(public readonly string $tenantId, public readonly string $jobId, public readonly string $system, public readonly string $text)
+    public function __construct(public readonly string $tenantId, public readonly string $jobId, public readonly string $system, public readonly string $text, public readonly ?string $courseId = null)
     {
         $this->onConnection(config()->string('queue.long'));
         $this->onQueue('ai');
     }
 
-    public function handle(TenantContext $context, AiProvider $provider, Credits $credits): void
+    public function handle(TenantContext $context, AiProvider $provider, Credits $credits, StudentGuard $guard): void
     {
-        $context->runForTenant($this->tenantId, fn () => $context->elevate(function () use ($provider, $credits): void {
+        $context->runForTenant($this->tenantId, fn () => $context->elevate(function () use ($provider, $credits, $guard): void {
             try {
                 $answer = $provider->for($this->jobId)->ask(new Ask('TUTOR', $this->system, $this->text, QuestionShapes::object(['text' => ['type' => 'string']]), 6000));
             } catch (AiFailed $e) {
@@ -42,6 +44,12 @@ final class HelpStudent implements ShouldBeEncrypted, ShouldQueue
             }
             $credits->note($this->jobId, 'TUTOR', $answer->spent, TutorPrompts::VERSION);
             $text = Prose::read($answer->data['text'] ?? null);
+            // El modelo puede nombrar lo que no debía aunque nadie se lo pregunte
+            if ($text !== null && $guard->blocks($text, $this->courseId)) {
+                $credits->settle($this->jobId, [], null, self::HELD);
+
+                return;
+            }
             $text === null ? $credits->settle($this->jobId, [], null, self::FAILED) : $credits->settle($this->jobId, ['QUESTION' => 1], ['text' => $text]);
         }));
     }

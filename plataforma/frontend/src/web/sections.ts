@@ -75,6 +75,15 @@ export const SHOWN: Shown[] = [
   'SEATS',
 ];
 
+/** Tarjetas ya elegidas, para no decidir dato por dato. */
+export const CARDS: Record<'CATALOG' | 'ACADEMIC' | 'PROMO', Shown[]> = {
+  CATALOG: ['IMAGE', 'CATEGORY', 'HOURS', 'SUMMARY', 'PRICE', 'CERTIFICATE'],
+  ACADEMIC: ['IMAGE', 'LEVEL', 'MODULES', 'HOURS', 'GOALS', 'CERTIFICATE', 'TEACHER'],
+  PROMO: ['IMAGE', 'START', 'PRICE', 'SEATS'],
+};
+export const sameCard = (a: Shown[], b: Shown[]) =>
+  a.length === b.length && a.every((one) => b.includes(one));
+
 export const newSection = (kind: Kind, id: string): Section => ({
   id,
   kind,
@@ -90,6 +99,7 @@ export const newSection = (kind: Kind, id: string): Section => ({
   items: [],
   look: LOOKS[kind][0] ?? '',
   tone: 'AUTO',
+  color: null,
   size: 'M',
   align: 'LEFT',
   link: null,
@@ -110,7 +120,7 @@ export function hasContent(section: Section, page: Page, stock: Stock): boolean 
     case 'HERO':
       return true;
     case 'COURSES':
-      return stock.sells;
+      return stock.sells || stock.courses.length > 0;
     case 'CAMPUSES':
       return stock.campuses.length > 0;
     case 'PLANS':
@@ -129,6 +139,9 @@ export function hasContent(section: Section, page: Page, stock: Stock): boolean 
       return Boolean(section.text || section.image || section.items.length > 0);
   }
 }
+
+/** Un fondo de color fuerte: lo de dentro toma la letra de ese color. */
+export const isStrong = (s: Section) => ['BRAND', 'ACCENT', 'DARK', 'OWN'].includes(s.tone);
 
 /** Cómo se llama en el menú: corto, no con su título. */
 export const menuName = (section: Section) =>

@@ -65,7 +65,7 @@ final readonly class PlanStore
             $limits = $this->limits($id);
             $told = 0;
             foreach ($this->db()->table('tenant_subscriptions')->where('plan_id', $id)->lockForUpdate()->get() as $s) {
-                if (self::same(json_decode($s->limits_json, true), $limits)) {
+                if (self::same($this->complete($s->limits_json), $limits)) {
                     continue;
                 }
                 $from = $s->is_trial || $s->ends_on === null ? $on : max($on, date('Y-m-d', (int) strtotime("{$s->ends_on} +1 day")));
@@ -76,6 +76,15 @@ final readonly class PlanStore
 
             return $told === 0 ? throw ValidationException::withMessages(['on' => 'Ninguna institución con este plan tiene límites distintos: no hay nada que anunciar.']) : $told;
         });
+    }
+
+    /** @return array<string, int|null> la foto de un contrato, comparable con un plan de hoy */
+    public function complete(string $photo): array
+    {
+        /** @var array<string, int|null> $limits */
+        $limits = json_decode($photo, true, flags: JSON_THROW_ON_ERROR);
+
+        return $this->catalog->complete($limits);
     }
 
     /** @return array<string, int|null> */

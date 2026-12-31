@@ -3,8 +3,6 @@ import { plainDay, when } from '../../dates';
 export const texts = {
   title: 'Curso nuevo',
   autosave: 'Se guarda solo. Abre la parte que quieras cambiar.',
-  states: { idle: '', saving: 'Guardando…', saved: 'Guardado', failed: 'No se guardó' },
-  retry: 'Volver a intentar',
   names: {
     basic: 'Lo básico',
     study: 'Cómo se estudia',
@@ -25,6 +23,11 @@ export const texts = {
     name: 'Nombre del curso',
     from: 'Empezar desde',
     blank: 'Un curso en blanco',
+    /** Todavía no hay ninguno marcado como patrón. */
+    fromAny:
+      'En blanco, si no eliges nada. Para partir de otro curso, búscalo por su nombre o su nombre corto.',
+    searchAll: 'Buscar entre todos los cursos',
+    onlyTemplates: 'Ver solo los cursos patrón',
     fromHint:
       'Se copia todo lo armado: módulos, actividades, preguntas propias, reglas, pesos, certificado y precio. No se copian alumnos, entregas ni notas.',
     starts: 'Empieza (opcional)',
@@ -59,6 +62,9 @@ export const texts = {
     goals: 'Lo que aprenderá, una idea por línea',
     look: 'Cómo lo ven los alumnos',
     sameLook: 'Como la institución',
+    template: 'Es un curso patrón',
+    templateHint:
+      'Aparece en «Empezar desde» al crear un curso. Se sigue dictando igual: sus alumnos no notan nada.',
   },
   study: {
     modes: {
@@ -66,6 +72,8 @@ export const texts = {
       SELF: ['A su ritmo', 'Avanza solo, módulo por módulo'],
       MOCKS: ['Solo simulacros', 'Exámenes de práctica, sin clases'],
     },
+    mocksOff:
+      'Los simulacros están apagados en tu institución: tus alumnos no verán este curso hasta que se enciendan en «Funciones».',
     extras: 'Pestañas del curso',
     practice:
       'Incluir la pestaña «Practicar»: los temas de su banco y del banco general, por niveles',
@@ -148,10 +156,11 @@ export const texts = {
     seats: 'Cupos (opcional)',
     seatsHint: 'Al llenarse se cierran las inscripciones.',
     seen: 'Se ve en',
-    catalog: 'La página pública y el catálogo',
+    page: 'La página pública',
+    catalog: 'El catálogo',
     inside: 'Solo para sus inscritos',
     open: '«Mis cursos», entre los que se pueden tomar, y el catálogo',
-    seenHint: 'Depende de si se vende.',
+    seenHint: 'Depende de si se vende y de «Se muestra en la página pública».',
   },
   grades: {
     note: 'Esta parte se guarda con su propio botón.',
@@ -173,6 +182,9 @@ export const texts = {
     programmed: (at: string) => `Se muestra solo el ${when(at)}.`,
     unprogram: 'Quitar la fecha',
     archived: 'Está archivado. Sácalo del archivo en la lista de cursos para mostrarlo.',
+    outside: 'Se muestra en la página pública',
+    outsideHint: 'La ve cualquiera, sin ingresar. Si no tiene precio, sale sin precio.',
+    first: 'Destacarlo: va primero en la página pública',
     held: (why: string) => `Tus alumnos todavía no ven algo de este curso. ${why}`,
     again: 'Revisar otra vez',
     waiting: 'Hay cambios de tu equipo que los alumnos todavía no ven.',
@@ -223,6 +235,11 @@ export const texts = {
     certificate: 'Certificado',
     nothing: 'No falta nada',
     missing: (n: number) => (n === 1 ? 'Falta 1 cosa' : `Faltan ${String(n)} cosas`),
+  },
+  bring: {
+    name: 'Traer contenido de otro curso',
+    about: 'Eliges qué módulos o actividades copiar, y a qué módulo van.',
+    done: 'Listo. Lo que trajiste está en «Contenido».',
   },
   between: (from: string, to: string | null) =>
     to === null ? `Desde el ${plainDay(from)}` : `Del ${plainDay(from)} al ${plainDay(to)}`,

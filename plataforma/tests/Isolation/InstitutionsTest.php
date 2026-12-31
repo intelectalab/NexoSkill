@@ -225,10 +225,14 @@ it('un alumno no se autoriza, no cambia su edad ni su código, y no revive una a
     expectDenied(fn () => (clone $own)->update(['revoked_at' => null]));
 });
 
-it('toda institución nace con sus cuatro roles, y nadie tiene dos', function (): void {
+it('toda institución nace con sus cuatro roles, y solo quien estudia tiene además otro', function (): void {
     enter($this->a, 'admin');
     expect(DB::table('roles')->where('is_system', true)->orderBy('name')->pluck('base_role')->all())->toBe(['COORDINATOR', 'STUDENT', 'PARENT', 'TEACHER']);
-    expectDenied(fn () => DB::table('user_roles')->insert(['tenant_id' => $this->a->id['tenant'], 'user_id' => $this->a->id['ana'], 'role_id' => $this->a->id['rol_admin']]) ? 1 : 0);
+    // Ni dos del personal, ni otro para una familia. El de alumno sí se suma al del personal
+    foreach (['docente' => 'rol_admin', 'madre' => 'rol_ana'] as $who => $role) {
+        expectDenied(fn () => DB::table('user_roles')->insert(['tenant_id' => $this->a->id['tenant'], 'user_id' => $this->a->id[$who], 'role_id' => $this->a->id[$role]]) ? 1 : 0);
+    }
+    expect(DB::table('user_roles')->insert(['tenant_id' => $this->a->id['tenant'], 'user_id' => $this->a->id['docente'], 'role_id' => $this->a->id['rol_ana']]))->toBeTrue();
 });
 
 it('el alumno no lee el borrador de un curso: solo su versión publicada, y solo si está matriculado', function (): void {

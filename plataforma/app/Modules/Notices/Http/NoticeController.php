@@ -58,7 +58,8 @@ final readonly class NoticeController
             'title' => ['required', 'string', 'max:160'], 'body' => ['required', 'string', 'max:4000', function (string $field, mixed $text, Closure $fail): void {
                 // Solo una imagen sin decir qué se ve: quien abre el correo sin imágenes no recibiría nada
                 if (is_string($text) && Marks::plain($text) === '') {
-                    $fail('Escribe algo, o cuenta qué se ve en la imagen: en un correo sin imágenes no se entendería.');
+                    $fail(Marks::attachments($text) > 0 ? 'A la imagen le falta decir qué se ve. Tócala, elige «Cambiar» y escríbelo: sin eso, quien no la ve recibe un anuncio en blanco.'
+                        : 'Escribe algo, o cuenta qué se ve en la imagen: en un correo sin imágenes no se entendería.');
                 }
             }], 'category_id' => ['nullable', 'uuid', 'prohibits:course_id'], 'course_id' => ['nullable', 'uuid'], 'audience' => ['required_without_all:course_id,category_id', 'nullable', 'in:ALL,STUDENTS,PARENTS'.($narrow ? '' : ',TEACHERS')],
             'from' => ['nullable', 'date', 'after:now'], 'until' => ['nullable', 'date', $request->filled('from') ? 'after:from' : 'after:now'],

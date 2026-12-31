@@ -9,6 +9,7 @@ use App\Modules\Agenda\Domain\Events\ExcuseSent;
 use App\Modules\Agenda\Domain\Events\ReminderCame;
 use App\Modules\Ai\Domain\Events\CourseWritten;
 use App\Modules\Ai\Domain\Events\CreditNews;
+use App\Modules\Ai\Domain\Events\StudentAtRisk;
 use App\Modules\Assessment\Domain\Events\DeadlineExtended;
 use App\Modules\Assessment\Domain\Events\GradeChanged;
 use App\Modules\Assessment\Domain\Events\MissingWritten;
@@ -33,6 +34,7 @@ use App\Modules\Notices\Application\SampleMail;
 use App\Modules\Notices\Application\WhenToNotify;
 use App\Modules\Notices\Http\AutomaticMailController;
 use App\Modules\Notices\Http\NoticeController;
+use App\Modules\Notices\Http\PopupController;
 use App\Modules\Notices\Http\ReminderController;
 use App\Modules\Questions\Domain\Events\AnswersGraded;
 use App\Modules\Questions\Domain\Events\ExamExcepted;
@@ -92,6 +94,7 @@ final class NoticesServiceProvider extends ServiceProvider
         Event::listen(PresentationAnswered::class, [WhenToNotify::class, 'presented']);
         Event::listen(PlanNews::class, [WhenToNotify::class, 'plan']);
         Event::listen(CreditNews::class, [WhenToNotify::class, 'credits']);
+        Event::listen(StudentAtRisk::class, [WhenToNotify::class, 'risk']);
         Event::listen(CourseWritten::class, [WhenToNotify::class, 'written']);
         Event::listen(FilesRead::class, [WhenToNotify::class, 'filesRead']);
         Event::listen(ExcuseSent::class, [WhenToNotify::class, 'excuse']);
@@ -133,6 +136,21 @@ final class NoticesServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('announcements', fn (Request $request): Limit => Limit::perMinute(10)->by('announcements|'.$request->session()->getId()));
+
+        Route::prefix('api/v1')->middleware('institution')->group(function (): void {
+            // Sin cuenta: la página pública y el ingreso
+            Route::get('web/popups', [PopupController::class, 'outside']);
+            Route::get('web/popups/files/{file}', [PopupController::class, 'file'])->whereUuid('file');
+            Route::get('popups/mine', [PopupController::class, 'mine'])->middleware('person:STUDENT,TEACHER,COORDINATOR,PARENT');
+            Route::prefix('popups')->middleware(['person:COORDINATOR', 'may:announcements.send'])->group(function (): void {
+                Route::get('/', [PopupController::class, 'index']);
+                Route::post('/', [PopupController::class, 'store'])->middleware('throttle:announcements');
+                Route::put('most', [PopupController::class, 'limit']);
+                Route::put('{popup}', [PopupController::class, 'update'])->whereUuid('popup');
+                Route::put('{popup}/on', [PopupController::class, 'turn'])->whereUuid('popup');
+                Route::delete('{popup}', [PopupController::class, 'remove'])->whereUuid('popup');
+            });
+        });
 
         Route::prefix('api/v1')->middleware(['institution', 'person:STUDENT,TEACHER,COORDINATOR,PARENT'])->group(function (): void {
             Route::get('notices', [NoticeController::class, 'inbox']);

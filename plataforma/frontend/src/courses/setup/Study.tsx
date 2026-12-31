@@ -10,6 +10,7 @@ import { More } from '../../ui/More';
 import { Notice } from '../../ui/Notice';
 import { Select } from '../../ui/Select';
 import { courses, type Draft, type Person } from '../api';
+import { asApiError } from '../../http';
 import { PersonPicker } from '../PersonPicker';
 import { texts as common } from '../texts';
 import { NumberField, Options, Pair } from './controls';
@@ -53,10 +54,17 @@ export function Study({
     <>
       <Options
         label={texts.names.study}
-        options={tabs.mocks || only ? { ...lessons, MOCKS } : lessons}
+        // Un niño de kinder no rinde simulacros
+        options={level !== 'KINDER' || only ? { ...lessons, MOCKS } : lessons}
         value={v.mode}
-        onPick={(mode: Values['mode']) => set({ mode })}
+        onPick={(mode: Values['mode']) =>
+          // El servidor también la enciende: un curso de simulacros siempre los muestra
+          set({ mode, ...(mode === 'MOCKS' ? { has_mocks: true } : {}) })
+        }
       />
+      {only && !tabs.mocks && (
+        <p className="bg-warn-soft rounded-xl px-4 py-3">{say(t.mocksOff)}</p>
+      )}
       {!only && (
         <Pair>
           <Modules course={course} set={set} error={fields.modules} />
@@ -261,9 +269,10 @@ function Teachers({ course, onSaved }: { course: Draft; onSaved: (next: Draft) =
       )
       .then(
         () => onSaved({ ...course, teachers: next }),
-        () => {
+        (e: unknown) => {
+          const { code, message } = asApiError(e);
           setWanted(before);
-          setProblem(common.settings.teachersFailed);
+          setProblem(code === null ? common.settings.teachersFailed : message);
         },
       );
   };

@@ -37,6 +37,24 @@ export const texts = {
     role: 'Rol',
     changeRole: 'Cambiar rol',
     roleChanged: (name: string) => `Ahora su rol es «${name}».`,
+    second: {
+      title: 'También puede ser',
+      give: {
+        TEACHER: 'Darle también el rol de docente',
+        STUDENT: 'Darle también el rol de alumno',
+      },
+      about: {
+        TEACHER: 'Dictará los cursos que elijas y seguirá como alumno en los que estudia.',
+        STUDENT: 'Podrá estudiar cursos y seguirá con su trabajo de siempre.',
+      },
+      birthDate: 'Fecha de nacimiento',
+      given: (name: string) => `Listo. Ahora también tiene el rol «${name}».`,
+      take: (name: string) => `Quitarle el rol «${name}»`,
+      takeTitle: (name: string, person: string) => `Quitar a ${person} el rol «${name}»`,
+      takeStaff: 'Deja de dictar todos sus cursos ahora mismo. Los que estudia se quedan.',
+      takeStudent: 'Ya no podrá estudiar cursos. Sus notas anteriores se guardan.',
+      taken: (name: string) => `Ya no tiene el rol «${name}».`,
+    },
     toAdmin: 'Al ingresar tendrá que vincular su teléfono.',
   },
   audit: {

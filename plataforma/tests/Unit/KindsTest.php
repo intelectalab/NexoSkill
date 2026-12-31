@@ -287,7 +287,8 @@ it('lo que ve el alumno no trae la respuesta ni la deja adivinar', function (str
         'ratio', 'label', 'from', 'to', 'margin', 'max', 'step', 'unit', 'height',
         'min_lines', 'letters', 'constant', 'equation', 'letter', 'boxes', 'weights', 'shape', 'parts', 'family', 'moves', 'units', 'type', 'size', 'heights', 'final', 'name', 'wave',
         'background', 'drawing', 'color', 'plate', 'x', 'y', 'turn', 'many', 'image',
-        'ask', 'side', 'show_volume', 'show_slope', 'integrand', 'decimals', 'statement', 'columns', 'operation', 'diagram', 'at', 'force', 'low', 'high', 'time', 'function']))->toBe([])
+        'ask', 'side', 'show_volume', 'show_slope', 'integrand', 'decimals', 'statement', 'columns', 'operation', 'diagram', 'at', 'force', 'low', 'high', 'time', 'function',
+        'value', 'left', 'right', 'case', 'title', 'mine', 'spare']))->toBe([])
         ->and(json_encode($shown))->not->toContain('secreto')->not->toContain('capital inca')->not->toContain('RESERVADO');
     // La misma semilla da lo mismo: recargar no vuelve a barajar
     expect($type->present($q->prompt, $q->secret, new Randomizer(new Mt19937(3))))->toBe($shown);

@@ -11,6 +11,14 @@ interface PlanCatalog
     public function keys(): array;
 
     /**
+     * Los límites de un contrato, con lo que tiene sin nombrarlo por ser anterior a esa clave.
+     *
+     * @param  array<string, int|null>  $limits
+     * @return array<string, int|null>
+     */
+    public function complete(array $limits): array;
+
+    /**
      * Lo que trae, para quien compara planes: «Hasta 150 alumnos», «Certificados».
      *
      * @param  array<string, int|null>  $limits

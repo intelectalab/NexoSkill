@@ -9,7 +9,9 @@ use App\Modules\Courses\Application\CourseAccess;
 use App\Modules\Courses\Application\CourseCards;
 use App\Modules\Courses\Application\CourseDraft;
 use App\Modules\Courses\Application\CourseSetup;
+use App\Modules\Courses\Application\Levels;
 use App\Modules\Courses\Application\PublishCourse;
+use App\Modules\Courses\Application\StaffChoice;
 use App\Modules\Courses\Application\WriteCourse;
 use App\Modules\Files\Application\Contracts\FileCatalog;
 use App\Modules\Identity\Application\Contracts\AuditTrail;
@@ -29,10 +31,17 @@ final readonly class CourseController
     /** El administrador ve todos; el docente, los que dicta. */
     public function index(Request $request, CourseCards $cards, CourseSetup $setup): JsonResponse
     {
-        $request->validate(['q' => ['nullable', 'string', 'max:100']]);
+        $request->validate(['q' => ['nullable', 'string', 'max:100'], 'templates' => ['boolean'], 'except' => ['uuid'], 'limit' => ['integer', 'between:1,200']]);
         $person = $this->access->person();
 
-        return new JsonResponse(['data' => $cards->of($request->string('q')->squish()->value(), $person->isAdministrator() ? null : $person->id()), 'categories' => $setup->categories()]);
+        return new JsonResponse([...$cards->of($request->string('q')->squish()->value(), $person->isAdministrator() ? null : $person->id(),
+            $request->boolean('templates'), $request->string('except')->value() ?: null, $request->integer('limit', 200)), 'categories' => $setup->categories()]);
+    }
+
+    /** Los aspectos que tiene puesto algún curso de la institución, para comparar solo esos. */
+    public function looks(Levels $levels): JsonResponse
+    {
+        return new JsonResponse(['data' => $levels->used()]);
     }
 
     public function store(Request $request, WriteCourse $write, PublishCourse $publish): JsonResponse
@@ -40,7 +49,7 @@ final readonly class CourseController
         $request->validate(['visible' => ['boolean']]);
         // En el código, «section»; en pantalla, siempre «módulo». Unidad, sección y módulo son lo mismo
         $id = DB::transaction(function () use ($request, $write, $publish): string {
-            $id = $write->create($request->all(), ['Módulo 1'])['id'];
+            $id = $write->create($this->sent($request), ['Módulo 1'])['id'];
             $this->showIfAsked($request, $id, $publish);
 
             return $id;
@@ -74,7 +83,8 @@ final readonly class CourseController
         $id = DB::transaction(function () use ($request, $course, $copy, $setup, $publish): string {
             $id = $copy($course, $request->string('title')->squish()->value(), $request->string('starts_on')->value() ?: null, teaches: ! $this->access->person()->isAdministrator());
             // El del original no se copia: es único
-            $request->filled('short_name') && $setup->save($id, $request->only('short_name'));
+            $own = array_filter(array_intersect_key($this->sent($request), ['short_name' => 0, 'is_public' => 0]));
+            $own === [] || $setup->save($id, $own);
             $this->showIfAsked($request, $id, $publish);
 
             return $id;
@@ -159,7 +169,7 @@ final readonly class CourseController
     public function update(Request $request, string $course, CourseSetup $setup): JsonResponse
     {
         $this->access->authorize($course);
-        $setup->save($course, $request->all());
+        $setup->save($course, $this->sent($request));
 
         return new JsonResponse(['data' => $this->draft->show($course)]);
     }
@@ -191,6 +201,12 @@ final readonly class CourseController
         return new JsonResponse(['data' => $publish($course)]);
     }
 
+    /** @return array<string, mixed> lo que llegó; sacarlo a la página pública es de quien puede mostrar cursos */
+    private function sent(Request $request): array
+    {
+        return $this->access->person()->may('courses.publish') ? $request->all() : $request->except(['is_public', 'is_featured']);
+    }
+
     /** Quien no puede mostrar cursos los crea ocultos. */
     private function showIfAsked(Request $request, string $courseId, PublishCourse $publish): void
     {
@@ -198,13 +214,16 @@ final readonly class CourseController
     }
 
     /** Solo el administrador elige a los docentes: nadie se agrega solo a un curso ajeno. */
-    public function teachers(Request $request, string $course, StudentDirectory $people): JsonResponse
+    public function teachers(Request $request, string $course, StudentDirectory $people, StaffChoice $choice): JsonResponse
     {
         abort_unless($this->access->person()->isAdministrator(), 403);
         abort_unless(DB::table('courses')->where('id', $course)->exists(), 404);
         $request->validate(['teacher_ids' => ['present', 'array', 'max:20'], 'teacher_ids.*' => ['string']]);
         /** @var list<string> $wanted */
         $wanted = $request->input('teacher_ids');
+        if (($problem = $choice->problem($course, $wanted)) !== null) {
+            return new JsonResponse($problem, 422);
+        }
         $ids = [...$people->only($wanted, 'TEACHER'), ...$people->only($wanted, 'COORDINATOR')];
 
         DB::transaction(function () use ($course, $ids): void {
@@ -223,6 +242,11 @@ final readonly class CourseController
         $role = $request->string('role')->value();
         $text = $request->string('q')->squish()->value();
         $found = $role === 'TEACHER' ? [...$people->search($text, 'TEACHER'), ...$people->search($text, 'COORDINATOR')] : $people->search($text);
+        if ($role === 'TEACHER' && $this->access->person()->isAdministrator()) {
+            // Quien todavía solo estudia también aparece: al elegirlo se ofrece darle el rol
+            $staff = array_column($found, 'id');
+            $found = [...$found, ...array_map(fn (array $p): array => [...$p, 'needs_role' => true], array_values(array_filter($people->search($text), fn (array $p): bool => ! in_array($p['id'], $staff, true))))];
+        }
 
         return new JsonResponse(['data' => $found]);
     }

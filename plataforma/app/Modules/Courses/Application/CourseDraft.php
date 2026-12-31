@@ -74,9 +74,9 @@ final readonly class CourseDraft
             'level' => $course->level,
             'drawing' => $course->drawing,
             'world' => $course->world,
-            'category' => $course->category, 'difficulty' => $course->difficulty, 'goals' => $course->goals, 'mode' => $course->mode, 'has_practice' => $course->has_practice, 'has_ranking' => $course->has_ranking, 'has_mocks' => $course->has_mocks, 'hours' => $course->hours,
+            'category' => $course->category, 'difficulty' => $course->difficulty, 'goals' => $course->goals, 'mode' => $course->mode, 'has_practice' => $course->has_practice, 'has_ranking' => $course->has_ranking, 'has_mocks' => $course->has_mocks, 'is_template' => $course->is_template, 'hours' => $course->hours,
             'starts_on' => $course->starts_on, 'ends_on' => $course->ends_on, 'enroll_from' => $course->enroll_from, 'enroll_until' => $course->enroll_until,
-            'access_days' => $course->access_days, 'after_end' => $course->after_end, 'after_days' => $course->after_days, 'seats' => $course->seats, 'enroll_key' => $course->enroll_key, 'ways' => CourseSetup::ways(), 'self_enroll' => $course->self_enroll,
+            'access_days' => $course->access_days, 'after_end' => $course->after_end, 'after_days' => $course->after_days, 'seats' => $course->seats, 'enroll_key' => $course->enroll_key, 'ways' => CourseSetup::ways(), 'self_enroll' => $course->self_enroll, 'is_public' => $course->is_public, 'is_featured' => $course->is_featured,
             'publish_at' => $course->publish_at, 'publish_problem' => $course->publish_problem, 'archived' => $course->status === 'ARCHIVED',
             'cover' => $course->cover === null ? null : json_decode($course->cover, true),
             'version' => $course->number,
@@ -120,7 +120,7 @@ final readonly class CourseDraft
         $described = $this->files->describe($fileIds);
 
         return $rows->map(function (object $r) use ($folders, $pages, $after, $described, $chosen, $questions, $graded, $shared, $scorm, $external): array {
-            /** @var array{text?: string, new_tab?: bool, show?: string, certificate_id?: string|null, download?: bool, preview?: array{title: string, image: string|null}|null, slides?: list<array<string, mixed>>, practice?: array{topic_id: string, topic: string, level: int}} $content */
+            /** @var array{text?: string, new_tab?: bool, show?: string, certificate_id?: string|null, layout?: string, style?: string, download?: bool, preview?: array{title: string, image: string|null}|null, slides?: list<array<string, mixed>>, practice?: array{topic_id: string, topic: string, level: int}} $content */
             $content = json_decode((string) ($r->content_json ?? '{}'), true) ?: [];
 
             return [
@@ -132,6 +132,8 @@ final readonly class CourseDraft
                 // Los enlaces de antes conservan cómo se abrían; lo demás siempre estuvo en la página
                 'show' => $content['show'] ?? ($r->type !== ItemType::Link->value ? 'PAGE' : (($content['new_tab'] ?? true) ? 'TAB' : 'SAME')),
                 'certificate_id' => $content['certificate_id'] ?? null,
+                'layout' => $content['layout'] ?? 'AUTO',
+                'style' => $content['style'] ?? 'PLAIN',
                 'download' => $content['download'] ?? true,
                 'preview' => $content['preview'] ?? null,
                 'slides' => $content['slides'] ?? [],
@@ -316,6 +318,7 @@ final readonly class CourseDraft
                 ItemType::Folder => json_encode(['text' => $clean['text'], 'download' => $clean['download']], JSON_THROW_ON_ERROR),
                 ItemType::Audio => json_encode(['text' => $clean['text']], JSON_THROW_ON_ERROR),
                 ItemType::Certificate => json_encode(['certificate_id' => $clean['certificate_id']], JSON_THROW_ON_ERROR),
+                ItemType::Activity => json_encode(['layout' => $clean['layout'], 'style' => $clean['style']], JSON_THROW_ON_ERROR),
                 default => null,
             },
             'url' => $type === ItemType::Link ? $clean['url'] : null,
@@ -450,7 +453,7 @@ final readonly class CourseDraft
 
     /**
      * @param  array<string, mixed>  $data
-     * @return array{section_id: string, type: string, title: string, text: string|null, show: string, certificate_id: string|null, download: bool, preview: array{title: string, image: string|null, frames: bool|null}|null, url: string|null, file_id: string|null, file_ids: list<string>, question_ids: list<string>, pages: list<array{title: string, body: string}>, slides: list<array<string, mixed>>, practice: array{topic_id: string, topic: string, level: int}|null, rule: array{visible: bool, required: bool, completion: string, min_percent: float|null, comments: bool, opens_at: string|null, closes_at: string|null, after: string|null, groups: list<string>|null, conditions: mixed}}
+     * @return array{section_id: string, type: string, title: string, text: string|null, show: string, certificate_id: string|null, layout: string, style: string, download: bool, preview: array{title: string, image: string|null, frames: bool|null}|null, url: string|null, file_id: string|null, file_ids: list<string>, question_ids: list<string>, pages: list<array{title: string, body: string}>, slides: list<array<string, mixed>>, practice: array{topic_id: string, topic: string, level: int}|null, rule: array{visible: bool, required: bool, completion: string, min_percent: float|null, comments: bool, opens_at: string|null, closes_at: string|null, after: string|null, groups: list<string>|null, conditions: mixed}}
      */
     private function validateItem(string $courseId, ?string $itemId, array $data): array
     {
@@ -485,6 +488,8 @@ final readonly class CourseDraft
             'slides.*.text' => ['nullable', 'string', 'max:600'],
             'question_ids' => [$type === ItemType::Activity ? 'required' : 'nullable', 'array', 'max:20'],
             'question_ids.*' => ['uuid', 'distinct'],
+            'layout' => ['nullable', 'in:AUTO,TILES,GRID,LIST'],
+            'style' => ['nullable', 'in:PLAIN,VIVID,INTENSE'],
             'topic_id' => [$type === ItemType::Practice ? 'required' : 'nullable', 'uuid'],
             'level' => [$type === ItemType::Practice ? 'required' : 'nullable', 'integer', 'between:1,5'],
             'rule' => ['array'],
@@ -578,6 +583,8 @@ final readonly class CourseDraft
             'text' => $clean['text'] ?? null,
             'show' => (string) ($clean['show'] ?? 'PAGE'),
             'certificate_id' => $clean['certificate_id'] ?? null,
+            'layout' => $clean['layout'] ?? 'AUTO',
+            'style' => $clean['style'] ?? 'PLAIN',
             'download' => (bool) ($clean['download'] ?? true),
             // La imagen es de esta institución; en la copia de otra no viene
             'preview' => isset($clean['preview']) ? ['title' => trim($clean['preview']['title']), 'image' => isset($clean['preview']['image']) && $this->texts->has($clean['preview']['image']) ? (string) $clean['preview']['image'] : null, 'frames' => $clean['preview']['frames'] ?? null] : null,

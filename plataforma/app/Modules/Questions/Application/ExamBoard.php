@@ -59,7 +59,7 @@ final readonly class ExamBoard
             }, $ids);
             usort($rows, fn (array $a, array $b): int => mb_strtolower($a['name']) <=> mb_strtolower($b['name']));
 
-            return ['opens_at' => $item['opens_at'], 'closes_at' => $item['closes_at'], 'minutes' => $config['minutes'] ?? null, 'attempts' => $config['attempts'],
+            return ['opens_at' => $item['opens_at'], 'closes_at' => $item['closes_at'], 'minutes' => $config['minutes'] ?? null, 'question_seconds' => $config['question_seconds'] ?? null, 'attempts' => $config['attempts'],
                 'has_code' => $access['code'] !== null, 'max_exits' => $access['max_exits'], 'students' => $rows];
         });
     }
@@ -78,7 +78,7 @@ final readonly class ExamBoard
         if ($closesAt !== null && ($item['closes_at'] === null || Carbon::parse($closesAt)->lte(Carbon::parse($item['closes_at'])) || Carbon::parse($closesAt)->isPast())) {
             throw ValidationException::withMessages(['closes_at' => $item['closes_at'] === null ? 'Este examen no tiene fecha de cierre: no hace falta otra.' : 'Elige una fecha futura, después del cierre de todos.']);
         }
-        if ($percent > 0 && ($item['content']['minutes'] ?? null) === null) {
+        if ($percent > 0 && ($item['content']['minutes'] ?? $item['content']['question_seconds'] ?? null) === null) {
             throw ValidationException::withMessages(['extra_percent' => 'Este examen no tiene límite de tiempo.']);
         }
         DB::transaction(function () use ($courseId, $itemId, $item, $studentIds, $percent, $attempts, $closesAt, $reason): void {
@@ -149,8 +149,13 @@ final readonly class ExamBoard
     {
         $general = $item['closes_at'] === null ? null : Carbon::parse($item['closes_at']);
         $closes = $ownClose === null ? $general : Carbon::parse($ownClose);
-        foreach (DB::table('submissions')->where('course_item_id', $itemId)->where('mode', 'QUIZ')->where('status', 'IN_PROGRESS')->whereIn('user_id', $studentIds)->lockForUpdate()->get(['id', 'user_id', 'started_at', 'expires_at', 'grace_until']) as $attempt) {
+        foreach (DB::table('submissions')->where('course_item_id', $itemId)->where('mode', 'QUIZ')->where('status', 'IN_PROGRESS')->whereIn('user_id', $studentIds)->lockForUpdate()->get(['id', 'user_id', 'started_at', 'expires_at', 'grace_until', 'rules_json']) as $attempt) {
             $config = $this->quiz->personal($attempt->user_id, $itemId, $item['content']);
+            $seconds = $config['question_seconds'] ?? null;
+            $had = json_decode($attempt->rules_json ?? '{}', true)['question_seconds'] ?? null;
+            if ($seconds !== null && $had !== null && $seconds > $had) {
+                DB::table('submissions')->where('id', $attempt->id)->update(['rules_json' => DB::raw("jsonb_set(rules_json, '{question_seconds}', '".(int) $seconds."')")]);
+            }
             $limits = array_filter([$config['minutes'] === null ? null : Carbon::parse($attempt->started_at)->addMinutes($config['minutes']), $closes]);
             if ($limits === []) {
                 continue;

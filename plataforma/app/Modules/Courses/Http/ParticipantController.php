@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Modules\Courses\Http;
 
 use App\Modules\Courses\Application\Contracts\CourseSales;
+use App\Modules\Courses\Application\Contracts\HandPay;
 use App\Modules\Courses\Application\Contracts\PaidModules;
 use App\Modules\Courses\Application\CourseAccess;
 use App\Modules\Courses\Application\Enrollments;
+use App\Modules\Courses\Application\StaffChoice;
 use App\Modules\Courses\Application\Waitlist;
 use App\Modules\Courses\Domain\CourseRole;
 use App\Modules\Identity\Application\Contracts\AuditTrail;
@@ -50,12 +52,14 @@ final readonly class ParticipantController
     }
 
     /** Agrega a alguien del personal o le cambia el papel. Solo el administrador: nadie se agrega solo a un curso ajeno. */
-    public function staff(Request $request, string $course, string $person, StudentDirectory $people): JsonResponse
+    public function staff(Request $request, string $course, string $person, StaffChoice $choice): JsonResponse
     {
         abort_unless($this->access->person()->isAdministrator(), 403);
         $this->access->authorize($course);
         $request->validate(['role' => ['required', Rule::enum(CourseRole::class)]], ['role.*' => 'Elige un papel.']);
-        abort_unless([...$people->only([$person], 'TEACHER'), ...$people->only([$person], 'COORDINATOR')] === [$person], 404);
+        if (($problem = $choice->problem($course, [$person])) !== null) {
+            return new JsonResponse($problem, $problem['code'] === 'NOT_STAFF' ? 404 : 422);
+        }
         $role = $request->string('role')->value();
         DB::transaction(function () use ($course, $person, $role): void {
             DB::table('course_teachers')->upsert([['tenant_id' => DB::table('courses')->where('id', $course)->value('tenant_id'), 'course_id' => $course, 'user_id' => $person, 'role' => $role]], ['tenant_id', 'course_id', 'user_id'], ['role']);
@@ -104,14 +108,15 @@ final readonly class ParticipantController
         ], ['list.*' => 'Pega los correos o códigos, uno por línea.']);
 
         [$from, $to] = self::period($request);
+        $pay = HandPay::of($request, $this->access->person());
         if ($request->has('list')) {
-            return new JsonResponse(['data' => $this->enrollments->enrollList($course, $request->string('list')->value(), $from, $to)]);
+            return new JsonResponse(['data' => $this->enrollments->enrollList($course, $request->string('list')->value(), $from, $to, $pay)]);
         }
 
         /** @var list<string> $ids */
         $ids = $request->input('student_ids');
 
-        return new JsonResponse(['data' => ['added' => $this->enrollments->enroll($course, $people->only($ids), 'person', withinSeats: true, startsOn: $from, endsOn: $to), 'unknown' => []]]);
+        return new JsonResponse(['data' => ['added' => $this->enrollments->enroll($course, $people->only($ids), 'person', withinSeats: true, startsOn: $from, endsOn: $to, pay: $pay), 'unknown' => []]]);
     }
 
     public function destroy(string $course, string $student): JsonResponse
@@ -135,7 +140,7 @@ final readonly class ParticipantController
         $this->access->authorize($course);
         $request->validate(['group_id' => ['required', 'uuid', 'exists:groups,id']], ['group_id.*' => 'Elige una sección.']);
 
-        return new JsonResponse(['data' => ['added' => $this->enrollments->linkGroup($course, $request->string('group_id')->value())]]);
+        return new JsonResponse(['data' => ['added' => $this->enrollments->linkGroup($course, $request->string('group_id')->value(), HandPay::of($request, $this->access->person()))]]);
     }
 
     public function unlinkGroup(string $course, string $group): JsonResponse

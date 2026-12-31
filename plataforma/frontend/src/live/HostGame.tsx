@@ -55,7 +55,7 @@ export function HostGame({
     );
   const { phase, question } = game;
   return (
-    <main className="flex min-h-dvh flex-col gap-5 p-4 sm:p-8">
+    <main data-face="INTENSE" className="flex min-h-dvh flex-col gap-5 p-4 sm:p-8">
       <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
         <h1 className="min-w-0 text-xl font-bold break-words sm:text-2xl">{game.title}</h1>
         <p className="text-muted flex flex-wrap gap-x-5 text-lg font-semibold tabular-nums">
@@ -190,7 +190,7 @@ function Controls({
   );
   const nobody = phase === 'LOBBY' && game.players === 0;
   return (
-    <footer className="border-line bg-page sticky bottom-0 -mx-4 grid gap-3 border-t px-4 py-3 sm:-mx-8 sm:px-8">
+    <footer className="border-line bg-show sticky bottom-0 -mx-4 grid gap-3 border-t px-4 py-3 sm:-mx-8 sm:px-8">
       {step.message && <Notice>{step.message}</Notice>}
       <div className="flex flex-wrap items-center gap-3">
         <Button

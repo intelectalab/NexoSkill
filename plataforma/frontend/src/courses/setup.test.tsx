@@ -342,7 +342,6 @@ it('la parte de venta solo está donde se vende, y guarda el precio con sus cuot
     price: null,
     parts: 1,
     listed: false,
-    featured: false,
     free: 0,
     sections: 0,
     trying: 0,
@@ -376,7 +375,7 @@ it('la parte de venta solo está donde se vende, y guarda el precio con sus cuot
   await waitFor(
     () =>
       expect(sent('PUT /sales/offers/c1')).toEqual([
-        { price: '120.50', parts: 2, listed: true, free: 0, featured: false },
+        { price: '120.50', parts: 2, listed: true, free: 0 },
       ]),
     { timeout: 2000 },
   );

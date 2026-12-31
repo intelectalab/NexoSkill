@@ -169,7 +169,7 @@ final readonly class Companies
             $tenant = $this->context->tenantId();
             $isPaid = $terms['method'] !== null && $plan === null;
             DB::table('sales_company_deals')->insert(['id' => $deal, 'tenant_id' => $tenant, 'company_id' => $companyId, 'title' => $product->title, 'total' => $plan === null ? $terms['total'] : Money::text($plan->total() * count($list['ids'])),
-                'by_modules' => $plan !== null, 'in_order' => $plan->inOrder ?? false, 'opens_unpaid' => $plan->opensUnpaid ?? false, 'paid_certificate' => $plan->paidCertificate ?? false, 'status' => $isPaid ? 'PAID' : 'OPEN',
+                'by_modules' => $plan !== null, 'in_order' => $plan->inOrder ?? false, 'opens_unpaid' => $plan->opensUnpaid ?? false, 'may_advance' => $plan->mayAdvance ?? true, 'paid_certificate' => $plan->paidCertificate ?? false, 'status' => $isPaid ? 'PAID' : 'OPEN',
                 'due_on' => $isPaid || $plan !== null ? null : $terms['due_on'], 'method' => $isPaid ? $terms['method'] : null, 'reference' => $isPaid ? $terms['reference'] : null, 'paid_at' => $isPaid ? now() : null]);
             DB::table('sales_company_items')->insert(array_map(fn (string $id, string $title): array => ['tenant_id' => $tenant, 'deal_id' => $deal, 'course_id' => $id, 'title' => $title], array_keys($product->courses), array_values($product->courses)));
             $entered = $this->seat($deal, array_keys($product->courses), $list['ids'], $informed);

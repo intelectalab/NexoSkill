@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Sales\Application;
 
+use App\Modules\Courses\Application\Contracts\PublicCourses;
 use App\Modules\Identity\Application\Contracts\AuditTrail;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Modules\Sales\Domain\WebBody;
@@ -19,7 +20,7 @@ final readonly class WebPages
 {
     private const int KEPT = 20;
 
-    public function __construct(private TenantContext $context, private Features $features, private AuditTrail $audit, private StudentDirectory $people) {}
+    public function __construct(private TenantContext $context, private Features $features, private AuditTrail $audit, private StudentDirectory $people, private PublicCourses $courses) {}
 
     /** @return array<string, mixed>|null lo publicado, si la página está encendida */
     public function live(): ?array
@@ -29,7 +30,7 @@ final readonly class WebPages
         }
         $body = $this->last();
 
-        return $body === null ? null : WebBody::visible($body, $this->features->sells());
+        return $body === null ? null : WebBody::visible($body, $sells = $this->features->sells(), $sells || $this->courses->onWeb() !== []);
     }
 
     /** @return array<string, mixed>|null lo último publicado, esté encendida o no: apagarla no esconde sus avisos legales */

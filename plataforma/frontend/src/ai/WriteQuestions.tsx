@@ -51,6 +51,7 @@ export function WriteQuestions({
   bank,
   topicId = null,
   without = [],
+  first,
   onSaved,
   onClose,
 }: {
@@ -58,6 +59,8 @@ export function WriteQuestions({
   topicId?: string | null;
   /** Tipos que no sirven donde se van a usar. */
   without?: readonly string[];
+  /** Lo que ya se eligió en otra parte: el tema, el nivel y cuántas. */
+  first?: { topic: string; level: number; count: number };
   onSaved: (saved: SavedQuestion[]) => void;
   onClose: () => void;
 }) {
@@ -72,6 +75,11 @@ export function WriteQuestions({
     count: 4,
     kinds: ['single', 'tf'].filter((k) => !without.includes(k)),
     material: '',
+    ...(first && {
+      ...first,
+      topic_id:
+        bank.topics.find((x) => x.title.toLowerCase() === first.topic.toLowerCase())?.id ?? null,
+    }),
   });
   const [failed, setFailed] = useState<string | null>(null);
   const start = (id: string) => {

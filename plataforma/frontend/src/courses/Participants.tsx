@@ -127,7 +127,11 @@ export function Participants({
                   {
                     label: t.back,
                     run: () =>
-                      ask(() => run(courses.enroll(course.id, { student_ids: [row.id] })), student),
+                      ask(
+                        (paying) =>
+                          run(courses.enroll(course.id, { student_ids: [row.id], ...paying })),
+                        student,
+                      ),
                   },
                 ]
               : [

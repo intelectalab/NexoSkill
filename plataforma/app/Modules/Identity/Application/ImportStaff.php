@@ -52,7 +52,7 @@ final readonly class ImportStaff
                 if ($wrong === [] && isset($seen[$email])) {
                     $wrong[] = "El correo se repite en la fila {$seen[$email]}.";
                 } elseif ($wrong === [] && DB::table('users')->where('email', $email)->exists()) {
-                    $wrong[] = 'Ese correo ya lo usa otra persona de la institución.';
+                    $wrong[] = 'Ese correo ya lo usa alguien de la institución. Si es la misma persona, dale el otro rol en su ficha.';
                 } elseif ($wrong === [] && $clean['document_number'] !== null && DB::table('users')->where('document_type', $clean['document_type'])->where('document_number', $clean['document_number'])->exists()) {
                     $wrong[] = 'Ese documento ya lo tiene otra persona de la institución.';
                 } elseif ($wrong === [] && $base === Role::Teacher && $left !== null && $left-- < 1) {

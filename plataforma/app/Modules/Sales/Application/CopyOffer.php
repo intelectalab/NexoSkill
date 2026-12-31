@@ -22,14 +22,14 @@ final readonly class CopyOffer
             if ($row === null) {
                 return;
             }
-            DB::table('course_offers')->insert([...(array) $row, 'course_id' => $event->to, 'listed' => false, 'featured' => false]);
+            DB::table('course_offers')->insert([...(array) $row, 'course_id' => $event->to, 'listed' => false]);
             $parts = DB::table('course_offer_parts')->where('course_id', $event->from)->get()->map(fn (stdClass $p): array => [...(array) $p, 'course_id' => $event->to])->all();
             DB::table('course_offer_parts')->insert($parts);
             // Los módulos de la copia son otros: se emparejan por su lugar
             $to = array_column($this->seats->modules($event->to)['draft'], 'id');
             foreach (array_column($this->seats->modules($event->from)['draft'], 'id') as $i => $section) {
-                $part = DB::table('course_offer_modules')->where('course_id', $event->from)->where('section_id', $section)->value('part');
-                $part === null || ! isset($to[$i]) || DB::table('course_offer_modules')->insert(['tenant_id' => $row->tenant_id, 'course_id' => $event->to, 'section_id' => $to[$i], 'part' => $part]);
+                $part = DB::table('course_offer_modules')->where('course_id', $event->from)->where('section_id', $section)->first(['part', 'is_free']);
+                $part === null || ! isset($to[$i]) || DB::table('course_offer_modules')->insert(['tenant_id' => $row->tenant_id, 'course_id' => $event->to, 'section_id' => $to[$i], 'part' => $part->part, 'is_free' => $part->is_free]);
             }
         });
     }

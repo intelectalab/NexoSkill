@@ -15,6 +15,7 @@ import { Authorization } from './Authorization';
 import { Children } from './Children';
 import { PersonFields } from './PersonFields';
 import { RolePicker } from './RolePicker';
+import { SecondRole } from './SecondRole';
 
 const t = texts.person;
 
@@ -84,6 +85,7 @@ export function PersonDialog({
 
   const say = useSay();
   const setsRoles = useMay('roles.manage');
+  const studies = person.role === 'STUDENT' || person.roles?.some((r) => r.role === 'STUDENT');
   const suspended = person.status === 'SUSPENDED';
   const problem = details.message ?? access.message ?? phone.message ?? status.message;
 
@@ -95,7 +97,7 @@ export function PersonDialog({
         </p>
         {problem && <Notice>{problem}</Notice>}
 
-        {person.role === 'STUDENT' && (person.needs_authorization || person.guardian) && (
+        {studies && (person.needs_authorization || person.guardian) && (
           <Authorization person={person} onChanged={(next) => changed(next, null)} />
         )}
 
@@ -105,7 +107,8 @@ export function PersonDialog({
 
         <form onSubmit={details.onSubmit} className="grid gap-5" noValidate>
           <PersonFields
-            role={person.role}
+            role={studies ? 'STUDENT' : person.role}
+            staff={person.role !== 'STUDENT'}
             value={input}
             errors={details.fields}
             asks={asks}
@@ -141,6 +144,10 @@ export function PersonDialog({
 
         {!isMe && setsRoles && (person.role === 'TEACHER' || person.role === 'COORDINATOR') && (
           <RolePicker key={person.role_id} person={person} onChanged={changed} />
+        )}
+
+        {!isMe && setsRoles && person.role !== 'PARENT' && (
+          <SecondRole person={person} onChanged={changed} />
         )}
 
         {!isMe && (

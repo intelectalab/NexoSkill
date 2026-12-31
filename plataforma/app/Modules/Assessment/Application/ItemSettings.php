@@ -28,7 +28,7 @@ final readonly class ItemSettings implements GradedItems
     private const string GUIDE = 'task_guide';
 
     /** Los exámenes que se guardaron antes de tener estas opciones siguen igual. */
-    private const array RULES = ['behaviour' => 'DEFERRED', 'per_page' => 1, 'sequential' => false, 'expired' => 'SUBMIT', 'grace' => null, 'delay' => 0, 'wrong_penalty' => 0, 'partial' => true, 'bands' => [], 'picks' => []];
+    private const array RULES = ['behaviour' => 'DEFERRED', 'per_page' => 1, 'sequential' => false, 'expired' => 'SUBMIT', 'grace' => null, 'delay' => 0, 'wrong_penalty' => 0, 'partial' => true, 'bands' => [], 'picks' => [], 'layout' => 'AUTO', 'style' => 'PLAIN', 'question_seconds' => null];
 
     public function __construct(private TenantContext $context, private QuestionCatalog $questions, private QuizResults $results, private FileCatalog $files) {}
 
@@ -53,6 +53,7 @@ final readonly class ItemSettings implements GradedItems
                 'minutes' => $q->duration_minutes, 'attempts' => $q->max_attempts ?? 1, 'policy' => $q->grading_policy, 'shuffle' => $q->shuffle_questions, 'answers' => $q->show_answers,
                 'behaviour' => $q->behaviour, 'per_page' => $q->questions_per_page, 'sequential' => $q->navigation === 'SEQUENTIAL', 'expired' => $q->on_time_expired, 'grace' => $q->grace_minutes, 'delay' => $q->delay_after_first_min,
                 'wrong_penalty' => (float) $q->wrong_penalty_pct, 'partial' => $q->partial_credit, 'bands' => json_decode($q->feedback_bands_json, true), 'picks' => json_decode($q->selection_json ?? '[]', true),
+                'layout' => $q->layout, 'style' => $q->style, 'question_seconds' => $q->question_seconds,
                 'has_code' => $door->has_code ?? false, 'networks' => json_decode($door->networks ?? '[]', true), 'max_exits' => $door?->max_exits,
             ];
         }
@@ -154,6 +155,9 @@ final readonly class ItemSettings implements GradedItems
             'behaviour' => ['required', 'in:DEFERRED,IMMEDIATE,INTERACTIVE'],
             'per_page' => ['required', 'integer', 'between:0,50'],
             'sequential' => ['boolean'],
+            'layout' => ['required', 'in:AUTO,TILES,GRID,LIST'],
+            'style' => ['required', 'in:PLAIN,VIVID,INTENSE'],
+            'question_seconds' => ['nullable', 'integer', 'between:5,3600'],
             'expired' => ['required', 'in:SUBMIT,GRACE,DISCARD'],
             'grace' => ['required_if:expired,GRACE', 'nullable', 'integer', 'between:1,60'],
             'delay' => ['required', 'integer', 'between:0,10080'],
@@ -181,6 +185,9 @@ final readonly class ItemSettings implements GradedItems
             'minutes.*' => 'De 1 a 600 minutos, o vacío para no poner límite.',
             'attempts.*' => 'De 1 a 10 intentos.',
             'per_page.*' => 'De 1 a 50, o 0 para todas juntas.',
+            'layout.*' => 'Elige cómo se ven las opciones.',
+            'style.*' => 'Elige un estilo.',
+            'question_seconds.*' => 'De 5 a 3600 segundos, o vacío para no poner límite.',
             'grace.*' => 'De 1 a 60 minutos.',
             'delay.*' => 'De 0 a 10 080 minutos (7 días).',
             'wrong_penalty.*' => 'De 0 a 100 %.',
@@ -231,6 +238,9 @@ final readonly class ItemSettings implements GradedItems
             'behaviour' => $clean['behaviour'], 'questions_per_page' => $clean['per_page'], 'navigation' => $clean['sequential'] ? 'SEQUENTIAL' : 'FREE', 'on_time_expired' => $clean['expired'],
             'grace_minutes' => $clean['expired'] === 'GRACE' ? $clean['grace'] : null, 'delay_after_first_min' => $clean['delay'], 'delay_after_later_min' => $clean['delay'], 'wrong_penalty_pct' => $clean['wrong_penalty'],
             'partial_credit' => (bool) $clean['partial'], 'feedback_bands_json' => json_encode(array_map(fn (array $b): array => ['from' => (int) $b['from'], 'text' => trim($b['text'])], array_values($clean['bands'])), JSON_THROW_ON_ERROR),
+            'layout' => $clean['layout'], 'style' => $clean['style'],
+            // Con varias a la vista, o si puede volver, no hay una pregunta a la que contarle el tiempo
+            'question_seconds' => $clean['sequential'] && (int) $clean['per_page'] === 1 ? $clean['question_seconds'] ?? null : null,
             'selection_json' => $picks === [] ? null : json_encode($picks, JSON_THROW_ON_ERROR),
         ];
         DB::table('assessments')->upsert([

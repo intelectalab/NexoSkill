@@ -1082,6 +1082,258 @@
    "expected": "2*e^(3*x)"
   }
  },
+ "unit_calc": {
+  "stem": "Se envían {n} cajas iguales de {a} × {b} × 50 cm. ¿Cuál es el peso volumétrico de todo el envío?",
+  "hint": "Volumen de una caja en cm³, por la cantidad de cajas, entre el divisor.",
+  "explanation": "`{n}*{a}*{b}*50/{f} = {n*a*b*50/f}` kg. El divisor depende de cómo viaja la carga.",
+  "content": {
+   "variables": [
+    {
+     "name": "n",
+     "from": 4,
+     "to": 12,
+     "step": 2
+    },
+    {
+     "name": "a",
+     "from": 40,
+     "to": 60,
+     "step": 10
+    },
+    {
+     "name": "b",
+     "from": 30,
+     "to": 50,
+     "step": 10
+    }
+   ],
+   "rules": "",
+   "formula": "n*a*b*50/f",
+   "unit": "kg",
+   "others": [],
+   "tolerance": 1,
+   "equal": [],
+   "per": "n",
+   "table": {
+    "name": "f",
+    "title": "Divisor según el transporte",
+    "rows": [
+     {
+      "text": "Aéreo",
+      "value": 6000
+     },
+     {
+      "text": "Mensajería exprés",
+      "value": 5000
+     },
+     {
+      "text": "Terrestre",
+      "value": 3000
+     }
+    ]
+   }
+  }
+ },
+ "compare_docs": {
+  "stem": "Compara la factura con la declaración de aduana. ¿Cuadran?",
+  "hint": "Lee las cifras de a una, no de un vistazo.",
+  "explanation": "El peso neto no coincide: 1 860 kg en la factura y 1 680 kg en la declaración.",
+  "content": {
+   "left": "Factura comercial",
+   "right": "Declaración de aduana",
+   "rows": [
+    {
+     "field": "Importador",
+     "left": "Comercial Andina SAC",
+     "right": "COMERCIAL ANDINA S.A.C.",
+     "same": true,
+     "why": ""
+    },
+    {
+     "field": "Mercancía",
+     "left": "Zapatillas de lona",
+     "right": "Zapatillas de lona",
+     "same": false,
+     "why": ""
+    },
+    {
+     "field": "Cantidad",
+     "left": "1 200 pares",
+     "right": "1 200 pares",
+     "same": false,
+     "why": ""
+    },
+    {
+     "field": "Peso neto",
+     "left": "1 860 kg",
+     "right": "1 680 kg",
+     "same": false,
+     "why": "Hay dos cifras cambiadas de lugar. Con un peso distinto, la aduana detiene la carga."
+    },
+    {
+     "field": "País de origen",
+     "left": "Vietnam",
+     "right": "Vietnam",
+     "same": false,
+     "why": ""
+    },
+    {
+     "field": "Valor",
+     "left": "US$ 14 400.00",
+     "right": "US$ 14 400.00",
+     "same": false,
+     "why": ""
+    }
+   ]
+  }
+ },
+ "critical_order": {
+  "stem": "Vas a reparar una máquina. Ordena los pasos del bloqueo y etiquetado.",
+  "hint": "Cortar la energía no asegura que ya no quede.",
+  "explanation": "Se avisa, se corta, se bloquea, se comprueba y recién entonces se repara.",
+  "content": {
+   "steps": [
+    {
+     "text": "Avisar a los afectados y parar la máquina",
+     "critical": false,
+     "why": ""
+    },
+    {
+     "text": "Cortar todas las fuentes de energía",
+     "critical": false,
+     "why": ""
+    },
+    {
+     "text": "Poner el candado y la tarjeta",
+     "critical": false,
+     "why": ""
+    },
+    {
+     "text": "Comprobar que no quedó energía",
+     "critical": true,
+     "why": "Un condensador o una línea con presión pueden soltar energía aunque el interruptor esté cortado. Sin comprobarlo, nadie mete la mano."
+    },
+    {
+     "text": "Hacer la reparación",
+     "critical": false,
+     "why": ""
+    }
+   ],
+   "extras": [
+    "Dejar el candado puesto y encender para probar"
+   ]
+  }
+ },
+ "priority_order": {
+  "stem": "Llegan estos pedidos al mismo tiempo. Ordénalos según cuál atiendes primero.",
+  "hint": "Mira a cuántas personas detiene cada uno.",
+  "explanation": "Primero lo que detiene a más gente y no tiene otra salida.",
+  "content": {
+   "cases": [
+    {
+     "text": "Nadie puede facturar: el sistema de ventas no abre",
+     "why": "Detiene a toda la empresa y cada minuto cuesta ventas."
+    },
+    {
+     "text": "Un área entera se quedó sin internet",
+     "why": "Para a varias personas, pero la empresa sigue vendiendo."
+    },
+    {
+     "text": "La impresora de una oficina no imprime",
+     "why": "Hay otra impresora: puede esperar unas horas."
+    },
+    {
+     "text": "Alguien pide un segundo monitor",
+     "why": "Es una mejora, no una falla."
+    }
+   ]
+  }
+ },
+ "range_check": {
+  "stem": "Lee cada medición y di si está dentro de lo normal, fuera o en nivel crítico.",
+  "hint": "El rango cambia con el modelo: mira el de cada fila.",
+  "explanation": "El modelo B trabaja más frío que el A: lo que en uno es normal, en el otro no.",
+  "content": {
+   "rows": [
+    {
+     "name": "Temperatura del motor",
+     "case": "Modelo A",
+     "value": 78,
+     "unit": "°C",
+     "low": 40,
+     "high": 85,
+     "critical_low": "",
+     "critical_high": 105,
+     "why": ""
+    },
+    {
+     "name": "Temperatura del motor",
+     "case": "Modelo B",
+     "value": 108,
+     "unit": "°C",
+     "low": 40,
+     "high": 70,
+     "critical_low": "",
+     "critical_high": 95,
+     "why": "Pasó de 95: se para la máquina y se avisa. Seguir puede quemar el motor."
+    },
+    {
+     "name": "Presión de aire",
+     "case": "Línea 2",
+     "value": 5.4,
+     "unit": "bar",
+     "low": 6,
+     "high": 8,
+     "critical_low": 3,
+     "critical_high": 10,
+     "why": "Está baja, pero no obliga a parar."
+    }
+   ],
+   "show_critical": false
+  }
+ },
+ "label_image": {
+  "stem": "Este es el plano de un almacén, visto desde arriba. Pon su nombre a cada zona.",
+  "hint": "La mercadería entra por la izquierda y sale por la derecha.",
+  "explanation": "La recepción está junto a la entrada y el despacho junto a la salida: así la mercadería avanza en un solo sentido.",
+  "content": {
+   "image": {
+    "id": "00000000-0000-0000-0000-000000000011",
+    "ratio": 1.6
+   },
+   "spots": [
+    {
+     "name": "Recepción",
+     "x": 18.1,
+     "y": 58
+    },
+    {
+     "name": "Estantes",
+     "x": 46.9,
+     "y": 39
+    },
+    {
+     "name": "Despacho",
+     "x": 81.9,
+     "y": 58
+    },
+    {
+     "name": "Oficina",
+     "x": 85,
+     "y": 26
+    },
+    {
+     "name": "Extintor",
+     "x": 14.1,
+     "y": 15.6
+    }
+   ],
+   "extras": [
+    "Comedor",
+    "Taller"
+   ]
+  }
+ },
  "hotspot": {
   "stem": "Señala cada parte del paisaje.",
   "hint": "El río cruza la parte de abajo.",

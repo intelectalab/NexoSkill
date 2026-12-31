@@ -43,6 +43,7 @@ final readonly class Completions implements CourseCompletion
                     'percent' => $required === [] ? 0 : min(100, intdiv(100 * $done, count($required))),
                     'enrolled_at' => (string) $e->enrolled_at,
                     'done_at' => $last === null ? $e->previous_done_at : max($last, (string) $e->restarted_at),
+                    'before_at' => $last === null ? null : $e->previous_done_at,
                     'again' => $last === null && $e->previous_done_at !== null,
                 ];
             }

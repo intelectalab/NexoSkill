@@ -10,6 +10,7 @@ import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
 import { PageNote, PageTitle } from '../ui/PageTitle';
 import { useLoad } from '../ui/useLoad';
+import { Select } from '../ui/Select';
 import { useSubmit } from '../ui/useSubmit';
 import { ownKey, type OwnKey as Own } from './api';
 import { texts } from './texts';
@@ -37,13 +38,23 @@ export function OwnKey({ onOpen }: { onOpen: (changes: { ai: boolean }) => void 
         <PageNote>{say(t.about)}</PageNote>
       </header>
       <Loaded value={now} error={error}>
-        {({ data }) => (
+        {({ data, providers, default: usual }) => (
           <div className="border-line bg-surface grid max-w-2xl gap-4 rounded-2xl border p-5">
             {data === null || changing ? (
-              <Form onSaved={take} onClose={data === null ? null : () => setChanging(false)} />
+              <Form
+                providers={providers}
+                first={data?.provider ?? usual}
+                onSaved={take}
+                onClose={data === null ? null : () => setChanging(false)}
+              />
             ) : (
               <>
-                <p className="font-semibold">{t.ends(data.secret_last)}</p>
+                <p className="font-semibold">
+                  {t.ends(
+                    providers.find((p) => p.id === data.provider)?.name ?? data.provider,
+                    data.secret_last,
+                  )}
+                </p>
                 <p className="text-muted">{t.since(day(data.connected_at))}</p>
                 <p>{t.now}</p>
                 <div className="flex flex-wrap gap-3">
@@ -73,23 +84,40 @@ export function OwnKey({ onOpen }: { onOpen: (changes: { ai: boolean }) => void 
 }
 
 function Form({
+  providers,
+  first,
   onSaved,
   onClose,
 }: {
+  providers: Own['providers'];
+  first: string;
   onSaved: (next: Own) => void;
   onClose: (() => void) | null;
 }) {
   const say = useSay();
+  const [vendor, setVendor] = useState(first);
+  const chosen = providers.find((p) => p.id === vendor);
+  const name = chosen?.name ?? '';
   const [secret, setSecret] = useState('');
   const [limit, setLimit] = useState('300');
-  const form = useSubmit(async () => onSaved(await ownKey.connect(secret.trim(), Number(limit))));
+  const form = useSubmit(async () =>
+    onSaved(await ownKey.connect(vendor, secret.trim(), Number(limit))),
+  );
   return (
     <form onSubmit={form.onSubmit} noValidate className="grid gap-4">
-      <p>{t.where}</p>
       {form.message && <Notice>{form.message}</Notice>}
+      <Select
+        label={t.provider}
+        options={Object.fromEntries(providers.map((p) => [p.id, p.name]))}
+        hint={chosen?.pdf === false ? t.noPdf(name) : undefined}
+        value={vendor}
+        error={form.fields.provider}
+        onChange={(e) => setVendor(e.target.value)}
+      />
+      <p>{t.where(name)}</p>
       <Field
         label={t.key}
-        hint={t.keyHint}
+        hint={t.keyHint(chosen?.begins ?? '')}
         type="password"
         value={secret}
         maxLength={300}

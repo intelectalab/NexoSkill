@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Ai\Application;
 
+use App\Modules\Ai\Domain\Contacts;
 use App\Modules\Ai\Domain\CreditProblem;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Courses\Application\Contracts\CourseItems;
@@ -37,7 +38,7 @@ final readonly class Tutor
 
     private const int ERRORS = 15;
 
-    public function __construct(private TenantContext $context, private AiProvider $provider, private Credits $credits, private OwnPractice $practice, private CourseDirectory $courses, private CourseItems $items, private StudentDirectory $people) {}
+    public function __construct(private TenantContext $context, private AiProvider $provider, private Credits $credits, private OwnPractice $practice, private CourseDirectory $courses, private CourseItems $items, private StudentDirectory $people, private StudentGuard $guard) {}
 
     /** @return array{open: bool, exam?: bool, left?: int, limit?: int} `exam`: ahora no, porque está rindiendo uno */
     public function state(string $studentId): array
@@ -58,10 +59,14 @@ final readonly class Tutor
         $this->demand($studentId);
         $question = $this->practice->failed($studentId, $questionItemId) ?? self::refuse('NOT_CLOSED', 'Esto se puede pedir cuando fallas una pregunta y ya está cerrada.');
 
-        // Lo único que escribió él
+        $courseId = $this->courseOf($questionItemId);
+        // Lo único que escribió él. Se mira antes de llamar: lo que no se pide no gasta
+        $written = is_array($question['response']) && is_string($question['response']['text'] ?? null) ? $question['response']['text'] : '';
+        $this->guard->worries($studentId, $courseId, $written) && self::refuse('SUPPORT', $this->guard->support());
+        $this->guard->blocks($written, $courseId) && self::refuse('OFF_LIMITS', StudentGuard::OFF_LIMITS);
         $question['response'] = $this->withoutPerson($studentId, $question['response']);
 
-        return $this->send($studentId, $key, 'Ayuda a un alumno: explicar una pregunta', TutorPrompts::explain(), TutorPrompts::question($question));
+        return $this->send($studentId, $key, 'Ayuda a un alumno: explicar una pregunta', TutorPrompts::explain(), TutorPrompts::question($question), $courseId);
     }
 
     /** «¿Por dónde empiezo?» */
@@ -97,19 +102,30 @@ final readonly class Tutor
 
     private function send(string $studentId, string $key, string $description, string $system, string $text, ?string $courseId = null): string
     {
-        try {
-            // Vale lo mismo que escribir una pregunta
-            $job = $this->credits->reserve($key, 'TUTOR', ['QUESTION' => 1], $description, $courseId);
-        } catch (CreditProblem $e) {
-            // Del saldo de su institución no se le habla
-            throw $e->reason === 'AI_STUDENT_LIMIT' ? $e : CreditProblem::resting();
-        }
-        $job['is_new'] && dispatch(new HelpStudent((string) $this->context->tenantId(), $job['id'], $system, $text));
+        $job = $this->reserve($key, $description, $courseId);
+        $job['is_new'] && dispatch(new HelpStudent((string) $this->context->tenantId(), $job['id'], TutorPrompts::within($system, $this->guard->rules()), $text, $courseId));
 
         return $job['id'];
     }
 
-    private function demand(string $studentId): void
+    /**
+     * Aparta una ayuda de las del mes: la conversación gasta de las mismas.
+     *
+     * @return array{id: string, is_new: bool}
+     */
+    public function reserve(string $key, string $description, ?string $courseId): array
+    {
+        try {
+            // Vale lo mismo que escribir una pregunta
+            return $this->credits->reserve($key, 'TUTOR', ['QUESTION' => 1], $description, $courseId);
+        } catch (CreditProblem $e) {
+            // Del saldo de su institución no se le habla
+            throw $e->reason === 'AI_STUDENT_LIMIT' ? $e : CreditProblem::resting();
+        }
+    }
+
+    /** Se detiene si para él no hay ayuda, o si no la hay ahora. */
+    public function demand(string $studentId): void
     {
         $this->settings($studentId) === null && abort(404);
         $this->isTesting($studentId) && self::refuse('EXAM_OPEN', 'Tienes un examen o simulacro abierto. Termínalo y vuelve a pedir ayuda.');
@@ -139,7 +155,16 @@ final readonly class Tutor
         });
     }
 
-    private function isTesting(string $studentId): bool
+    /** De qué curso es la pregunta; las del banco general no son de ninguno. */
+    private function courseOf(string $questionItemId): ?string
+    {
+        $course = $this->context->elevate(fn (): mixed => DB::table('submission_items as i')->join('question_versions as v', 'v.id', '=', 'i.question_version_id')->join('questions as q', 'q.id', '=', 'v.question_id')
+            ->join('skills as k', 'k.id', '=', 'q.skill_id')->join('question_banks as b', 'b.id', '=', 'k.bank_id')->where('i.id', $questionItemId)->value('b.course_id'));
+
+        return is_string($course) ? $course : null;
+    }
+
+    public function isTesting(string $studentId): bool
     {
         return $this->context->elevate(fn (): bool => DB::table('submissions')->where('user_id', $studentId)->whereIn('mode', ['QUIZ', 'EXAM', 'MOCK'])->whereIn('status', ['IN_PROGRESS', 'GRACE'])
             ->where(fn ($q) => $q->whereNull('expires_at')->orWhereRaw('greatest(expires_at, grace_until) > now()'))->exists());
@@ -150,7 +175,7 @@ final readonly class Tutor
      *
      * @return array{list<array{title: string, text: string}>, list<string>}
      */
-    private function material(string $studentId, string $courseId, string $about): array
+    public function material(string $studentId, string $courseId, string $about): array
     {
         $words = self::roots($about);
         $outline = $found = [];
@@ -178,7 +203,7 @@ final readonly class Tutor
     }
 
     /** @return list<string> sus palabras largas, sin tildes ni terminación */
-    private static function roots(string $text): array
+    public static function roots(string $text): array
     {
         preg_match_all('/[a-z]{4,}/', strtolower(Str::ascii($text)), $m);
 
@@ -186,7 +211,7 @@ final readonly class Tutor
     }
 
     /** Lo que escribió puede traer su nombre o su correo: al proveedor no llega ninguno. */
-    private function withoutPerson(string $studentId, mixed $response): mixed
+    public function withoutPerson(string $studentId, mixed $response): mixed
     {
         $who = $this->context->elevate(fn (): ?array => $this->people->describe([$studentId])[$studentId] ?? null) ?? [];
         $own = [$who['email'] ?? '', $who['code'] ?? '', trim(($who['first_name'] ?? '').' '.($who['last_name'] ?? '')), ...preg_split('/\s+/', ($who['first_name'] ?? '').' '.($who['last_name'] ?? '')) ?: []];
@@ -194,18 +219,20 @@ final readonly class Tutor
         usort($own, fn (string $a, string $b): int => mb_strlen($b) <=> mb_strlen($a));
         $marks = ['/[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.\p{L}{2,}/u', ...array_map(fn (string $w): string => '/(?<![\p{L}\p{N}])'.preg_quote($w, '/').'(?![\p{L}\p{N}])/iu', $own)];
         if (is_string($response)) {
-            return (string) preg_replace($marks, '[…]', $response);
+            return Contacts::hide((string) preg_replace($marks, '[…]', $response));
         }
         if (is_array($response)) {
-            array_walk_recursive($response, function (mixed &$v) use ($marks): void {
+            array_walk_recursive($response, function (mixed &$v, int|string $k) use ($marks): void {
                 $v = is_string($v) ? (string) preg_replace($marks, '[…]', $v) : $v;
+                // Solo en lo que escribió: en lo demás, un número largo es parte de la pregunta
+                $v = $k === 'text' && is_string($v) ? Contacts::hide($v) : $v;
             });
         }
 
         return $response;
     }
 
-    private static function refuse(string $code, string $message): never
+    public static function refuse(string $code, string $message): never
     {
         throw new HttpResponseException(new JsonResponse(['code' => $code, 'message' => $message], 409));
     }

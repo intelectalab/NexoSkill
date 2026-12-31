@@ -9,6 +9,7 @@ use App\Modules\Questions\Application\Contracts\LiveBank;
 use App\Modules\Questions\Domain\Variants;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use stdClass;
 
@@ -16,7 +17,7 @@ use stdClass;
 final readonly class RunLive implements LiveBank
 {
     /** Los que se responden tocando, sin escribir ni arrastrar. */
-    private const array KINDS = ['single', 'multi', 'tf'];
+    public const array KINDS = ['single', 'multi', 'tf'];
 
     private const int MAX = 30;
 
@@ -58,27 +59,63 @@ final readonly class RunLive implements LiveBank
         return ['quizzes' => $quizzes, 'topics' => $topics];
     }
 
-    public function deal(string $courseId, ?string $quizId, ?string $topicId, int $count): array
+    public function deal(string $courseId, array $quizIds, array $topicIds, int $count): array
     {
-        if ($quizId !== null) {
-            $quiz = $this->quizzes($courseId)[$quizId] ?? abort(404);
+        $titles = $sources = [];
+        $quizzes = $quizIds === [] ? [] : $this->quizzes($courseId);
+        foreach ($quizIds as $id) {
+            $quiz = $quizzes[$id] ?? abort(404);
             $versions = $this->fixed($quiz['content']);
             foreach ($quiz['content']['picks'] ?? [] as $pick) {
                 /** @var list<string> $more */
                 $more = $this->ofPick($courseId, $pick)->whereNotIn('v.id', $versions)->inRandomOrder()->limit($pick['count'])->pluck('v.id')->all();
                 $versions = [...$versions, ...$more];
             }
-            $title = $quiz['title'];
-            $versions = array_slice($versions, 0, self::MAX);
-        } else {
-            $topic = DB::table('skills as t')->join('question_banks as b', 'b.id', '=', 't.bank_id')->where('t.id', $topicId)->where('t.status', 'ACTIVE')
+            $titles[] = $quiz['title'];
+            $sources[] = $versions;
+        }
+        if (count($quizIds) === 1 && $topicIds === []) {
+            return ['titles' => $titles, 'versions' => array_slice($sources[0], 0, self::MAX)];
+        }
+        $count = min($count, self::MAX);
+        foreach ($topicIds as $id) {
+            $topic = DB::table('skills as t')->join('question_banks as b', 'b.id', '=', 't.bank_id')->where('t.id', $id)->where('t.status', 'ACTIVE')
                 ->where(fn (Builder $w) => $w->whereNull('b.course_id')->orWhere('b.course_id', $courseId))->first(['t.id', 't.title']) ?? abort(404);
-            $title = $topic->title;
+            $titles[] = $topic->title;
+            // Unas pocas de más: una misma pregunta puede estar en dos de las fuentes
             /** @var list<string> $versions */
-            $versions = $this->open($courseId)->whereIn('q.skill_id', $this->banks->branch([$topic->id]))->inRandomOrder()->limit(min($count, self::MAX))->pluck('v.id')->all();
+            $versions = $this->open($courseId)->whereIn('q.skill_id', $this->banks->branch([$topic->id]))->inRandomOrder()->limit($count * (count($quizIds) + count($topicIds)))->pluck('v.id')->all();
+            $sources[] = $versions;
         }
 
-        return ['title' => $title, 'questions' => array_map(fn (string $id): array => ['version_id' => $id, 'seed' => random_int(1, PHP_INT_MAX)], $versions)];
+        return ['titles' => $titles, 'versions' => self::spread($sources, $count)];
+    }
+
+    /**
+     * Una de cada fuente por vuelta: si a una se le acaban, siguen las otras.
+     *
+     * @param  list<list<string>>  $sources
+     * @return list<string> mezcladas
+     */
+    private static function spread(array $sources, int $count): array
+    {
+        $sources = array_map(fn (array $s): array => Arr::shuffle($s), $sources);
+        $taken = [];
+        while (count($taken) < $count && array_filter($sources) !== []) {
+            foreach ($sources as $i => $source) {
+                $next = null;
+                while ($source !== [] && ($next === null || isset($taken[$next]))) {
+                    $next = array_shift($source);
+                }
+                $sources[$i] = $source;
+                if ($next !== null && count($taken) < $count) {
+                    $taken[$next] = true;
+                }
+            }
+        }
+
+        /** @var list<string> */
+        return Arr::shuffle(array_keys($taken));
     }
 
     public function show(string $versionId, int $seed, string $personId): array
@@ -159,8 +196,9 @@ final readonly class RunLive implements LiveBank
             ->where(fn (Builder $w) => $w->whereNull('b.course_id')->orWhere('b.course_id', $courseId));
     }
 
+    /** Quien además estudia no juega con las que le pueden tomar: al cerrar cada una vería su respuesta. */
     private function playable(): Builder
     {
-        return DB::table('questions as q')->join('question_versions as v', 'v.id', '=', 'q.current_version_id')->where('q.status', 'PUBLISHED')->whereIn('v.kind', self::KINDS);
+        return $this->banks->withoutTheirExams(DB::table('questions as q'))->join('question_versions as v', 'v.id', '=', 'q.current_version_id')->where('q.status', 'PUBLISHED')->whereIn('v.kind', self::KINDS);
     }
 }

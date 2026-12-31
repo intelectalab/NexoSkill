@@ -2,6 +2,7 @@ import { ended } from '../dates';
 import type { ExamEvent, QuizSettings } from './api';
 
 const plural = (n: number, one: string, many: string) => `${String(n)} ${n === 1 ? one : many}`;
+const seconds = (n: number) => plural(n, 'segundo', 'segundos');
 const minutes = (n: number) => plural(n, 'minuto', 'minutos');
 
 /** «110 min» se entiende mejor como «1 h 50 min». */
@@ -10,7 +11,7 @@ export const lasting = (n: number) =>
 
 export const examTexts = {
   form: {
-    presets: 'Empezar con',
+    presets: 'Más reglas: parte de…',
     presetsHint: 'Llena las opciones de abajo. Después cambias lo que quieras.',
     presetNames: {
       free: 'Práctica libre',
@@ -61,6 +62,8 @@ export const examTexts = {
     },
     perPage: 'Preguntas por página',
     perPageHint: 'Con 0 van todas juntas.',
+    seconds: 'Segundos para cada pregunta (opcional)',
+    secondsHint: 'Al acabarse pasa sola a la siguiente. Vacío: sin límite por pregunta.',
     sequential: 'No puede volver a una página que ya pasó',
     sequentialHint:
       'Lo que dejó en blanco se queda así. Sin marcar, revisa todo antes de entregar.',
@@ -115,6 +118,7 @@ export const examTexts = {
     always: 'Está siempre abierto.',
     lasts: (n: number) => `Cada alumno tiene ${lasting(n)}.`,
     noLimit: 'No hay límite de tiempo.',
+    each: (n: number) => `Hay ${seconds(n)} para cada pregunta.`,
     grace: (n: number) => `Después tiene ${minutes(n)} para entregar, sin cambiar nada.`,
     discard: 'Si no entrega a tiempo, no cuenta.',
     size: (n: number, points: number) =>
@@ -141,6 +145,8 @@ export const examTexts = {
     grace: (n: number) =>
       `Al acabarse el tiempo tienes ${minutes(n)} para entregar, sin cambiar nada.`,
     discard: 'Tienes que entregar antes de que se acabe el tiempo. Si no, no cuenta.',
+    each: (n: number) =>
+      `Tienes ${seconds(n)} para cada pregunta. Al acabarse, pasas a la siguiente con lo que hayas respondido.`,
     forward: 'Solo avanzas: no podrás volver a una página que ya pasaste.',
     IMMEDIATE: 'Compruebas pregunta por pregunta. Lo que compruebas ya no se cambia.',
     INTERACTIVE:
@@ -176,6 +182,9 @@ export const examTexts = {
     send: 'Enviar',
     grace: 'Se acabó el tiempo para responder. Lo que guardaste sigue ahí: entrégalo ahora.',
     over: 'Se acabó el tiempo.',
+    own: 'Tiempo para esta pregunta',
+    ownSoon: 'Quedan 10 segundos para esta pregunta.',
+    ownOver: 'Se acabó el tiempo de esta pregunta. Se guardó lo que respondiste.',
     offline: 'Sin conexión. Sigue respondiendo: se guarda cuando vuelva.',
     exits: (n: number, max: number) =>
       `Saliste de la ventana ${String(n)} de ${String(max)} veces. A la última se entrega solo.`,
@@ -233,6 +242,7 @@ export const examTexts = {
     saveCode: 'Guardar la clave',
     exceptTitle: 'Más tiempo, otra fecha u otro intento',
     percent: 'Tiempo de más, en %',
+    percentEach: (n: number) => `Con 50, tendría ${seconds(Math.ceil(n * 1.5))} por pregunta.`,
     percentHint: (n: number) => `Con 50, tendría ${lasting(Math.ceil(n * 1.5))}.`,
     moreAttempts: 'Intentos de más',
     until: 'Puede rendir hasta',

@@ -3,6 +3,7 @@ import { type ReactNode, useState } from 'react';
 import { PageNote, PageTitle } from '../ui/PageTitle';
 import { day } from '../dates';
 import { useMay } from '../permissions';
+import { navigate } from '../router';
 import { useSay } from '../template';
 import { Button } from '../ui/Button';
 import { Field } from '../ui/Field';
@@ -14,6 +15,7 @@ import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { ai, type Credits, type MaybeCredits } from './api';
 import { goBuy, useBuys } from './Short';
+import { ChatSwitch } from './chat/ChatSwitch';
 import { Tasks } from './Tasks';
 import { credits, many, texts as t } from './texts';
 
@@ -21,6 +23,7 @@ const WEEK = 7 * 86_400_000;
 
 export function CreditsPage() {
   const [now, error, setNow] = useLoad(ai.credits, 'creditos');
+  const manages = useMay('institution.manage');
   return (
     <section className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <Loaded value={now} error={error}>
@@ -30,7 +33,15 @@ export function CreditsPage() {
           ) : (
             <>
               <PageTitle>{t.title}</PageTitle>
-              <p>{t.closed}</p>
+              <p>{manages ? t.closedOwn : t.closed}</p>
+              {manages && (
+                <Button
+                  className="justify-self-start"
+                  onClick={() => navigate('/integraciones/ia')}
+                >
+                  {t.own.start}
+                </Button>
+              )}
             </>
           )
         }
@@ -332,6 +343,7 @@ function Helps({
         </div>
       </form>
       <p className="text-muted">{say(t.helps.used(helps.used, helps.students))}</p>
+      <ChatSwitch helps={helps.on} />
     </Box>
   );
 }

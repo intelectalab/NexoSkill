@@ -22,9 +22,12 @@ final readonly class KeepOwnFields implements OwnFields
 
     public function all(string $about): array
     {
+        $links = DB::table('own_choice_categories')->orderBy('choice')->get(['field_id', 'choice', 'category_id'])->groupBy('field_id');
+
         return array_values(DB::table('own_fields')->where('about', $about)->orderBy('position')->orderBy('name')->get()->map(fn (stdClass $f): array => [
             'id' => $f->id, 'name' => $f->name, 'kind' => $f->kind, 'choices' => $f->choices_json === null ? [] : json_decode($f->choices_json, true, flags: JSON_THROW_ON_ERROR),
-            'required' => $f->required, 'seen' => $f->seen_by_owner,
+            'required' => $f->required, 'seen' => $f->seen_by_owner, 'recommends' => $f->recommends,
+            'links' => array_values(($links->get($f->id) ?? collect())->map(fn (stdClass $l): array => ['choice' => $l->choice, 'category' => $l->category_id])->all()),
         ])->all());
     }
 
@@ -38,24 +41,30 @@ final readonly class KeepOwnFields implements OwnFields
         $clean = validator($data, [
             'fields' => ['present', 'array', 'max:'.self::MOST], 'fields.*.id' => ['nullable', 'uuid'], 'fields.*.name' => ['required', 'string', 'max:60', 'distinct:ignore_case'],
             'fields.*.kind' => ['required', Rule::in(['TEXT', 'NUMBER', 'DATE', 'CHOICE'])], 'fields.*.required' => ['boolean'], 'fields.*.seen' => ['boolean'],
-            'fields.*.choices' => ['nullable', 'array', 'max:60'], 'fields.*.choices.*' => ['required', 'string', 'max:80', 'distinct'],
+            'fields.*.choices' => ['nullable', 'array', 'max:60'], 'fields.*.choices.*' => ['required', 'string', 'max:80'],
+            'fields.*.recommends' => ['boolean'], 'fields.*.links' => ['nullable', 'array', 'max:600'], 'fields.*.links.*.choice' => ['required', 'string', 'max:80'], 'fields.*.links.*.category' => ['required', 'uuid'],
         ], ['fields.max' => 'Admite hasta '.self::MOST.' datos.', 'fields.*.name.distinct' => 'Ya hay un dato con ese nombre.', 'fields.*.name.*' => 'Escribe cómo se llama, en hasta 60 letras.',
-            'fields.*.kind.*' => 'Elige qué se escribe ahí.', 'fields.*.choices.*' => 'Escribe opciones distintas, de hasta 80 letras y no más de 60.'])->validate();
+            'fields.*.kind.*' => 'Elige qué se escribe ahí.', 'fields.*.choices.*' => 'Escribe opciones de hasta 80 letras, y no más de 60.'])->validate();
+
+        if (count(array_filter(array_column($clean['fields'], 'recommends'))) > 1) {
+            throw ValidationException::withMessages(['fields' => 'Solo un dato puede servir para recomendar cursos.']);
+        }
 
         DB::transaction(function () use ($about, $clean): void {
+            $categories = DB::table('course_categories')->pluck('id')->all();
             /** @var array<string, string> $before */
             $before = DB::table('own_fields')->where('about', $about)->lockForUpdate()->pluck('kind', 'id')->all();
             $kept = array_values(array_filter(array_column($clean['fields'], 'id')));
             DB::table('own_fields')->where('about', $about)->whereNotIn('id', $kept)->delete();
             // Dos que intercambian su nombre chocarían a mitad de camino
-            DB::table('own_fields')->where('about', $about)->update(['name' => DB::raw('id::text')]);
+            DB::table('own_fields')->where('about', $about)->update(['name' => DB::raw('id::text'), 'recommends' => false]);
             foreach (array_values($clean['fields']) as $i => $f) {
-                $choices = $f['kind'] === 'CHOICE' ? array_values($f['choices'] ?? []) : null;
+                $choices = $f['kind'] === 'CHOICE' ? array_values(array_unique($f['choices'] ?? [])) : null;
                 if ($choices === []) {
                     throw ValidationException::withMessages(["fields.$i.choices" => 'Escribe al menos una opción.']);
                 }
                 $row = ['name' => trim($f['name']), 'kind' => $f['kind'], 'choices_json' => $choices === null ? null : json_encode($choices, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
-                    'required' => (bool) ($f['required'] ?? false), 'seen_by_owner' => $about === 'PERSON' && ($f['seen'] ?? false), 'position' => $i];
+                    'required' => (bool) ($f['required'] ?? false), 'seen_by_owner' => $about === 'PERSON' && ($f['seen'] ?? false), 'position' => $i, 'recommends' => $choices !== null && ($f['recommends'] ?? false)];
                 $id = $f['id'] ?? null;
                 if ($id !== null && isset($before[$id])) {
                     if ($before[$id] !== $f['kind'] && $f['kind'] !== 'TEXT' && DB::table('own_values')->where('field_id', $id)->exists()) {
@@ -63,8 +72,13 @@ final readonly class KeepOwnFields implements OwnFields
                     }
                     DB::table('own_fields')->where('id', $id)->update($row);
                 } else {
-                    DB::table('own_fields')->insert([...$row, 'id' => (string) Str::uuid7(), 'tenant_id' => $this->context->tenantId(), 'about' => $about]);
+                    $id = (string) Str::uuid7();
+                    DB::table('own_fields')->insert([...$row, 'id' => $id, 'tenant_id' => $this->context->tenantId(), 'about' => $about]);
                 }
+                DB::table('own_choice_categories')->where('field_id', $id)->delete();
+                // Una opción o una categoría que ya no está no recomienda nada
+                $links = $row['recommends'] ? array_filter($f['links'] ?? [], fn (array $l): bool => in_array($l['choice'], $choices ?? [], true) && in_array($l['category'], $categories, true)) : [];
+                DB::table('own_choice_categories')->insertOrIgnore(array_values(array_map(fn (array $l): array => ['tenant_id' => $this->context->tenantId(), 'field_id' => $id, 'choice' => $l['choice'], 'category_id' => $l['category']], $links)));
             }
             $this->audit->note('institution.own_fields', 'institution', (string) $this->context->tenantId(), ['names' => implode(', ', array_column($clean['fields'], 'name'))]);
         });
@@ -136,6 +150,17 @@ final readonly class KeepOwnFields implements OwnFields
         }
 
         return $ids;
+    }
+
+    public function recommending(string $about): ?array
+    {
+        $field = array_values(array_filter($this->all($about), fn (array $f): bool => $f['recommends']))[0] ?? null;
+        if ($field === null) {
+            return null;
+        }
+        $names = DB::table('course_categories')->pluck('name', 'id');
+
+        return ['id' => $field['id'], 'name' => $field['name'], 'choices' => $field['choices'], 'links' => array_map(fn (array $l): array => [...$l, 'name' => (string) $names[$l['category']]], $field['links'])];
     }
 
     public function mine(): array

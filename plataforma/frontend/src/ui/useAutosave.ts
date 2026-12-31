@@ -88,3 +88,20 @@ export function useAutosave<T extends object>(
 
   return { change, flush, state, message, fields };
 }
+
+export type Autosave = Pick<
+  ReturnType<typeof useAutosave>,
+  'flush' | 'state' | 'message' | 'fields'
+>;
+
+/** De varios que guardan en la misma pantalla, el que hay que mirar: «Todo guardado» es de todos o de ninguno. */
+export function mostUrgent(...autos: [Autosave, ...Autosave[]]): Autosave {
+  const wrong = (a: Autosave) => Object.keys(a.fields).length > 0;
+  return (
+    autos.find((a) => a.state === 'failed') ??
+    autos.find((a) => a.state === 'saving') ??
+    autos.find(wrong) ??
+    autos.find((a) => a.state === 'saved') ??
+    autos[0]
+  );
+}

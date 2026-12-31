@@ -1,11 +1,10 @@
 import { Check, Scale, X } from 'lucide-react';
-import { useContext, useId } from 'react';
+import { useId } from 'react';
 
-import { ChildContext } from '../../theme/child';
 import { Field } from '../../ui/Field';
 import { plain } from '../../ui/plain';
 import { WithFormulas } from '../../ui/RichText';
-import { lookOf, PlainContext } from '../presentation';
+import { lookOf, type Style, toneOf, useFace } from '../presentation';
 import { texts } from '../texts';
 import { type Chip, define, removeAt, replaceAt } from './define';
 import { Rows } from './rows';
@@ -30,6 +29,7 @@ export function Pair({
   onChange,
   disabled = false,
   tall = false,
+  style = 'PLAIN',
 }: {
   label: string;
   value: boolean | null;
@@ -37,16 +37,18 @@ export function Pair({
   disabled?: boolean;
   /** Con la marca encima, para una sola afirmación. */
   tall?: boolean;
+  style?: Style;
 }) {
   const name = useId();
   return (
     <div role="radiogroup" aria-label={label} className="grid grid-cols-2 gap-3">
       {[true, false].map((side) => {
         const Icon = side ? Check : X;
+        const tone = toneOf(style, side ? 0 : 1);
         return (
           <label
             key={String(side)}
-            className={`border-line has-checked:border-brand-ink has-checked:bg-soft has-focus-visible:outline-brand-ink flex items-center justify-center gap-2 rounded-xl border-2 px-2 font-semibold has-focus-visible:outline-2 has-focus-visible:outline-offset-2 ${tall ? 'min-h-37 flex-col text-lg sm:text-[1.375rem]' : 'min-h-14'} ${disabled ? '' : 'hover:border-brand-ink cursor-pointer'}`}
+            className={`has-focus-visible:outline-brand-ink flex items-center justify-center gap-2 rounded-xl border-2 px-2 font-semibold has-focus-visible:outline-2 has-focus-visible:outline-offset-2 ${tone.box} ${tall ? 'min-h-37 flex-col text-lg sm:text-[1.375rem]' : 'min-h-14'} ${disabled ? '' : style === 'PLAIN' ? 'hover:border-brand-ink cursor-pointer' : 'cursor-pointer'}`}
           >
             <input
               type="radio"
@@ -59,7 +61,9 @@ export function Pair({
             <Icon
               aria-hidden="true"
               className={
-                tall ? 'bg-soft text-muted size-14 shrink-0 rounded-full p-3' : 'size-5 shrink-0'
+                tall
+                  ? `${style === 'PLAIN' ? 'bg-soft text-muted' : tone.badge} size-14 shrink-0 rounded-full p-3`
+                  : 'size-5 shrink-0'
               }
             />
             {side ? t.true : t.false}
@@ -145,9 +149,8 @@ export const trueFalse = define<
     );
   },
   Answer: ({ prompt, value, onChange, disabled }) => {
-    const kept = useContext(PlainContext);
-    const child = useContext(ChildContext);
-    const tall = lookOf('tf', prompt) === 'TILES' && !kept && !child;
+    const { look, style } = useFace(lookOf('tf', prompt));
+    const tall = look === 'TILES';
     return (
       <ol className="grid gap-5">
         {prompt.statements.map((s) => (
@@ -158,6 +161,7 @@ export const trueFalse = define<
             <Pair
               label={plain(s.text)}
               tall={tall}
+              style={style}
               value={value?.values[s.id] ?? null}
               disabled={disabled}
               onChange={(side) => onChange({ values: { ...value?.values, [s.id]: side } })}

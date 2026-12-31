@@ -52,7 +52,7 @@ final class PlanReport
         $until = json_decode((string) DB::scalar('select app.limit_extras()'), true);
         $found = [];
         foreach ($until as $key => $day) {
-            $cap = array_key_exists($key, $own) ? $own[$key] : 0;
+            $cap = PlanKeys::in($own, $key);
             if (in_array($key, PlanKeys::notYet(), true) || $cap === null || ($limits[$key] !== null && $limits[$key] <= $cap)) {
                 continue;
             }
@@ -93,7 +93,7 @@ final class PlanReport
     {
         $found = [];
         foreach ($now as $key => $value) {
-            $then = array_key_exists($key, $next) ? $next[$key] : 0;
+            $then = PlanKeys::in($next, $key);
             if ($then !== $value) {
                 $found[] = isset(PlanKeys::FEATURES[$key]) ? PlanKeys::name($key).($then === 0 ? ': deja de incluirse' : ': se incluye')
                     : PlanKeys::name($key).': de '.self::said($key, $value).' a '.self::said($key, $then);

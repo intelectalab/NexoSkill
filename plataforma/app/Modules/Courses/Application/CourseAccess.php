@@ -6,6 +6,7 @@ namespace App\Modules\Courses\Application;
 
 use App\Modules\Courses\Domain\CourseRole;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -27,10 +28,12 @@ final readonly class CourseAccess
         return $this->roleIn($courseId) !== null;
     }
 
-    /** Null: no está entre quienes lo dictan. */
+    /** Null: no está entre quienes lo dictan. Quien lo estudia tampoco, aunque figure en las dos listas: vería las respuestas de lo que rinde. */
     public function roleIn(string $courseId): ?CourseRole
     {
-        $role = DB::table('course_teachers')->where('course_id', $courseId)->where('user_id', $this->person->id())->value('role');
+        $role = DB::table('course_teachers as t')->where('t.course_id', $courseId)->where('t.user_id', $this->person->id())
+            ->whereNotExists(fn (Builder $q) => $q->from('enrollments as e')->whereColumn('e.course_id', 't.course_id')->whereColumn('e.student_id', 't.user_id')->whereIn('e.status', Enrollments::INSIDE))
+            ->value('t.role');
 
         return is_string($role) ? CourseRole::from($role) : null;
     }

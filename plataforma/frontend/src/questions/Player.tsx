@@ -16,10 +16,11 @@ import type { Board, Played, Prompt, Result, Review } from './api';
 import { ReviewNote } from '../grades/ReviewNote';
 import { kinds } from './kinds';
 import type { AnyKind } from './kinds/define';
-import { PlainContext } from './presentation';
+import { useFace } from './presentation';
 import { StageContext } from './stage';
 import { Stem } from './Stem';
 import { texts } from './texts';
+import { Verdict } from './Verdict';
 
 const t = texts.player;
 
@@ -77,7 +78,8 @@ export function Player({
     if (checks > 0) panel.current?.focus();
   }, [checks]);
   const child = useContext(ChildContext);
-  const kept = useContext(PlainContext);
+  const { kept, style } = useFace();
+  const intense = style === 'INTENSE';
   const read = plain(prompt.case ? `${prompt.case}\n\n${prompt.stem}` : prompt.stem);
   const closed = result !== null && result.state !== 'RETRY';
   // A un niño la pregunta se le lee al llegar, y después cómo le fue
@@ -142,7 +144,7 @@ export function Player({
             ? 'flex items-center gap-3 text-xl leading-snug font-bold sm:text-2xl'
             : kept
               ? 'text-lg'
-              : 'text-xl leading-snug font-semibold [&_strong]:underline [&_strong]:underline-offset-4'
+              : `leading-snug [&_strong]:underline [&_strong]:underline-offset-4 ${intense ? 'text-2xl font-bold sm:text-4xl' : 'text-xl font-semibold'}`
         }
       >
         {child && <SayButton text={read} />}
@@ -175,6 +177,7 @@ export function Player({
         )}
       </div>
       {review && <ReviewNote review={review} />}
+      {intense && closed && checks > 0 && <Verdict key={checks} state={result.state} />}
       {closed && said}
       {error && <Notice>{error}</Notice>}
 

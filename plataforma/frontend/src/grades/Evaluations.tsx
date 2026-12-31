@@ -2,6 +2,7 @@ import { Empty } from '../ui/Empty';
 import { ArrowLeft } from 'lucide-react';
 
 import type { Draft, DraftItem } from '../courses/api';
+import { TabOff } from '../courses/TabOff';
 import { when } from '../dates';
 import { Manage } from '../mocks/Manage';
 import { Results } from '../mocks/Results';
@@ -23,8 +24,10 @@ const link =
 /** Las evaluaciones del curso y, aparte, sus simulacros: esos no cuentan para la nota. */
 export function Evaluations({
   creating = false,
+  onChange,
   ...props
 }: Parameters<typeof Graded>[0] & {
+  onChange: (next: Draft) => void;
   /** Llega desde «Crear» para armar un simulacro. */
   creating?: boolean | string;
 }) {
@@ -45,7 +48,7 @@ export function Evaluations({
           <ArrowLeft aria-hidden="true" className="size-5" /> {t.back}
         </Link>
       )}
-      {course.has_mocks === false && <p className="bg-soft rounded-xl px-4 py-3">{t.mocksOff}</p>}
+      <TabOff course={course} tab="mocks" onChange={onChange} />
       <Manage key={String(creating)} course={course.id} begin={creating} />
     </div>
   );

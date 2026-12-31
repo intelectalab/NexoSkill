@@ -17,6 +17,7 @@ import { fileToInstitution } from '../support/api';
 import { CompanyDoorPage } from '../sales/CompanyDoor';
 import { forgetBuy, keepBuy, pendingBuy } from '../sales/pendingBuy';
 import { DOOR_PATH, WEB_PATH } from '../sales/texts';
+import { Popups } from '../notices/popups/Popups';
 import { Visit } from '../web/Visit';
 import { BookPage } from '../support/Book';
 import { BOOK_PATH, texts as supportTexts } from '../support/texts';
@@ -315,8 +316,9 @@ function Pages({ onSites }: { onSites: (sites: Site[]) => void }) {
   useEffect(() => {
     if (state.kind !== 'ready' || view.kind !== 'home' || !['/', DOOR_PATH].includes(currentPath()))
       return;
-    const { role, child, visit } = view.me;
-    const course = role === 'STUDENT' && !child && !visit ? pendingBuy() : null;
+    const { role, roles, child, visit } = view.me;
+    const studies = role === 'STUDENT' || roles?.some((r) => r.role === 'STUDENT');
+    const course = studies && !child && !visit ? pendingBuy() : null;
     if (course === null) return;
     forgetBuy();
     navigate('/catalogo', { replace: true, open: course });
@@ -412,20 +414,28 @@ function Pages({ onSites }: { onSites: (sites: Site[]) => void }) {
   const outside = view.kind === 'garden' || (view.kind === 'sign-in' && !view.problem);
   if (institution.web && (path === WEB_PATH || (path === '/' && outside)))
     return (
-      <Visit
-        institution={institution}
-        onEnter={() => navigate(DOOR_PATH)}
-        onBuy={
-          view.kind !== 'home'
-            ? (course) => {
-                keepBuy(course);
-                navigate(DOOR_PATH);
-              }
-            : view.me.role === 'STUDENT' && !view.me.child
-              ? (course) => navigate('/catalogo', { open: course })
-              : undefined
-        }
-      />
+      <>
+        <Visit
+          institution={institution}
+          onEnter={() => navigate(DOOR_PATH)}
+          onBuy={
+            view.kind !== 'home'
+              ? (course) => {
+                  keepBuy(course);
+                  navigate(DOOR_PATH);
+                }
+              : view.me.role === 'STUDENT' && !view.me.child
+                ? (course) => navigate('/catalogo', { open: course })
+                : undefined
+          }
+        />
+        {(view.kind !== 'home' || !(view.me.child || view.me.guest || view.me.moodle)) && (
+          <Popups
+            viewer={view.kind === 'home' ? view.me.role : null}
+            place={{ page: 'WEB', course: null }}
+          />
+        )}
+      </>
     );
 
   if (path === BOOK_PATH)
@@ -480,9 +490,11 @@ function Pages({ onSites }: { onSites: (sites: Site[]) => void }) {
         );
       return (
         <Home
+          key={view.me.role}
           institution={institution}
           me={view.me}
           onLeave={toSignIn}
+          onTurn={(me) => go({ kind: 'home', me })}
           onLook={(changes) =>
             setState({ kind: 'ready', institution: { ...institution, ...changes } })
           }
@@ -579,14 +591,17 @@ function Pages({ onSites }: { onSites: (sites: Site[]) => void }) {
       return <SignUp institution={institution} onBack={toSignIn} />;
     case 'sign-in':
       return (
-        <SignIn
-          institution={institution}
-          onEnter={enter}
-          onChoose={(welcome) => go({ kind: 'key', welcome })}
-          onForgot={() => go({ kind: 'forgot' })}
-          onSignUp={() => go({ kind: 'sign-up' })}
-          problem={view.problem ?? null}
-        />
+        <>
+          <SignIn
+            institution={institution}
+            onEnter={enter}
+            onChoose={(welcome) => go({ kind: 'key', welcome })}
+            onForgot={() => go({ kind: 'forgot' })}
+            onSignUp={() => go({ kind: 'sign-up' })}
+            problem={view.problem ?? null}
+          />
+          <Popups viewer={null} place={{ page: 'LOGIN', course: null }} />
+        </>
       );
   }
 }

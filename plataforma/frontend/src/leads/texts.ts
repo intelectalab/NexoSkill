@@ -143,6 +143,7 @@ export const texts = {
     source: 'Origen',
     plan: 'Plan',
     interest: 'Interés',
+    area: 'Le interesa la categoría',
     campaign: 'Campaña',
     country: 'País',
     job: 'Cargo',
@@ -451,6 +452,8 @@ export const texts = {
   form: {
     consent: 'Acepto que usen estos datos para responderme.',
     reach: 'Escribe tu correo o tu teléfono: el que prefieras.',
+    maybe: (question: string) => `${question} (opcional)`,
+    noChoice: 'Sin elegir',
     send: 'Enviar',
     done: 'Listo, recibimos tu mensaje',
     doneDetail: 'Te responderemos por el correo o el teléfono que dejaste.',

@@ -137,6 +137,8 @@ export interface Filters {
   country?: string;
   /** Parte del cargo de uno de sus contactos. */
   job?: string;
+  /** A quién anunciarle un curso de esa categoría. */
+  area?: string;
   /** Por un dato propio: id del campo → lo que contiene. */
   own?: Record<string, string>;
 }
@@ -157,6 +159,8 @@ export interface CrmSetup {
   others?: string[];
   products?: { id: string; title: string; bundle: boolean }[];
   fields?: OwnField[];
+  /** Las categorías de cursos. */
+  areas?: { id: string; name: string }[];
   campaigns?: string[];
   country?: string | null;
   /** De qué países son los teléfonos que hay. */
@@ -357,7 +361,7 @@ export const askNexoSkill = (
   body: LeadInput & { kind: SolutionKind | ''; origin: Origin; phone_country: string },
 ) => request<undefined>('POST', '/landing/leads', { body: { ...body, utm: utm() } });
 export const askInstitution = (
-  body: LeadInput & { phone_country?: string },
+  body: LeadInput & { phone_country?: string; choice?: string },
   product: { id: string; bundle: boolean } | null,
 ) =>
   request<undefined>('POST', '/web/leads', {
