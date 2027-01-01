@@ -26,7 +26,7 @@ final class PriorityOrder implements Explains, Kind
         ], [
             'cases.*' => 'Escribe de 3 a 8 casos.',
             'cases.*.text.*' => 'Escribe este caso, de hasta 500 letras.',
-            'cases.*.why.*' => 'La explicación admite hasta 500 letras.',
+            'cases.*.why.*' => 'La retroalimentación admite hasta 500 letras.',
         ]);
         $cases = $messages = [];
         foreach (array_values($clean['cases']) as $row) {

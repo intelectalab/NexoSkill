@@ -12,6 +12,7 @@ const INSIDE: Block['type'][] = [
   'image',
   'file',
   'audio',
+  'movie',
   'video',
   'site',
 ];

@@ -22,6 +22,7 @@ import { Ask, holds } from './Ask';
 import { NewsList } from './news';
 import { BOOK_PATH, texts } from './texts';
 import { VisitAnswer } from './VisitAsk';
+import { Cut } from '../ui/Cut';
 
 const t = texts.help;
 const LETTERS = 5000;
@@ -55,6 +56,7 @@ function All({ role }: { role: Role }) {
           all.length > 0 && (
             <section className="grid gap-3">
               <h2 className="text-2xl font-bold">{t.mine}</h2>
+              <Cut shown={all.length} total={all.total} last />
               <ul className="sheet divide-line divide-y">
                 {all.map((q) => (
                   <li key={q.id}>

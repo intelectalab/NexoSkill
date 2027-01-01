@@ -104,7 +104,10 @@ export const texts = {
   yourLimit: (n: number) => `Tu límite es de ${credits(n)} al mes.`,
   spent: 'En qué se gastan',
   tariff: {
-    QUESTION: ['Una pregunta comprobada', 'Con sus respuestas, errores típicos y explicación'],
+    QUESTION: [
+      'Una pregunta comprobada',
+      'Con sus respuestas, errores típicos y retroalimentación',
+    ],
     SHORT: ['Un contenido corto', 'Hasta 120 palabras'],
     MEDIUM: ['Un contenido medio', 'Hasta 250 palabras'],
     LONG: ['Un contenido largo', 'Hasta 450 palabras'],

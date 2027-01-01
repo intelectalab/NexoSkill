@@ -67,6 +67,13 @@ interface ActivityRunner
      */
     public function move(string $studentId, string $itemId, string $questionItemId, int $turn, array $move): array;
 
+    /**
+     * Coloca o toca una sola pieza de una lámina y le dice cómo quedó, una vez por pieza y antes de comprobar.
+     *
+     * @return array{right: bool, feedback: string, hint: string}|null null: aquí no se dice
+     */
+    public function piece(string $studentId, string $itemId, string $questionItemId, string $piece, string $target): ?array;
+
     /** Guarda la voz del alumno para responder una pregunta abierta de «Hablar». Devuelve el identificador del archivo. */
     public function record(string $studentId, string $itemId, string $questionItemId, UploadedFile $recording): string;
 }

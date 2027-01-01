@@ -128,7 +128,7 @@ final readonly class Credits
             'teacher_limit' => $settings->teacher_limit ?? 0,
             'asked' => ! $all && DB::table('ai_credit_requests')->where('user_id', $me->id())->whereNull('closed_at')->exists(),
             ...($all ? ['people' => $this->people(), 'requests' => $this->requests(), 'helps' => $this->helps($settings)] : []),
-            'movements' => $this->movements($all),
+            'movements' => $this->movements($all), 'movements_total' => $this->countMovements($all),
         ];
     }
 
@@ -149,7 +149,7 @@ final readonly class Credits
     private function people(): array
     {
         return array_values(DB::table('ai_jobs as j')->leftJoin('users as u', 'u.id', '=', 'j.user_id')->whereRaw('j.created_at >= '.self::MONTH)->where('j.purpose', '<>', 'TUTOR')->where(DB::raw('coalesce(j.charged, j.reserved)'), '>', 0)
-            ->groupBy('j.user_id', 'u.first_name', 'u.last_name')->orderByDesc('used')->limit(100)->get([DB::raw("trim(concat(u.first_name, ' ', u.last_name)) as name"), DB::raw('sum(coalesce(j.charged, j.reserved))::int as used')])
+            ->groupBy('j.user_id', 'u.first_name', 'u.last_name')->orderByDesc('used')->get([DB::raw("trim(concat(u.first_name, ' ', u.last_name)) as name"), DB::raw('sum(coalesce(j.charged, j.reserved))::int as used')])
             ->map(fn (stdClass $r): array => ['name' => $r->name ?: 'Cuenta retirada', 'used' => $r->used])->all());
     }
 
@@ -169,7 +169,7 @@ final readonly class Credits
     /** @return array<int, stdClass> */
     private function requests(): array
     {
-        return DB::table('ai_credit_requests as r')->join('users as u', 'u.id', '=', 'r.user_id')->whereNull('r.closed_at')->orderBy('r.created_at')->limit(100)
+        return DB::table('ai_credit_requests as r')->join('users as u', 'u.id', '=', 'r.user_id')->whereNull('r.closed_at')->orderBy('r.created_at')
             ->get(['r.id', 'r.needed', 'r.created_at', DB::raw("trim(concat(u.first_name, ' ', u.last_name)) as name")])->all();
     }
 
@@ -191,6 +191,13 @@ final readonly class Credits
         usort($found, fn (array $a, array $b): int => $b['at'] <=> $a['at']);
 
         return array_slice($found, 0, 200);
+    }
+
+    private function countMovements(bool $all): int
+    {
+        $jobs = DB::table('ai_jobs')->where('charged', '>', 0)->where('purpose', '<>', 'TUTOR')->when(! $all, fn ($q) => $q->where('user_id', $this->context->userId()))->count();
+
+        return $all ? $jobs + DB::table('ai_credit_lots')->count() + DB::table('ai_credit_entries')->whereNull('job_id')->count() : $jobs;
     }
 
     /** Un docente avisa que necesita más. Mientras no le contesten, es el mismo pedido. */
@@ -223,7 +230,7 @@ final readonly class Credits
             'packs' => json_decode((string) DB::scalar('select app.ai_packs()'), true),
             'question' => json_decode((string) DB::scalar('select app.ai_tariff()'), true)['QUESTION'],
             'balance' => (int) DB::scalar('select app.ai_balance()'),
-            'purchases' => DB::table('ai_credit_purchases')->orderByDesc('created_at')->limit(50)->get(['id', 'credits', 'amount', 'status', 'created_at', 'paid_at', 'note'])->map(fn (stdClass $p): array => [...(array) $p, 'amount' => (float) $p->amount])->all(),
+            'purchases' => DB::table('ai_credit_purchases')->orderByDesc('created_at')->get(['id', 'credits', 'amount', 'status', 'created_at', 'paid_at', 'note'])->map(fn (stdClass $p): array => [...(array) $p, 'amount' => (float) $p->amount])->all(),
         ] : ['packs' => [], 'question' => 1, 'balance' => 0, 'purchases' => []]);
     }
 

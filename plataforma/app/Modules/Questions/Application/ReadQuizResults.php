@@ -146,7 +146,7 @@ final readonly class ReadQuizResults implements QuizResults
     public function toReview(array $courseIds): array
     {
         return array_values(DB::table('manual_reviews as r')->join('submission_items as i', 'i.id', '=', 'r.submission_item_id')->join('submissions as s', 's.id', '=', 'i.submission_id')
-            ->whereNull('r.released_at')->whereIn('s.course_id', $courseIds)->groupBy('s.id', 's.course_id', 's.course_item_id', 's.user_id')->orderBy('at')->limit(300)
+            ->whereNull('r.released_at')->whereIn('s.course_id', $courseIds)->groupBy('s.id', 's.course_id', 's.course_item_id', 's.user_id')->orderBy('at')
             ->get(['s.id', 's.course_id', 's.course_item_id', 's.user_id', DB::raw('count(*) as answers'), DB::raw('max(coalesce(s.finished_at, i.answered_at)) as at')])
             ->map(fn (stdClass $r): array => ['id' => $r->id, 'course_id' => $r->course_id, 'item_id' => $r->course_item_id, 'student_id' => $r->user_id, 'answers' => (int) $r->answers, 'at' => $r->at])->all());
     }

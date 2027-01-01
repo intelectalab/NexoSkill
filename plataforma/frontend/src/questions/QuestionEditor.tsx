@@ -1,3 +1,4 @@
+import { useSay } from '../template';
 import { ArrowLeft, Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -23,6 +24,8 @@ import {
   questions,
 } from './api';
 import { categoryOptions } from './categories';
+import { HowToButton } from '../institution/HowTo';
+import { kindGuides } from './kindGuides';
 import { kinds } from './kinds';
 import type { AnyKind } from './kinds/define';
 import { ImageField, Library } from './ImageField';
@@ -100,7 +103,9 @@ function EditorForm({
   /** Elegir otro tipo: solo en una nueva. */
   onOther: () => void;
 }) {
+  const say = useSay();
   const kind = kinds[code] as AnyKind;
+  const guide = kindGuides[code];
   const [topic, setTopic] = useState(
     question?.topic_id ??
       (bank.topics.length === 1 ? bank.topics[0] : bank.topics.find((x) => x.id === startIn))?.id ??
@@ -215,13 +220,18 @@ function EditorForm({
         <ArrowLeft aria-hidden="true" className="size-5" /> {question === null ? t.other : t.back}
       </button>
       <header className="grid gap-2">
-        {!inside && (
-          <h2 className="flex items-center gap-3 text-3xl font-bold">
-            <kind.icon aria-hidden="true" className="text-brand-ink size-8 shrink-0" />
-            {question ? t.edit(kind.name) : kind.name}
-          </h2>
+        {(!inside || guide) && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {!inside && (
+              <h2 className="flex min-w-0 items-center gap-3 text-3xl font-bold">
+                <kind.icon aria-hidden="true" className="text-brand-ink size-8 shrink-0" />
+                {question ? t.edit(kind.name) : kind.name}
+              </h2>
+            )}
+            {guide && <HowToButton guide={guide} name={kind.name} />}
+          </div>
         )}
-        {question === null && <p className="text-lg">{kind.detail}</p>}
+        {question === null && <p className="text-lg">{say(kind.detail)}</p>}
         <p className="text-muted">
           {readOnly
             ? t.readOnly
@@ -351,6 +361,7 @@ function EditorForm({
             )}
             <TextEditor
               size="question"
+              media
               label={t.explanation}
               hint={t.explanationHint}
               rows={3}

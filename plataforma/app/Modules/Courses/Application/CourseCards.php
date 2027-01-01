@@ -19,17 +19,22 @@ final readonly class CourseCards
     /**
      * @param  string|null  $teacherId  solo los que dicta; null: todos
      * @param  string|null  $except  el curso que ya se tiene abierto
+     * @param  array{state?: string, category?: string}  $only  OPEN: los que no terminaron; ACTIVE, DRAFT, OVER o WEB, los de la página pública. Una categoría incluye las que tiene dentro
      * @return array{data: array<int, array<string, mixed>>, total: int} total: cuántos hay, aunque no quepan todos
      */
-    public function of(string $text, ?string $teacherId, bool $templates = false, ?string $except = null, int $limit = 200): array
+    public function of(string $text, ?string $teacherId, bool $templates = false, ?string $except = null, int $limit = 200, bool $templatesFirst = false, array $only = [], int $page = 1): array
     {
+        $category = $only['category'] ?? '';
         $found = DB::table('courses as c')
             ->when($templates, fn (Builder $q) => $q->where('c.is_template', true))
             ->when($except !== null, fn (Builder $q) => $q->where('c.id', '<>', $except))
             ->when($teacherId !== null, fn (Builder $q) => $q->whereExists(fn (Builder $t) => $t->from('course_teachers')->whereColumn('course_teachers.course_id', 'c.id')->where('course_teachers.user_id', $teacherId)))
-            ->whereAny(['c.title', 'c.short_name'], 'ilike', '%'.addcslashes($text, '%_\\').'%');
+            ->whereAny(['c.title', 'c.short_name'], 'ilike', '%'.addcslashes($text, '%_\\').'%')
+            ->when($category !== '', fn (Builder $q) => $q->where(fn (Builder $w) => $w->where('c.category', $category)
+                ->orWhereIn('c.category', fn (Builder $k) => $k->from('course_categories as k')->join('course_categories as m', 'm.id', '=', 'k.parent_id')->where('m.name', $category)->select('k.name'))))
+            ->when($only['state'] ?? null, fn (Builder $q, string $state) => $this->being($q, $state));
         $total = $found->clone()->count();
-        $rows = $found->leftJoin('course_versions as v', 'v.id', '=', 'c.published_version_id')->orderBy('c.title')->orderBy('c.id')->limit($limit)
+        $rows = $found->leftJoin('course_versions as v', 'v.id', '=', 'c.published_version_id')->when($templatesFirst, fn (Builder $q) => $q->orderByDesc('c.is_template'))->orderBy('c.title')->orderBy('c.id')->forPage($page, $limit)
             ->get(['c.id', 'c.title', 'c.short_name', 'c.is_template', 'c.is_public', 'c.is_featured', 'c.summary', 'c.level', 'c.category', 'c.cover', 'c.drawing', 'c.world', 'c.status', 'c.starts_on', 'c.ends_on', 'c.publish_at', 'c.draft_changed_at', 'v.published_at',
                 // Lo obligatorio que se ve, sin traer el curso entero
                 DB::raw("(select coalesce(json_agg(i->>'id'), '[]') from jsonb_path_query(v.snapshot, '$.sections[*].items[*] ? (@.required == true && @.hidden == false)') as i) as required"),
@@ -59,6 +64,28 @@ final readonly class CourseCards
             },
             'archived' => $c->status === 'ARCHIVED',
         ])->values()->all()];
+    }
+
+    /** ¿Tiene alguno, aunque el filtro no muestre ninguno? */
+    public function any(?string $teacherId): bool
+    {
+        return $teacherId === null ? DB::table('courses')->exists() : DB::table('course_teachers')->where('user_id', $teacherId)->exists();
+    }
+
+    /** Las mismas reglas con que cada tarjeta dice cómo está. */
+    private function being(Builder $query, string $state): Builder
+    {
+        if ($state === 'OVER') {
+            return $query->where(fn (Builder $w) => $w->where('c.status', 'ARCHIVED')->orWhere('c.ends_on', '<', $this->clock->today()));
+        }
+        $query->where('c.status', '<>', 'ARCHIVED')->where(fn (Builder $w) => $w->whereNull('c.ends_on')->orWhere('c.ends_on', '>=', $this->clock->today()));
+
+        return match ($state) {
+            'DRAFT' => $query->whereNull('c.published_version_id'),
+            'ACTIVE' => $query->whereNotNull('c.published_version_id'),
+            'WEB' => $query->whereNotNull('c.published_version_id')->where('c.is_public', true),
+            default => $query,
+        };
     }
 
     /**

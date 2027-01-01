@@ -10,6 +10,7 @@ export const texts = {
     readAll: 'Marcar todos como leídos',
     unread: 'Sin leer',
     all: 'Ver los anuncios',
+    older: 'Ver más antiguos',
     close: 'Cerrar',
   },
   email: {
@@ -19,6 +20,8 @@ export const texts = {
   },
   list: {
     title: 'Anuncios',
+    one: 'anuncio',
+    many: 'anuncios',
     empty: 'No hay anuncios por ahora.',
     emptyCourse: 'Todavía no hay anuncios en este curso.',
     create: 'Escribir un anuncio',

@@ -9,6 +9,7 @@ use App\Modules\Questions\Application\Banks;
 use App\Modules\Questions\Application\Judge;
 use App\Modules\Questions\Application\QuestionAudio;
 use App\Modules\Questions\Application\QuestionStore;
+use App\Modules\Questions\Application\SaidMedia;
 use App\Modules\Questions\Domain\KindCatalog;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -24,7 +25,9 @@ final readonly class NativeExport
     /** Lo que pesan sus imágenes y audios antes de seguir en otro archivo: en base64 crecen un tercio, y al traerlo caben 20 MB. */
     private const int BYTES = 11 * 1024 * 1024;
 
-    public function __construct(private ImageStore $images, private QuestionAudio $audios, private Banks $banks) {}
+    private const array MEDIA = ['image', 'audio', 'video'];
+
+    public function __construct(private ImageStore $images, private QuestionAudio $audios, private Banks $banks, private SaidMedia $said) {}
 
     /**
      * @param  Collection<int, stdClass>  $rows
@@ -55,19 +58,21 @@ final readonly class NativeExport
             }
             $size += $weight;
             foreach ($own as $id => $file) {
-                $files[$id] ??= [...$file, 'as' => ($file['type'] === 'image' ? 'imagen-' : 'audio-').(count($files) + 1)];
+                $files[$id] ??= [...$file, 'as' => (['image' => 'imagen', 'said' => 'archivo'][$file['type']] ?? $file['type']).'-'.(count($files) + 1)];
                 // La huella solo la dice quien la usa en su enunciado
                 $files[$id] += array_intersect_key($file, ['print' => 1]);
             }
             $as = array_map(fn (array $f): string => $f['as'], $files);
             $case = $version['prompt']['case'] ?? '';
             $figures = array_map(fn (array $f): string => $as[$f['image']['id']], $version['prompt']['figures'] ?? []);
-            $questions[] = [
+            $question = [
                 'kind' => $version['kind'], 'category' => $paths[$row->topic] ??= $this->banks->pathOf($row->topic), 'level' => $row->level,
                 ...($row->exam_only ? ['exam_only' => true] : []), ...($case === '' ? [] : ['case' => $case]),
                 'stem' => $version['prompt']['stem'], ...($figures === [] ? [] : ['images' => $figures]), 'hint' => $version['hint'], 'explanation' => $version['explanation'],
                 'content' => self::named(KindCatalog::get($version['kind'])->form($version['prompt'], $version['secret'], $version['feedback']), $as),
             ];
+            // En una retroalimentación, el archivo va nombrado dentro del texto
+            $questions[] = SaidMedia::each($question, fn (string $text): string => strtr($text, $as));
         }
         $packed = [];
         foreach ($files as $file) {
@@ -91,8 +96,9 @@ final readonly class NativeExport
         $all = [$version['prompt']['figures'] ?? [], KindCatalog::get($version['kind'])->form($version['prompt'], $version['secret'], $version['feedback'])];
         $prints = array_column(array_map(fn (array $f): array => ['id' => $f['image']['id'], 'print' => $f['print'] ?? ''], $version['prompt']['figures'] ?? []), 'print', 'id');
         foreach (self::uses($all) as [$type, $id, $name]) {
-            if ($type === 'audio') {
-                $bytes = $this->audios->content($id);
+            if ($type !== 'image') {
+                // Uno que no cabe en ningún archivo no se abre: gastaría la memoria
+                $bytes = $this->audios->content($id, self::BYTES);
                 $about = ['name' => $name];
             } else {
                 $row = DB::table('file_annotations')->where('file_id', $id)->whereNull('withdrawn_at')->first(['alt_text', 'author', 'license', 'source']);
@@ -107,18 +113,26 @@ final readonly class NativeExport
             $out[$id] = ['type' => $type, ...$about, 'data' => $bytes];
         }
 
+        $said = $this->said->contents(['explanation' => $version['explanation'], 'hint' => $version['hint'], 'content' => $all]);
+        if ($said === null) {
+            return null;
+        }
+        foreach ($said as $id => $file) {
+            $out[$id] = ['type' => 'said', 'name' => $file['name'], 'data' => $file['bytes']];
+        }
+
         return $out;
     }
 
     /**
      * @param  array<array-key, mixed>  $data
-     * @return list<array{string, string, string}> image o audio, su identificador y su nombre
+     * @return list<array{string, string, string}> image, audio o video, su identificador y su nombre
      */
     private static function uses(array $data): array
     {
         $out = [];
         foreach ($data as $key => $value) {
-            if (($key === 'image' || $key === 'audio') && is_array($value) && is_string($value['id'] ?? null)) {
+            if (in_array($key, self::MEDIA, true) && is_array($value) && is_string($value['id'] ?? null)) {
                 $out[] = [$key, $value['id'], (string) ($value['name'] ?? '')];
             } elseif (is_array($value)) {
                 $out = [...$out, ...self::uses($value)];
@@ -138,8 +152,9 @@ final readonly class NativeExport
     private static function named(array $data, array $as): array
     {
         foreach ($data as $key => $value) {
-            if (($key === 'image' || $key === 'audio') && is_array($value) && is_string($value['id'] ?? null)) {
-                $data[$key] = ['file' => $as[$value['id']]];
+            if (in_array($key, self::MEDIA, true) && is_array($value) && is_string($value['id'] ?? null)) {
+                // Lo que se dice de ella en esa pista es de la pregunta, no de la imagen
+                $data[$key] = ['file' => $as[$value['id']], ...array_intersect_key($value, ['say' => 1])];
             } elseif (is_array($value)) {
                 $data[$key] = self::named($value, $as);
             }

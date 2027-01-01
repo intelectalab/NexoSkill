@@ -8,6 +8,7 @@ use App\Modules\Questions\Domain\Built;
 use App\Modules\Questions\Domain\Ids;
 use App\Modules\Questions\Domain\InvalidResponse;
 use App\Modules\Questions\Domain\Kind;
+use App\Modules\Questions\Domain\Said;
 use Random\Randomizer;
 
 /** Verdadero o falso, de una a seis afirmaciones. Vale lo que acierta. */
@@ -21,12 +22,12 @@ final class TrueFalse implements Kind
             'statements' => ['required', 'array', 'list', 'min:1', 'max:6'],
             'statements.*.text' => ['required', 'string', 'max:500'],
             'statements.*.value' => ['required', 'boolean'],
-            'statements.*.feedback' => ['nullable', 'string', 'max:500'],
+            'statements.*.feedback' => ['nullable', 'string', Said::upTo()],
         ], [
             'statements.*' => 'Escribe de 1 a 6 afirmaciones.',
             'statements.*.text.*' => 'Escribe esta afirmación, de hasta 500 letras.',
             'statements.*.value.*' => 'Marca si es verdadera o falsa.',
-            'statements.*.feedback.*' => 'La explicación admite hasta 500 letras.',
+            'statements.*.feedback.*' => 'La retroalimentación admite hasta 500 letras.',
         ]);
 
         $statements = $values = $feedback = [];

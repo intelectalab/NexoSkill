@@ -16,6 +16,7 @@ import { useLoad } from '../../ui/useLoad';
 import { useSubmit } from '../../ui/useSubmit';
 import { type Limits, limits } from './api';
 import { limitTexts as t } from './texts';
+import { Cut } from '../../ui/Cut';
 
 const lines = (text: string) =>
   text
@@ -68,17 +69,20 @@ function Alerts() {
         all.length === 0 ? (
           <p className="text-muted">{t.alerts.none}</p>
         ) : (
-          <ul className="divide-line max-h-96 divide-y overflow-y-auto">
-            {all.map((a) => (
-              <li key={a.id} className="grid py-3 break-words">
-                <strong>{a.student}</strong>
-                <span>
-                  {[when(a.at), a.course && t.alerts.course(a.course)].filter(Boolean).join(', ')}
-                </span>
-                <span className="text-muted">{t.alerts.told(a.told)}</span>
-              </li>
-            ))}
-          </ul>
+          <>
+            <Cut shown={all.length} total={all.total} last />
+            <ul className="divide-line max-h-96 divide-y overflow-y-auto">
+              {all.map((a) => (
+                <li key={a.id} className="grid py-3 break-words">
+                  <strong>{a.student}</strong>
+                  <span>
+                    {[when(a.at), a.course && t.alerts.course(a.course)].filter(Boolean).join(', ')}
+                  </span>
+                  <span className="text-muted">{t.alerts.told(a.told)}</span>
+                </li>
+              ))}
+            </ul>
+          </>
         )
       }
     </Loaded>

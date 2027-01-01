@@ -193,7 +193,7 @@ it('las categorías se agregan, se ordenan y se eliminan con aviso', async () =>
     'PUT /course-categories/order': () => json({ data: [two, one] }),
     'POST /course-categories': () =>
       json({ errors: { name: ['Ya tienes una categoría con ese nombre.'] } }, 422),
-    'DELETE /course-categories/k1': () => json({ data: [two] }),
+    'DELETE /course-categories/k2': () => json({ data: [one] }),
   };
   render(<Categories onClose={() => undefined} />);
   await screen.findByText('Moda');
@@ -201,10 +201,10 @@ it('las categorías se agregan, se ordenan y se eliminan con aviso', async () =>
   await waitFor(() => expect(calls.at(-1)?.body).toEqual({ ids: ['k2', 'k1'] }));
   await userEvent.type(screen.getByLabelText('Nueva categoría'), 'moda{Enter}');
   expect(await screen.findByText('Ya tienes una categoría con ese nombre.')).toBeInTheDocument();
-  await userEvent.click(button('Eliminar: Moda'));
-  expect(screen.getByText(/Sus 2 cursos quedan sin categoría/)).toBeInTheDocument();
+  await userEvent.click(button('Eliminar: Arte'));
+  expect(screen.getByText('Ningún curso la usa.')).toBeInTheDocument();
   await userEvent.click(button('Eliminar categoría'));
-  await waitFor(() => expect(screen.queryByText('Moda')).toBeNull());
+  await waitFor(() => expect(screen.queryByText('Arte')).toBeNull());
 });
 
 it('en la línea de tiempo una marca se mueve con las flechas y se abre al tocarla', () => {

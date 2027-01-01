@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 
+import { useSay } from '../../template';
 import { Button } from '../../ui/Button';
 import { texts } from '../texts';
 
@@ -32,12 +33,13 @@ export function Rows({
   onMove?: (from: number, to: number) => void;
   children: (at: number) => ReactNode;
 }) {
+  const say = useSay();
   const icon =
     'hover:bg-soft grid size-10 sm:size-11 place-items-center rounded-full disabled:opacity-30';
   return (
     <fieldset className="grid gap-3">
-      <legend className="mb-1 font-semibold">{label}</legend>
-      {hint && <p className="text-muted">{hint}</p>}
+      <legend className="mb-1 font-semibold">{say(label)}</legend>
+      {hint && <p className="text-muted">{say(hint)}</p>}
       {error && (
         <p className="text-bad font-semibold" aria-invalid="true">
           {error}

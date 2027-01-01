@@ -28,8 +28,6 @@ final readonly class SettingsForm
             'CHOICE' => self::choice($data, $before),
             'SURVEY' => SurveyForm::read($data, $before),
             'VIDEO' => self::video($data, $before),
-            // Las preguntas se eligen al abrir la partida
-            'GAME' => ['text' => FormRows::text(FormRows::validate($data, self::TEXT, []))],
             default => self::live($data),
         };
     }

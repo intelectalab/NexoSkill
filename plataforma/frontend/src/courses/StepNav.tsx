@@ -1,6 +1,8 @@
 import { ArrowLeft, ArrowRight, Check, Lock } from 'lucide-react';
 
 import { hrefOf, navigate } from '../router';
+import { texts as moduleTexts } from '../sales/moduleTexts';
+import { goToPay, isMineToPay } from '../sales/PayModule';
 import { useFeature } from '../template';
 import { Button } from '../ui/Button';
 import { Link } from '../ui/Link';
@@ -61,12 +63,7 @@ export function StepNav({
   const left = next === null && !courseDone && !onDone ? resumeAt(course) : null;
 
   // Terminó y lo único que falta es el pago: se le ofrece aquí mismo
-  const pays =
-    sells &&
-    sectionDone &&
-    next?.lock?.reason === 'MODULE' &&
-    !next.lock.company &&
-    !next.lock.paid;
+  const pays = sells && sectionDone && isMineToPay(next?.lock) ? next.lock : null;
 
   const forward = nextSection ? t.toSection(nextSection.title) : next ? t.nextStep(next.title) : '';
   const go = (item: LearnItem) => navigate(path(item));
@@ -159,8 +156,8 @@ export function StepNav({
               </Button>
             )}
             {pays && (
-              <Button className="sm:ml-auto" onClick={() => navigate('/catalogo/compras')}>
-                {t.payAndGo}
+              <Button className="sm:ml-auto" onClick={() => goToPay(pays)}>
+                {moduleTexts.learn.payAndGo(pays.amount)}
               </Button>
             )}
             <Button look="plain" onClick={() => navigate(`/cursos/${course.id}`)}>

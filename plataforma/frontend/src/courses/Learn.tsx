@@ -25,6 +25,8 @@ import { hrefOf, navigate } from '../router';
 import { PackageItem } from '../scorm/PackageItem';
 import { ToolItem } from '../tools/ToolItem';
 import { useGuest } from '../teachers/guest';
+import { texts as moduleTexts } from '../sales/moduleTexts';
+import { ModuleToPay } from '../sales/PayModule';
 import { useFeature, useSay } from '../template';
 import { useCourseLevel } from '../theme/level';
 import { Button } from '../ui/Button';
@@ -53,6 +55,7 @@ import { countOf, placeOf, resumeAt, started } from './steps';
 import { MyClasses, MyClassmates } from './LearnGroup';
 import { useCourseTab } from './tabs';
 import { texts } from './texts';
+import { useOpenings } from './useOpenings';
 
 const t = texts.learn;
 
@@ -274,7 +277,8 @@ export function CourseView({ id }: { id: string }) {
     timetable: useFeature('timetable'),
   };
   const [pick, setTab] = useCourseTab<Tab>(id);
-  const [shown, error] = useLoad((signal) => learn.course(id, signal), id);
+  const [shown, error, setShown] = useLoad((signal) => learn.course(id, signal), id);
+  const opened = useOpenings(shown, setShown);
   useCourseLevel(id, shown?.level);
 
   if (shown === null)
@@ -307,6 +311,12 @@ export function CourseView({ id }: { id: string }) {
         tab={tab}
         onTab={setTab}
       />
+      <p
+        role="status"
+        className={opened ? 'bg-ok-soft text-ok mb-5 rounded-2xl p-5 font-semibold' : 'sr-only'}
+      >
+        {opened && moduleTexts.learn.opened(opened)}
+      </p>
       <div className="mb-5 empty:hidden">
         <LiveNow course={id} />
       </div>
@@ -430,19 +440,19 @@ export function LearnerContent({
                   >
                     {at.reason === 'DONE' || at.reason === 'OPEN'
                       ? t.module[at.reason]
-                      : t.locked(at)}
+                      : at.reason === 'MODULE'
+                        ? moduleTexts.learn.short(at)
+                        : t.locked(at)}
                   </span>
                 )
               }
             >
-              {sells && at?.reason === 'MODULE' && !at.company && !at.paid && (
-                <Link
-                  to="/catalogo/compras"
-                  aria-label={`${t.payModule}: ${section.title}`}
-                  className="text-brand-ink inline-flex min-h-11 items-center font-semibold"
-                >
-                  {t.payModule}
-                </Link>
+              {at?.reason === 'MODULE' && (
+                <ModuleToPay
+                  lock={at}
+                  more={t.alsoAsks(at)}
+                  of={sells && !onLook ? section.title : null}
+                />
               )}
               <SectionItems
                 courseId={id}
@@ -502,6 +512,7 @@ export function ItemView({ courseId, itemId }: { courseId: string; itemId: strin
   );
   useCourseLevel(courseId, item?.level);
   const { course, setCourse, failed } = useCourseAround(courseId, itemId, item !== null);
+  useOpenings(course, setCourse);
   const [done, setDone] = useState(false);
   const [page, setPage] = useState(0);
   const after = useRef<string | null>(null);

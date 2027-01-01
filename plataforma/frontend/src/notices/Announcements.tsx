@@ -4,12 +4,13 @@ import { Check as CheckIcon, Plus } from 'lucide-react';
 import { MenuTitle } from '../ui/PageTitle';
 import { useState } from 'react';
 
-import { categories, courses } from '../courses/api';
+import { type Category, categories, courses } from '../courses/api';
 import { fromLocal, when } from '../dates';
 import type { Role } from '../institution/api';
 import { card, Tag } from '../participation/common';
 import { useMay } from '../permissions';
 import { navigate, useOpening } from '../router';
+import { Pager } from '../support/Tabs';
 import { useFeature } from '../template';
 import { type Level, levelOfStudents } from '../theme/level';
 import { Button } from '../ui/Button';
@@ -18,6 +19,7 @@ import { Confirm } from '../ui/Confirm';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
 import { Link } from '../ui/Link';
+import { texts as listTexts } from '../ui/listTexts';
 import { Loaded } from '../ui/Loaded';
 import { More } from '../ui/More';
 import { Notice } from '../ui/Notice';
@@ -196,15 +198,26 @@ interface OfCourse {
   level?: Level | null;
 }
 
+/** Cuántos trae el servidor por página. */
+const SHOWN = 20;
+
 /** Todos los anuncios o, dentro de un curso, los suyos: ahí el curso ya está elegido. */
 export function Announcements({ role, course }: { role: Role; course?: OfCourse }) {
-  const [list, error, setAll] = useLoad(
-    (signal) => notices.announcements(signal, course?.id),
-    course?.id ?? 'all',
+  const [page, setPage] = useState(1);
+  const [loaded, error, setAll] = useLoad(
+    (signal) => notices.announcementPage(page, course?.id, signal),
+    `${course?.id ?? 'all'}/${String(page)}`,
   );
-  // Lo que vuelve al cambiar algo son todos: en un curso se piden otra vez los suyos
-  const setList = async (next: Announcement[]) =>
-    setAll(course ? await notices.announcements(undefined, course.id) : next);
+  const list = loaded?.data ?? null;
+  // Lo que vuelve al cambiar algo son los primeros de todos: en un curso o en otra página se piden otra vez
+  const setList = async (next: Announcement[]) => {
+    if (!course && page === 1 && next.length <= SHOWN)
+      return setAll({ data: next, total: next.length });
+    const again = await notices.announcementPage(page, course?.id);
+    // Se retiró el último de esta página
+    if (again.data.length === 0 && page > 1) setPage(page - 1);
+    else setAll(again);
+  };
   const [writing, setWriting] = useState(false);
   const [removing, setRemoving] = useState<Announcement | null>(null);
   const sends = useMay('announcements.send');
@@ -241,6 +254,14 @@ export function Announcements({ role, course }: { role: Role; course?: OfCourse 
                   onChange={(next) => void setList(next).catch(() => undefined)}
                 />
               ))}
+              <p role="status" className="text-muted">
+                {listTexts.count(loaded?.total ?? all.length, t.one, t.many)}
+              </p>
+              <Pager
+                page={page}
+                pages={Math.ceil((loaded?.total ?? 0) / SHOWN)}
+                onChange={setPage}
+              />
             </>
           )
         }
@@ -311,9 +332,11 @@ function Write({
   const [wanted, setPlace] = useState<Place>('nowhere');
   const [address, setAddress] = useState('');
   const [says, setSays] = useState('');
-  const some = (groups ?? []).filter((g) => g.courses > 0);
+  // Con algún curso, suyo o de las que tiene dentro
+  const all: Category[] = groups ?? [];
+  const some = all.filter((g) => all.some((x) => x.courses > 0 && (x === g || x.parent === g.id)));
   const byCourse = Object.fromEntries((mine ?? []).map((c) => [c.id, c.title]));
-  const byCategory = Object.fromEntries(some.map((g) => [g.id, g.name]));
+  const byCategory = Object.fromEntries(some.map((g) => [g.id, g.path ?? g.name]));
   const options: Record<string, string | Record<string, string>> =
     admin && !fixed
       ? {

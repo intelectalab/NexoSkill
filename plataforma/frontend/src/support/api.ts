@@ -1,4 +1,5 @@
 import { request } from '../http';
+import { listed } from '../ui/listed';
 
 export const topics = {
   COURSES: 'Cursos y actividades',
@@ -236,7 +237,8 @@ export interface Question {
 
 /** Mis consultas. */
 export const support = {
-  list: (signal: AbortSignal) => request<Data<Ticket[]>>('GET', '/support', { signal }).then(data),
+  list: (signal: AbortSignal) =>
+    request<Data<Ticket[]> & { total?: number }>('GET', '/support', { signal }).then(listed),
   open: (id: string, signal: AbortSignal) =>
     request<Data<OpenTicket>>('GET', `/support/${id}`, { signal }).then(data),
   /** Lo que más se pregunta, según quién soy. */

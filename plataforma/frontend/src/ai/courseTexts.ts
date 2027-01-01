@@ -95,7 +95,7 @@ export const courseTexts = {
     option: (n: number) => `Opción ${String(n)}`,
     yes: 'Verdadero',
     no: 'Falso',
-    explanation: 'Explicación',
+    explanation: 'Retroalimentación',
     approve: 'Está bien, seguir',
     discard: 'Eliminar',
     next: 'Ver el siguiente',

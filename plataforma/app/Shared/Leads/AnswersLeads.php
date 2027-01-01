@@ -79,7 +79,8 @@ trait AnswersLeads
     public function export(Request $request): BinaryFileResponse
     {
         $path = (string) tempnam(sys_get_temp_dir(), 'prospectos');
-        LeadSheet::write($path, $this->book()->everyone($request), $this->book()->stages->all(), $this->side()->tenantId() === null, array_column($this->side()->own()?->all('LEAD') ?? [], 'name', 'id'));
+        $leads = $this->book()->everyone($request);
+        LeadSheet::write($path, $leads, $this->book()->stages->all(), $this->side()->tenantId() === null, array_column($this->side()->own()?->all('LEAD') ?? [], 'name', 'id'), count($leads) < LeadBook::SHEET ? count($leads) : $this->book()->count($request));
 
         return response()->download($path, 'prospectos.xlsx', ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])->deleteFileAfterSend();
     }

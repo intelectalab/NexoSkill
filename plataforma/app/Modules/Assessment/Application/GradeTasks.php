@@ -34,7 +34,7 @@ final readonly class GradeTasks
     {
         $courses = $this->courses->taught();
         $tasks = DB::table('task_submissions as s')->leftJoin('task_team_members as m', fn ($j) => $j->on('m.task_id', '=', 's.activity_id')->on('m.student_id', '=', 's.student_id'))
-            ->leftJoin('task_teams as t', 't.id', '=', 'm.team_id')->whereIn('s.course_id', array_keys($courses))->where('s.status', 'SUBMITTED')->orderBy('s.submitted_at')->orderBy('s.student_id')->limit(300)
+            ->leftJoin('task_teams as t', 't.id', '=', 'm.team_id')->whereIn('s.course_id', array_keys($courses))->where('s.status', 'SUBMITTED')->orderBy('s.submitted_at')->orderBy('s.student_id')
             ->get(['s.id', 's.course_id', 's.activity_id as item_id', 's.student_id', 's.submitted_at as at', 's.late_days', 't.id as team_id', 't.name as team'])
             // Lo que entregó un grupo es un solo trabajo
             ->unique(fn (stdClass $t): string => implode('/', [$t->item_id, $t->at, $t->team_id ?? $t->student_id]))
@@ -42,7 +42,7 @@ final readonly class GradeTasks
         $answers = array_map(fn (array $a): array => ['kind' => 'ANSWERS', 'late_days' => 0, 'team' => null, ...$a], $this->quizzes->toReview(array_map(strval(...), array_keys($courses))));
 
         $forums = array_map(fn (array $f): array => ['kind' => 'FORUM', 'id' => "{$f['item_id']}/{$f['student_id']}", 'late_days' => 0, 'team' => null, 'answers' => null, ...$f],
-            array_slice($this->forums->waiting(array_map(strval(...), array_keys($courses))), 0, 300));
+            $this->forums->waiting(array_map(strval(...), array_keys($courses))));
 
         $all = [...$tasks, ...$answers, ...$forums];
         usort($all, fn (array $a, array $b): int => strcmp((string) $a['at'], (string) $b['at']));

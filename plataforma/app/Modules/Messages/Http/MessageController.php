@@ -12,9 +12,11 @@ final readonly class MessageController
 {
     public function __construct(private Conversations $conversations) {}
 
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        return new JsonResponse(['data' => $this->conversations->list()]);
+        $request->validate(['page' => ['integer', 'between:1,100000']]);
+
+        return new JsonResponse($this->conversations->list($request->integer('page', 1), $request->has('page') ? 25 : 100));
     }
 
     public function contacts(Request $request): JsonResponse
@@ -24,9 +26,11 @@ final readonly class MessageController
         return new JsonResponse(['data' => $this->conversations->contacts($request->string('q')->value())]);
     }
 
-    public function show(string $thread): JsonResponse
+    public function show(Request $request, string $thread): JsonResponse
     {
-        return new JsonResponse(['data' => $this->conversations->open($thread)]);
+        $request->validate(['times' => ['integer', 'between:1,50']]);
+
+        return new JsonResponse(['data' => $this->conversations->open($thread, $request->integer('times', 1))]);
     }
 
     public function store(Request $request): JsonResponse
@@ -42,7 +46,7 @@ final readonly class MessageController
         $request->validate(self::BODY, self::TEXTS);
         $this->conversations->reply($thread, trim($request->string('body')->value()));
 
-        return $this->show($thread);
+        return $this->show($request, $thread);
     }
 
     private const array BODY = ['body' => ['required', 'string', 'max:5000']];

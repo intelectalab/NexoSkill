@@ -2,6 +2,7 @@ import { type LucideIcon, Search } from 'lucide-react';
 import { type InputHTMLAttributes, type ReactNode, useId } from 'react';
 
 import { inMoney } from '../money';
+import { useSay } from '../template';
 
 export function Field({
   label: said,
@@ -22,8 +23,9 @@ export function Field({
   end?: ReactNode;
 }) {
   const id = useId();
-  // «Precio, en soles», en la moneda de la institución
-  const label = inMoney(said);
+  const say = useSay();
+  // «Precio, en soles», en la moneda de la institución, y «alumno» con la palabra que ella usa
+  const label = say(inMoney(said));
   const named = props['aria-label'];
   // Buscar se entiende por su lupa: su nombre va adentro y no ocupa otro renglón
   const search = props.type === 'search' && !hint;
@@ -49,7 +51,7 @@ export function Field({
             className={`bg-surface min-h-12 w-full min-w-0 rounded-xl border ${Drawn ? 'pl-12' : 'pl-4'} ${end ? 'pr-12' : 'pr-4'} ${error ? 'border-bad' : 'border-muted'} ${className}`}
             {...(search && { placeholder: label })}
             {...props}
-            {...(named !== undefined && { 'aria-label': inMoney(named) })}
+            {...(named !== undefined && { 'aria-label': say(inMoney(named)) })}
           />
           {end && <span className="absolute inset-y-0 right-0 grid place-items-center">{end}</span>}
         </div>
@@ -57,7 +59,7 @@ export function Field({
       </div>
       {hint && (
         <p id={`${id}-hint`} className="text-muted">
-          {hint}
+          {say(hint)}
         </p>
       )}
       {error && (

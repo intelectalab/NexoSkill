@@ -102,6 +102,15 @@ final readonly class RunActivity implements ActivityRunner
         });
     }
 
+    public function piece(string $studentId, string $itemId, string $questionItemId, string $piece, string $target): ?array
+    {
+        return $this->asServer(function () use ($studentId, $itemId, $questionItemId, $piece, $target): ?array {
+            [$attempt, $item] = $this->locked($studentId, $itemId, $questionItemId);
+
+            return $this->attempts->piece($attempt, $item, $piece, $target);
+        });
+    }
+
     public function record(string $studentId, string $itemId, string $questionItemId, UploadedFile $recording): string
     {
         $this->asServer(function () use ($studentId, $itemId, $questionItemId): void {

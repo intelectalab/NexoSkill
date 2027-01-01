@@ -48,7 +48,7 @@ it('cada actividad y recurso tiene su autoayuda: tres pasos, un ejemplo y si pon
     const guide = guideForItem('COORDINATOR', type);
     expect(guide?.steps, type).toHaveLength(3);
     expect(guide?.example, type).toBeTruthy();
-    expect(guide?.steps.join(' '), type).toMatch(/nota/);
+    expect(guide?.notes?.join(' '), type).toMatch(/nota/);
     expect(texts.types[type][1], type).toMatch(/nota/);
   }
   for (const guide of Object.values(toolGuides)) expect(guide.steps).toHaveLength(3);
@@ -65,7 +65,7 @@ it('al crear una Láminas, el botón está junto al título y dice cuándo convi
   expect(screen.getByText(/No pone nota/)).toBeVisible();
   await user.click(screen.getByRole('button', { name: '¿Cómo funciona?' }));
   const help = within(screen.getByRole('dialog', { name: 'Cómo funciona: Láminas' }));
-  expect(help.getAllByRole('listitem')).toHaveLength(3);
+  expect(help.getByRole('heading', { name: 'Ten en cuenta' })).toBeVisible();
   expect(help.getByText(/Súbelo como «Archivo»/)).toBeVisible();
 });
 

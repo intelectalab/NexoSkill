@@ -20,6 +20,7 @@ import { MockForm } from './MockForm';
 import { Sample } from './Sample';
 import { blankArea, draftFrom, type Template } from './templates';
 import { texts } from './texts';
+import { useSay } from '../template';
 
 const t = texts.manage;
 
@@ -213,6 +214,7 @@ function List({
 }
 
 function Facts({ mock: m }: { mock: Mock }) {
+  const say = useSay();
   const now = new Date();
   const total = m.areas.reduce((sum, a) => sum + Number(a.count), 0);
   const max = m.areas.reduce((sum, a) => sum + Number(a.count) * Number(a.points), 0);
@@ -238,7 +240,7 @@ function Facts({ mock: m }: { mock: Mock }) {
           {m.closes_at && texts.closes(when(m.closes_at))}
         </p>
       )}
-      {m.status === 'PUBLISHED' && <p className="text-muted">{t.taken(m.taken)}</p>}
+      {m.status === 'PUBLISHED' && <p className="text-muted">{say(t.taken(m.taken))}</p>}
     </div>
   );
 }

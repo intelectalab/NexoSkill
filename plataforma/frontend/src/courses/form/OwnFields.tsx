@@ -30,6 +30,7 @@ import { texts } from '../texts';
 import { BookField } from './BookField';
 import { FileRow, Upload, useUpload } from './Uploads';
 import type { Values } from './values';
+import { useSay } from '../../template';
 
 const t = texts.item;
 
@@ -61,6 +62,7 @@ export function OwnFields({
   onChange,
   errors,
 }: Props) {
+  const say = useSay();
   const may = useMay('certificates.manage');
   const set = (next: Partial<Values>) => onChange(() => next);
   const details = (label: string, hint: string, maxLength = 5000) => (
@@ -110,7 +112,7 @@ export function OwnFields({
           <div className="grid gap-1">
             {shows}
             {v.show !== 'TAB' && v.show !== 'SAME' && v.preview?.frames === false && (
-              <p className="text-warn">{t.showRefused}</p>
+              <p className="text-warn">{say(t.showRefused)}</p>
             )}
           </div>
         </>
@@ -278,7 +280,7 @@ export function OwnFields({
     case 'CERTIFICATE':
       return (
         <>
-          <p className="text-muted">{texts.certificate}</p>
+          <p className="text-muted">{say(texts.certificate)}</p>
           {may && (
             <CertificateSettings
               courseId={courseId}

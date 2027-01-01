@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Ai\Application;
 
+use App\Shared\Text\Marks;
+
 /**
  * Lo que se le dice al modelo cuando ayuda a un alumno. Lleva la pregunta, el material y lo que respondió; nunca quién es ni cuál
  * era la respuesta correcta.
@@ -86,7 +88,7 @@ Si pide la respuesta de una tarea, un cuestionario, un examen o un simulacro, au
     {
         [$asked, $answered] = QuestionWords::of($question['prompt'], $question['response']);
 
-        return self::part('tema', "{$question['topic']}. Nivel {$question['level']} de 5").self::part('pregunta', $asked).self::part('respuesta', $answered === '' ? 'No se puede mostrar en texto.' : $answered).self::part('explicacion', mb_substr($question['explanation'], 0, 3000));
+        return self::part('tema', "{$question['topic']}. Nivel {$question['level']} de 5").self::part('pregunta', $asked).self::part('respuesta', $answered === '' ? 'No se puede mostrar en texto.' : $answered).self::part('explicacion', mb_substr(Marks::named($question['explanation']), 0, 3000));
     }
 
     /**

@@ -2,14 +2,11 @@ import { Check, Trophy, X } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 
 import type { Chip } from '../questions/kinds/define';
-import { solids } from '../questions/presentation';
+import { toneOf, useFace } from '../questions/presentation';
 import { texts as questionTexts } from '../questions/texts';
 import { WithFormulas } from '../ui/RichText';
 import type { Closed, Game, Question, Top } from './api';
 import { texts as t } from './texts';
-
-/** Cada opción se reconoce por su color y también por su letra. */
-const colors = solids;
 
 /** La hora del servidor, según lo que este equipo se adelanta o se atrasa. */
 function useServerTime(ahead: number, running: boolean): number {
@@ -27,20 +24,25 @@ export function Clock({
   game,
   ahead,
   big = false,
+  ready = t.ready,
+  waiting = false,
   children,
 }: {
-  game: Game;
+  game: Pick<Game, 'opens' | 'closes'>;
   ahead: number;
   big?: boolean;
+  ready?: string;
+  /** La pregunta todavía no llega: sigue la cuenta. */
+  waiting?: boolean;
   children: (open: boolean) => ReactNode;
 }) {
   const { opens, closes } = game;
   const now = useServerTime(ahead, opens !== null);
   if (opens === null || closes === null) return children(false);
-  if (now < opens)
+  if (waiting || now < opens)
     return (
       <div role="status" className="grid flex-1 place-content-center gap-3 py-10 text-center">
-        <p className="text-2xl font-bold sm:text-3xl">{t.ready}</p>
+        <p className="text-2xl font-bold sm:text-3xl">{ready}</p>
         <p aria-hidden="true" className="text-brand-ink text-8xl font-bold tabular-nums">
           {Math.max(1, Math.ceil((opens - now) / 1000))}
         </p>
@@ -127,11 +129,14 @@ export function Tiles({
   onPick?: (id: string) => void;
 }) {
   const Box = onPick ? 'button' : 'div';
+  // Cada opción se reconoce por su color y también por su letra
+  const { base, tone } = useFace();
   return (
     <ul className="grid gap-3 sm:grid-cols-2">
       {tiles.map(({ id, text, letter }, i) => {
         const good = right?.includes(id);
         const picked = chosen.includes(id);
+        const { box, badge } = toneOf(tone, i);
         const dim = right !== undefined ? !good : chosen.length > 0 && !picked;
         return (
           <li key={id} className="grid min-w-0">
@@ -142,15 +147,15 @@ export function Tiles({
                 onClick: () => onPick(id),
                 ...(many ? { 'aria-pressed': picked } : {}),
               })}
-              className={`${colors[i % colors.length] ?? ''} text-label flex min-w-0 items-center gap-3 rounded-2xl p-4 text-left font-bold ${big ? 'min-h-20 text-2xl sm:min-h-28 sm:text-3xl' : 'min-h-18 text-lg sm:min-h-24 sm:text-xl'} ${dim ? 'opacity-60' : ''} ${picked || good ? 'ring-ink ring-offset-page ring-4 ring-offset-2' : ''} ${onPick ? 'enabled:cursor-pointer enabled:hover:brightness-110 enabled:active:translate-y-px' : ''}`}
+              className={`${box} flex min-w-0 items-center gap-3 rounded-2xl border-2 p-4 text-left font-bold ${big ? 'min-h-20 text-2xl sm:min-h-28 sm:text-3xl' : 'min-h-18 text-lg sm:min-h-24 sm:text-xl'} ${dim ? (base === 'CONTRAST' ? 'border-dashed' : 'opacity-60') : ''} ${picked || good ? 'ring-ink ring-offset-page ring-4 ring-offset-2' : ''} ${onPick ? 'enabled:cursor-pointer enabled:hover:brightness-110 enabled:active:translate-y-px' : ''}`}
             >
               <span
                 aria-hidden="true"
-                className="bg-label text-label-ink grid size-10 shrink-0 place-items-center rounded-lg text-xl"
+                className={`grid size-10 shrink-0 place-items-center rounded-lg text-xl ${badge}`}
               >
                 {picked && many && right === undefined ? <Check className="size-6" /> : letter}
               </span>
-              <span className="min-w-0 flex-1 overflow-x-auto break-words">
+              <span className="min-w-0 flex-1 overflow-x-auto overflow-y-hidden break-words">
                 <WithFormulas text={text} />
               </span>
               {right !== undefined && counts && (

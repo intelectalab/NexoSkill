@@ -28,6 +28,7 @@ export interface Credits {
   people?: { name: string; used: number }[];
   requests?: { id: string; name: string; needed: number | null; created_at: string }[];
   movements: { at: string; detail: string; who: string; credits: number; own?: boolean }[];
+  movements_total?: number;
   /** Solo para la administración: la ayuda con IA para quien estudia. */
   helps?: { can: boolean; on: boolean; limit: number; used: number; students: number };
 }

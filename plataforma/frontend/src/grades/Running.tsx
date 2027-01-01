@@ -10,6 +10,7 @@ import { Closed, Retry } from '../questions/Player';
 import { FaceContext, faceOf, useFace } from '../questions/presentation';
 import { type Stage, StageContext } from '../questions/stage';
 import { Stem } from '../questions/Stem';
+import { useDrawn } from '../questions/styles';
 import { Verdict } from '../questions/Verdict';
 import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
@@ -305,6 +306,7 @@ export function Running({
   const ahead = lastPage || !rules.sequential ? 0 : total - (questions.at(-1)?.position ?? total);
   const locked = ending || left === 0 || attempt.grace || ownUp;
   const face = faceOf(rules);
+  const { box } = useDrawn(face.style);
   const blank = questions.filter((q) => !q.answered).length;
   const incomplete = questions.filter((q) => q.answered && q.problem !== null).length;
   const undone = blank + incomplete;
@@ -369,7 +371,7 @@ export function Running({
             key={question.id}
             ref={question === questions[at] ? view : undefined}
             tabIndex={-1}
-            data-face={face.style}
+            {...box}
             className={`${card} scroll-mt-28 outline-none`}
           >
             {timing && <Own left={own} total={rules.question_seconds ?? own} />}
@@ -588,12 +590,10 @@ function Answering({
 }) {
   const view = kinds[question.kind] as AnyKind;
   const [start] = useState(() => view.start?.(question.prompt) ?? null);
-  const { style } = useFace();
+  const { big } = useFace();
   return (
     <>
-      <div
-        className={style === 'INTENSE' ? 'text-2xl leading-snug font-bold sm:text-4xl' : 'text-lg'}
-      >
+      <div className={big ? 'text-2xl leading-snug font-bold sm:text-4xl' : 'text-lg'}>
         <Stem prompt={question.prompt} />
       </div>
       {view.Play && question.board !== undefined && (
@@ -637,7 +637,7 @@ function Checked({
   const panel = useRef<HTMLDivElement>(null);
   const first = useRef(result);
   const [began] = useState(result);
-  const { style } = useFace();
+  const { big } = useFace();
   useEffect(() => {
     if (result !== first.current) panel.current?.focus();
     first.current = result;
@@ -650,9 +650,7 @@ function Checked({
           <Closed view={view} prompt={question.prompt} result={result} />
         )}
       </div>
-      {style === 'INTENSE' && result !== began && isClosed(result) && (
-        <Verdict state={result?.state ?? ''} />
-      )}
+      {big && result !== began && isClosed(result) && <Verdict state={result?.state ?? ''} />}
       {!isClosed(result) && !view.Play && (
         <Button
           look="plain"

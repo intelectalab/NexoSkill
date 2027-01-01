@@ -2,7 +2,7 @@ import { Check } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { say } from '../say';
-import { sounds } from '../sound';
+import { sounds } from '../../ui/sound';
 import { art, type Sticker, stickers } from './art';
 import { Big, Drawn, Gap } from './Drawn';
 import type { Basket, Question } from './generators';

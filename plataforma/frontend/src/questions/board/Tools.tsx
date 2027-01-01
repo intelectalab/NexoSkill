@@ -25,7 +25,7 @@ const tile =
 /** Lo que se puede poner en la lámina. */
 export function Tools({
   draft,
-  templates,
+  templates: given,
   wide,
   paper = false,
   level = levelOfStudents(),
@@ -43,6 +43,9 @@ export function Tools({
   onDraft: (next: Draft, stem?: string) => void;
 }) {
   const young = isYoung(level);
+  const templates = young
+    ? given
+    : [...given].sort((a, b) => Number(b.first ?? false) - Number(a.first ?? false));
   const [tab, setTab] = useState<Tab>(
     draft.elements.length === 0 ? 'templates' : young ? 'drawings' : 'photos',
   );
@@ -50,7 +53,7 @@ export function Tools({
   const [looks] = useState(() => templates.map((x) => x.make()));
   const [q, setQ] = useState('');
   /** Eligió «Foto para rotular» y falta la foto. */
-  const [labeling, setLabeling] = useState(false);
+  const [labeling, setLabeling] = useState<string | null>(null);
   const fields = useContext(Fields);
   // A los adultos, primero las fotos y las formas, y los dibujos después
   const order = Object.keys(t.tabs) as Tab[];
@@ -87,14 +90,14 @@ export function Tools({
         ))}
       </div>
 
-      {tab === 'templates' && labeling && draft.image === null && (
+      {tab === 'templates' && labeling !== null && draft.image === null && (
         <div role="status" className="bg-soft grid gap-3 rounded-xl p-3">
           <ImageField
             label={t.labelPhoto}
             value={null}
             onChange={(image) => onDraft({ ...draft, image })}
           />
-          <p>{t.labelHint}</p>
+          <p>{labeling}</p>
         </div>
       )}
       {tab === 'templates' && (
@@ -131,7 +134,9 @@ export function Tools({
                         template.photo ? { ...made, image: draft.image } : made,
                         template.stem,
                       );
-                      if (template.photo && draft.image === null) setLabeling(true);
+                      if (template.photo && draft.image === null)
+                        setLabeling(template.hint ?? t.labelHint);
+                      else setLabeling(null);
                     }}
                     className="text-left leading-snug font-semibold after:absolute after:inset-0"
                   >

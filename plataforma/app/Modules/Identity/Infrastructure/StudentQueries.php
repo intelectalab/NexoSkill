@@ -80,19 +80,43 @@ final readonly class StudentQueries implements StudentDirectory
     public function search(string $text, string $role = 'STUDENT', int $limit = 20): array
     {
         return $this->context->elevate(function () use ($text, $role, $limit): array {
-            $query = $this->people($role)->where('u.status', '<>', 'SUSPENDED');
-
-            foreach (array_slice(array_filter(explode(' ', $text), fn (string $w): bool => $w !== ''), 0, 6) as $word) {
-                $like = '%'.addcslashes($word, '%_\\').'%';
-                $query->where(fn (Builder $w) => $w->whereLike('u.first_name', $like)->orWhereLike('u.last_name', $like)
-                    ->orWhereLike('u.email', $like)->orWhereLike('p.student_code', $like));
-            }
-
             /** @var list<array{id: string, first_name: string, last_name: string, email: string|null, code: string|null}> */
-            return $query->orderBy('u.last_name')->orderBy('u.first_name')->limit($limit)
+            return $this->found($text, $role)->orderBy('u.last_name')->orderBy('u.first_name')->limit($limit)
                 ->get(['u.id', 'u.first_name', 'u.last_name', 'u.email', 'p.student_code as code'])
                 ->map(fn (object $row): array => (array) $row)->values()->all();
         });
+    }
+
+    public function countFound(string $text, string $role = 'STUDENT'): int
+    {
+        return $this->context->elevate(fn (): int => $this->found($text, $role)->count());
+    }
+
+    private function found(string $text, string $role): Builder
+    {
+        $query = $this->people($role)->where('u.status', '<>', 'SUSPENDED');
+        foreach (array_slice(array_filter(explode(' ', $text), fn (string $w): bool => $w !== ''), 0, 6) as $word) {
+            $like = '%'.addcslashes($word, '%_\\').'%';
+            $query->where(fn (Builder $w) => $w->whereLike('u.first_name', $like)->orWhereLike('u.last_name', $like)
+                ->orWhereLike('u.email', $like)->orWhereLike('p.student_code', $like));
+        }
+
+        return $query;
+    }
+
+    public function named(Builder $query, string $column, string $text): Builder
+    {
+        return $query->whereExists(function (Builder $p) use ($column, $text): void {
+            $p->from('users as named')->join('learner_profiles as named_p', 'named_p.user_id', '=', 'named.id')->whereColumn('named.id', $column);
+            foreach (array_slice(array_filter(explode(' ', $text), fn (string $w): bool => $w !== ''), 0, 6) as $word) {
+                $p->whereAny(['named.first_name', 'named.last_name', 'named.email', 'named_p.student_code', 'named.document_number'], 'ilike', '%'.addcslashes($word, '%_\\').'%');
+            }
+        });
+    }
+
+    public function nameSql(string $column): string
+    {
+        return "(select lower(sorted.first_name || ' ' || sorted.last_name) from users sorted where sorted.id = $column)";
     }
 
     public function withRole(string $role): array

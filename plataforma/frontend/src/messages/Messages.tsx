@@ -9,10 +9,13 @@ import type { Role } from '../institution/api';
 import { card, Tag } from '../participation/common';
 import { useMay } from '../permissions';
 import { navigate } from '../router';
+import { Pager } from '../support/Tabs';
 import { Button } from '../ui/Button';
+import { Cut } from '../ui/Cut';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
 import { Link } from '../ui/Link';
+import { texts as listTexts } from '../ui/listTexts';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
 import { TextEditor } from '../ui/TextEditor';
@@ -32,7 +35,8 @@ export function Messages({ role, threadId }: { role: Role; threadId: string | un
 
 function All({ role }: { role: Role }) {
   const writes = useMay('messages.send');
-  const [list, error] = useLoad((signal) => messages.list(signal), 'all');
+  const [page, setPage] = useState(1);
+  const [list, error] = useLoad((signal) => messages.page(page, signal), String(page));
   const [writing, setWriting] = useState(false);
   const add = writes && (
     <Button onClick={() => setWriting(true)}>
@@ -49,36 +53,42 @@ function All({ role }: { role: Role }) {
         <p className="text-muted text-lg">{t.about[role]}</p>
       </header>
       <Loaded value={list} error={error}>
-        {(all) =>
+        {({ data: all, total = all.length }) =>
           all.length === 0 ? (
             <Empty action={add}>{t.empty}</Empty>
           ) : (
-            <ul className="sheet divide-line divide-y">
-              {all.map((m) => (
-                <li key={m.id}>
-                  <Link
-                    to={`/mensajes/${m.id}`}
-                    className="hover:bg-soft flex min-h-20 items-center gap-4 px-2 py-4 no-underline"
-                  >
-                    <span className="grid min-w-0 flex-1 gap-0.5">
-                      <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <span className="text-lg font-bold break-words">{nameOf(m)}</span>
-                        {m.unread > 0 && <Tag warn>{t.unread(m.unread)}</Tag>}
+            <>
+              <p role="status" className="text-muted">
+                {listTexts.count(total, t.one, t.many)}
+              </p>
+              <ul className="sheet divide-line divide-y">
+                {all.map((m) => (
+                  <li key={m.id}>
+                    <Link
+                      to={`/mensajes/${m.id}`}
+                      className="hover:bg-soft flex min-h-20 items-center gap-4 px-2 py-4 no-underline"
+                    >
+                      <span className="grid min-w-0 flex-1 gap-0.5">
+                        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                          <span className="text-lg font-bold break-words">{nameOf(m)}</span>
+                          {m.unread > 0 && <Tag warn>{t.unread(m.unread)}</Tag>}
+                        </span>
+                        <span className="text-muted text-[0.9375rem] break-words">
+                          {role === 'PARENT' ? t.aboutStudent(m.student) : t.familyOf(m.student)}
+                        </span>
+                        <span className={`truncate ${m.unread > 0 ? 'font-semibold' : ''}`}>
+                          {m.last_mine && `${t.you}: `}
+                          {m.last}
+                        </span>
+                        <span className="text-muted text-[0.9375rem]">{when(m.at)}</span>
                       </span>
-                      <span className="text-muted text-[0.9375rem] break-words">
-                        {role === 'PARENT' ? t.aboutStudent(m.student) : t.familyOf(m.student)}
-                      </span>
-                      <span className={`truncate ${m.unread > 0 ? 'font-semibold' : ''}`}>
-                        {m.last_mine && `${t.you}: `}
-                        {m.last}
-                      </span>
-                      <span className="text-muted text-[0.9375rem]">{when(m.at)}</span>
-                    </span>
-                    <ChevronRight aria-hidden="true" className="text-muted size-5 shrink-0" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
+                      <ChevronRight aria-hidden="true" className="text-muted size-5 shrink-0" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              <Pager page={page} pages={Math.ceil(total / 25)} onChange={setPage} />
+            </>
           )
         }
       </Loaded>
@@ -89,7 +99,11 @@ function All({ role }: { role: Role }) {
 
 function Conversation({ id, role }: { id: string; role: Role }) {
   const writes = useMay('messages.send');
-  const [thread, error, setThread] = useLoad((signal) => messages.open(id, signal), id);
+  const [times, setTimes] = useState(1);
+  const [thread, error, setThread] = useLoad(
+    (signal) => messages.open(id, times, signal),
+    `${id}/${String(times)}`,
+  );
   return (
     <section className="grid gap-6">
       <Link
@@ -107,6 +121,14 @@ function Conversation({ id, role }: { id: string; role: Role }) {
                 {role === 'PARENT' ? t.aboutStudent(open.student) : t.familyOf(open.student)}
               </p>
             </header>
+            {(open.total ?? 0) > open.messages.length && (
+              <div className="grid justify-items-start gap-2">
+                <Cut shown={open.messages.length} total={open.total} last />
+                <Button look="plain" onClick={() => setTimes(times + 1)}>
+                  {t.before}
+                </Button>
+              </div>
+            )}
             <Said messages={open.messages} you={t.you} />
             {open.can_write && writes ? (
               <Reply id={id} onSent={setThread} />

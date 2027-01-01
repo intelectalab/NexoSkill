@@ -44,7 +44,10 @@ it.each([
   await userEvent.click(screen.getByText(FOLD));
   await userEvent.click(within(fold()).getByRole('button', { name: 'Agregar error' }));
   await userEvent.type(within(fold()).getByLabelText('Error 1'), '36');
-  await userEvent.type(within(fold()).getByLabelText('Qué hizo mal'), 'Falta la raíz');
+  await userEvent.type(
+    within(fold()).getByLabelText('Retroalimentación de este error'),
+    'Falta la raíz',
+  );
   expect(now.value.wrong).toEqual([{ formula: '36', message: 'Falta la raíz' }]);
 });
 

@@ -33,6 +33,7 @@ final class PlanReport
             'amounts' => array_map(fn (string $key): array => ['key' => $key, 'name' => PlanKeys::name($key), 'limit' => $limits[$key]], self::ready(PlanKeys::AMOUNTS)),
             'features' => array_map(fn (string $key): array => ['key' => $key, 'name' => PlanKeys::name($key), 'on' => $limits[$key] !== 0], self::ready(PlanKeys::FEATURES)),
             'next' => $s->next_limits_on === null || $s->next_limits_on <= $s->today ? null : ['on' => $s->next_limits_on, 'note' => $s->next_limits_note, 'changes' => self::changes($limits, json_decode((string) $s->next_limits_json, true))],
+            'payments_total' => DB::table('tenant_payments')->whereNull('voided_at')->count(),
             'payments' => DB::table('tenant_payments')->whereNull('voided_at')->orderByDesc('created_at')->limit(24)->get(['id', 'plan_name', 'amount', 'method', 'reference', 'paid_on', 'covers_from', 'covers_to'])
                 ->map(fn (stdClass $p): array => [...(array) $p, 'amount' => (float) $p->amount])->all(),
             'plans' => json_decode((string) DB::scalar('select app.offered_plans(?)', [DB::table('tenants')->value('kind')]), true),

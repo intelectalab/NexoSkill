@@ -10,6 +10,7 @@ import { useLoad } from '../ui/useLoad';
 import { type MockAttempt, mocks } from './api';
 import { Back } from './Back';
 import { score, texts } from './texts';
+import { useSay } from '../template';
 
 const t = texts.result;
 
@@ -58,6 +59,7 @@ export function MockRun({ course, id }: { course: string; id: string }) {
 }
 
 function Done({ data }: { data: MockAttempt }) {
+  const say = useSay();
   const { attempt, mock, result } = data;
   const weakest = result?.areas.reduce((a, b) => (b.max - b.points > a.max - a.points ? b : a));
   return (
@@ -130,7 +132,7 @@ function Done({ data }: { data: MockAttempt }) {
           ))}
         </>
       ) : (
-        <p className="text-muted">{t.hidden[attempt.answers]}</p>
+        <p className="text-muted">{say(t.hidden[attempt.answers])}</p>
       )}
     </>
   );

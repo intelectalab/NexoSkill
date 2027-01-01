@@ -1,15 +1,29 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import type { CourseOffer, ModuleInput } from '../../sales/api';
 import { Office } from '../../permissions';
 import { PLAIN, TemplateContext } from '../../template';
 import type { LearnCourse } from '../api';
+import { SaveButton } from '../../ui/SaveButton';
+import { SavePageContext, useSavePage } from '../../ui/saving';
 import { StepNav } from '../StepNav';
 import { placeOf } from '../steps';
 import { Sale } from './Sale';
+
+/** La pantalla que contiene a «Venta y pagos», con su botón. */
+function Saving({ children }: { children: ReactNode }) {
+  const page = useSavePage('prueba');
+  return (
+    <SavePageContext value={page}>
+      <SaveButton page={page} />
+      {children}
+    </SavePageContext>
+  );
+}
+const save = () => userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
 
 let sent: Partial<ModuleInput>[];
 const modules = [
@@ -37,7 +51,8 @@ beforeEach(() => {
   vi.stubGlobal(
     'fetch',
     vi.fn((_url: string, init?: RequestInit) => {
-      if (init?.method === 'PUT') sent.push(JSON.parse(String(init.body)) as Partial<ModuleInput>);
+      const body = JSON.parse(String(init?.body ?? 'null')) as { preview?: boolean } | null;
+      if (init?.method === 'PUT' && !body?.preview) sent.push(body as Partial<ModuleInput>);
       return Promise.resolve(
         new Response(JSON.stringify({ data: start }), {
           headers: { 'Content-Type': 'application/json' },
@@ -48,19 +63,26 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   vi.unstubAllGlobals();
 });
 
 function Selling() {
   const [now, setNow] = useState(start);
-  return <Sale free={false} onFree={vi.fn()} offer={now} onChange={setNow} />;
+  return (
+    <Saving>
+      <Sale free={false} onFree={vi.fn()} offer={now} onChange={setNow} />
+    </Saving>
+  );
 }
-const last = (more: object) =>
-  waitFor(() => expect(sent.at(-1)).toMatchObject(more), { timeout: 4000 });
+const last = async (more: object) => {
+  await save();
+  await waitFor(() => expect(sent.at(-1)).toMatchObject(more), { timeout: 4000 });
+};
 
 it('las cuotas vencen por semanas: el día fijo del mes desaparece', async () => {
   render(<Selling />);
-  expect(screen.getByRole('columnheader', { name: 'Vence' })).toBeInTheDocument();
+  expect(screen.getByRole('columnheader', { name: 'Plazo máximo' })).toBeInTheDocument();
   expect(screen.getByLabelText('Día del mes')).toBeInTheDocument();
   await userEvent.selectOptions(screen.getByLabelText('Vence'), 'WEEK');
   expect(screen.queryByLabelText('Día del mes')).toBeNull();
@@ -83,7 +105,14 @@ it('un módulo de muestra se abre sin pago, y el curso puede llevar su propio ri
 
 it('al terminar un módulo se ofrece pagar el que sigue, salvo que ya esté pagado', () => {
   const course = (paid: boolean) => {
-    const lock = { reason: 'MODULE', at: '2090-02-05', company: false, part: 2, paid };
+    const lock = {
+      reason: 'MODULE',
+      at: '2090-02-05',
+      company: false,
+      part: 2,
+      paid,
+      amount: '200.00',
+    };
     const item = (id: string, done: boolean, own: unknown = null) => ({
       ...{ id, type: 'LINK', title: `Lectura ${id}`, required: true, completion: 'VIEW' },
       ...{ done, lock: own, text: null },
@@ -109,10 +138,14 @@ it('al terminar un módulo se ofrece pagar el que sigue, salvo que ya esté paga
   };
   const { unmount } = show(course(false));
   expect(screen.getByText('Terminaste «Módulo 1»')).toBeVisible();
-  expect(screen.getByText(/Paga la cuota 2 y sigue\. Vence el 5 de febrero/)).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Pagar y seguir' })).toBeVisible();
+  expect(
+    screen.getByText(
+      /Cuota 2 · S\/\s200\.00\. Se abre apenas la pagues\. Tienes plazo hasta el 5 de febrero/,
+    ),
+  ).toBeVisible();
+  expect(screen.getByRole('button', { name: /^Pagar S\/\s200\.00 y seguir$/ })).toBeVisible();
   unmount();
   show(course(true));
-  expect(screen.getByText(/Ya pagaste la cuota 2\. Se abre el 5 de febrero/)).toBeVisible();
-  expect(screen.queryByRole('button', { name: 'Pagar y seguir' })).toBeNull();
+  expect(screen.getByText(/Ya la pagaste\. Se abre el 5 de febrero/)).toBeVisible();
+  expect(screen.queryByRole('button', { name: /y seguir$/ })).toBeNull();
 });

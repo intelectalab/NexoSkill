@@ -8,11 +8,11 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Cartas de dos lados: cada uno lleva texto, una imagen de la biblioteca o las dos cosas. Las imágenes van aparte, en
- * «pictures», y solo si las hay: una carta de puro texto se guarda como siempre.
+ * «pictures», y solo si las hay: una carta de puro texto se guarda como siempre. Lo que suena o se mueve va en «media».
  */
 trait Faces
 {
-    use Pictures;
+    use Clues;
 
     /**
      * @param  array<string, mixed>  $content
@@ -23,7 +23,7 @@ trait Faces
      */
     private static function readFaces(array $content, string $list, array $sides, int $most, int $letters, array $say): array
     {
-        $rules = [$list => ['required', 'array', 'list', 'min:3', "max:$most"], "$list.*" => ['array'], "$list.*.pictures" => ['nullable', 'array']];
+        $rules = [$list => ['required', 'array', 'list', 'min:3', "max:$most"], "$list.*" => ['array'], "$list.*.pictures" => ['nullable', 'array'], "$list.*.media" => ['nullable', 'array']];
         $messages = ["$list.*" => $say['few']];
         foreach ($sides as $side) {
             $rules = [...$rules, "$list.*.$side" => ['nullable', 'string', "max:$letters"], "$list.*.pictures.$side" => ['nullable', 'array'], ...self::pictureRules("$list.*.pictures.$side.image")];
@@ -32,17 +32,21 @@ trait Faces
 
         $rows = $errors = [];
         foreach (array_values(self::check($content, $rules, $messages)[$list]) as $i => $raw) {
-            $row = $pictures = [];
+            $row = $pictures = $clips = [];
             foreach ($sides as $side) {
                 $row[$side] = self::text($raw[$side] ?? null);
                 $image = self::picture($raw['pictures'][$side]['image'] ?? null);
+                $clip = array_diff_key(self::media($raw['media'][$side] ?? null, "$list.$i.media.$side"), ['image' => 1]);
+                if ($clip !== []) {
+                    $clips[$side] = $clip;
+                }
                 if ($image !== null) {
                     $pictures[$side] = ['image' => $image];
-                } elseif ($row[$side] === '') {
+                } elseif ($row[$side] === '' && $clip === []) {
                     $errors["content.$list.$i.$side"] = $say['side'];
                 }
             }
-            $rows[] = $pictures === [] ? $row : [...$row, 'pictures' => $pictures];
+            $rows[] = [...$row, ...($pictures === [] ? [] : ['pictures' => $pictures]), ...($clips === [] ? [] : ['media' => $clips])];
         }
         if ($errors !== []) {
             throw ValidationException::withMessages($errors);
@@ -65,7 +69,7 @@ trait Faces
      */
     private static function looks(array $rows, string $side): array
     {
-        return array_map(fn (array $row): string => $row[$side]."\0".(self::faceImage($row, $side)['id'] ?? ''), $rows);
+        return array_map(fn (array $row): string => self::chipLook(['text' => $row[$side], 'media' => $row['media'][$side] ?? []])."\0".(self::faceImage($row, $side)['id'] ?? ''), $rows);
     }
 
     /**
@@ -84,6 +88,17 @@ trait Faces
     private static function faceImage(array $row, string $side): ?array
     {
         return $row['pictures'][$side]['image'] ?? null;
+    }
+
+    /**
+     * Lo que suena o se mueve en un lado, sin el nombre del archivo.
+     *
+     * @param  array<string, mixed>  $row
+     * @return array{media?: array<string, mixed>}
+     */
+    private static function faceClip(array $row, string $side): array
+    {
+        return self::shownMedia(isset($row['media'][$side]) ? ['media' => $row['media'][$side]] : []);
     }
 
     /**

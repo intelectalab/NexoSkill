@@ -5,23 +5,25 @@ declare(strict_types=1);
 namespace App\Modules\Questions\Domain\Kinds;
 
 use App\Modules\Questions\Domain\Built;
+use App\Modules\Questions\Domain\Clued;
 use App\Modules\Questions\Domain\Ids;
 use App\Modules\Questions\Domain\Kind;
 use Random\Randomizer;
 
 /** Relacionar. Puede haber respuestas que sobran. Vale por pareja acertada. */
-final class Matching implements Kind
+final class Matching implements Clued, Kind
 {
-    use Common;
+    use Clues, Common;
 
     public function build(array $content, Ids $ids): Built
     {
         $clean = self::check($content, [
             'pairs' => ['required', 'array', 'list', 'min:2', 'max:8'],
-            'pairs.*.left' => ['required', 'string', 'max:300'],
-            'pairs.*.right' => ['required', 'string', 'max:300'],
+            'pairs.*.left' => ['required_without:content.pairs.*.media.left', 'nullable', 'string', 'max:300'],
+            'pairs.*.right' => ['required_without:content.pairs.*.media.right', 'nullable', 'string', 'max:300'],
+            'pairs.*.media' => ['nullable', 'array'],
             'extras' => ['array', 'list', 'max:4'],
-            'extras.*' => ['required', 'string', 'max:300'],
+            'extras.*' => self::pieceRules((array) ($content['extras'] ?? []), ['required', 'string', 'max:300']),
         ], [
             'pairs.*' => 'Escribe de 2 a 8 parejas.',
             'pairs.*.left.*' => 'Completa esta pareja.',
@@ -30,22 +32,24 @@ final class Matching implements Kind
         ]);
 
         $left = $right = $pairs = [];
-        foreach ($clean['pairs'] as $row) {
+        foreach ($clean['pairs'] as $i => $row) {
             [$l, $r] = [$ids->next(), $ids->next()];
-            $left[] = ['id' => $l, 'text' => self::text($row['left'])];
-            $right[] = ['id' => $r, 'text' => self::text($row['right'])];
+            $side = fn (string $side): array => self::piece(['text' => $row[$side] ?? null, 'media' => $row['media'][$side] ?? null], "pairs.$i.$side", 300, 'Completa esta pareja.');
+            $left[] = ['id' => $l, ...$side('left')];
+            $right[] = ['id' => $r, ...$side('right')];
             $pairs[$l] = $r;
         }
-        self::distinct(array_column($left, 'text'), 'pairs.%d.left', 'Este elemento está repetido.');
-        if (count(array_unique(array_column($right, 'text'))) === 1) {
+        self::distinct(array_map(self::chipLook(...), $left), 'pairs.%d.left', 'Este elemento está repetido.');
+        if (count(array_unique(array_map(self::chipLook(...), $right))) === 1) {
             self::fail('pairs', 'Todas las respuestas son iguales: no hay nada que relacionar.');
         }
 
-        foreach ($clean['extras'] ?? [] as $i => $text) {
-            if (in_array(self::text($text), array_column($right, 'text'), true)) {
+        foreach ($clean['extras'] ?? [] as $i => $raw) {
+            $extra = self::piece($raw, "extras.$i", 300, 'Escribe esta respuesta que sobra o quítala.');
+            if (in_array(self::chipLook($extra), array_map(self::chipLook(...), $right), true)) {
                 self::fail("extras.$i", 'Esta respuesta ya es de una pareja: no puede sobrar.');
             }
-            $right[] = ['id' => $ids->next(), 'text' => self::text($text)];
+            $right[] = ['id' => $ids->next(), ...$extra];
         }
 
         return new Built(['left' => $left, 'right' => Ids::scrambled($right)], ['pairs' => $pairs]);
@@ -53,19 +57,29 @@ final class Matching implements Kind
 
     public function form(array $prompt, array $secret, array $feedback): array
     {
-        $texts = array_column($prompt['right'], 'text', 'id');
+        $right = array_column($prompt['right'], null, 'id');
 
         return [
-            'pairs' => array_map(fn (array $l): array => ['left' => $l['text'], 'right' => $texts[$secret['pairs'][$l['id']]]], $prompt['left']),
-            'extras' => array_values(array_diff_key($texts, array_flip($secret['pairs']))),
+            'pairs' => array_map(function (array $l) use ($right, $secret): array {
+                $r = $right[$secret['pairs'][$l['id']]];
+                $media = array_filter(['left' => $l['media'] ?? [], 'right' => $r['media'] ?? []]);
+
+                return ['left' => $l['text'], 'right' => $r['text'], ...($media === [] ? [] : ['media' => $media])];
+            }, $prompt['left']),
+            'extras' => array_values(array_map(self::written(...), array_diff_key($right, array_flip($secret['pairs'])))),
         ];
     }
 
     public function present(array $prompt, array $secret, Randomizer $random): array
     {
-        $chip = fn (array $c): array => ['id' => $c['id'], 'text' => $c['text']];
+        return ['left' => array_map(self::chip(...), $prompt['left']), 'right' => array_map(self::chip(...), $random->shuffleArray($prompt['right']))];
+    }
 
-        return ['left' => array_map($chip, $prompt['left']), 'right' => array_map($chip, $random->shuffleArray($prompt['right']))];
+    public function answers(array $prompt, array $secret): array
+    {
+        $texts = array_column([...$prompt['left'], ...$prompt['right']], 'text', 'id');
+
+        return array_map(fn (string $id): string => $texts[$id], [...$secret['pairs'], ...array_flip($secret['pairs'])]);
     }
 
     public function read(array $prompt, array $response): ?array

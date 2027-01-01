@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 
 import { fromLocal } from '../../dates';
 import { useMay } from '../../permissions';
@@ -8,6 +8,7 @@ import { Cancel } from '../../ui/Cancel';
 import { Dialog } from '../../ui/Dialog';
 import { Field } from '../../ui/Field';
 import { Notice } from '../../ui/Notice';
+import { SavePageContext, useSavePart } from '../../ui/saving';
 import { Switch } from '../../ui/Switch';
 import { useSubmit } from '../../ui/useSubmit';
 import { courses, type Draft } from '../api';
@@ -16,7 +17,7 @@ import { texts } from './texts';
 
 const t = texts.visible;
 
-/** «Visible para los estudiantes»: rige apenas se toca. Oculto conserva a sus alumnos, sus notas y su avance. */
+/** «Visible para los estudiantes»: en los ajustes espera a «Guardar cambios»; fuera de ahí rige apenas se toca. Oculto conserva a sus alumnos, sus notas y su avance. */
 export function Visible({
   course,
   onSaved,
@@ -30,16 +31,26 @@ export function Visible({
   const say = useSay();
   const may = useMay('courses.publish');
   const [dating, setDating] = useState(false);
-  const on = course.version !== null;
+  const seen = course.version !== null;
+  // Va al final: lo demás ya quedó guardado cuando lo ven los alumnos
+  const part = useSavePart<{ on: boolean }>(
+    useContext(SavePageContext),
+    'visible',
+    async ({ on = seen }) => onSaved(await courses.visible(course.id, on)),
+    { together: true, last: true },
+  );
+  const on = part.pending.on ?? seen;
   const change = useSubmit(async () => onSaved(await courses.visible(course.id, !on)));
+  const turn = (next: boolean) =>
+    part.inPage ? part.change({ on: next }, { on: seen }) : change.run();
   const cancel = useSubmit(async () => onSaved(await courses.schedule(course.id, null)));
-  const problem = change.fields.publish ?? change.message ?? cancel.message;
+  const problem = part.fields.publish ?? change.fields.publish ?? change.message ?? cancel.message;
   if (course.archived) return <p className="text-muted">{say(t.archived)}</p>;
   if (!may) return <p className="text-muted">{say(on ? t.on : t.waits)}</p>;
   return (
     <div className="grid gap-1">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
-        <Switch label={say(t.label)} on={on} onChange={change.run} />
+        <Switch label={say(t.label)} on={on} onChange={turn} />
         {!on && !brief && !course.publish_at && (
           <Button look="plain" onClick={() => setDating(true)}>
             {t.program}

@@ -16,6 +16,7 @@ import { Loaded } from '../ui/Loaded';
 import { More } from '../ui/More';
 import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
+import { SavePageContext, useSavePart } from '../ui/saving';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { Dialog } from '../ui/Dialog';
@@ -37,6 +38,7 @@ const t = texts.course;
 
 /** La pestaña «Certificado» de un curso. */
 export function CourseCertificate({ courseId }: { courseId: string }) {
+  const say = useSay();
   const [data, error, setData] = useLoad(
     (signal) => certificates.course(courseId, signal),
     courseId,
@@ -104,7 +106,7 @@ export function CourseCertificate({ courseId }: { courseId: string }) {
             ))}
           {shown.gives.some((g) => g.is_enabled && finishes(g)) && (
             <section className="grid gap-3">
-              <h2 className="text-2xl font-bold">{t.waiting(byFinishing(shown).length)}</h2>
+              <h2 className="text-2xl font-bold">{say(t.waiting(byFinishing(shown).length))}</h2>
               {byFinishing(shown).length === 0 ? (
                 <Empty>{t.noneWaiting}</Empty>
               ) : (
@@ -283,6 +285,22 @@ export function CertificateSettings({
 
 const NEW = 'nuevo';
 
+/** Lo que se escribe de un certificado. */
+interface Fields {
+  name: string;
+  template_id: string;
+  needs_pass: boolean;
+  pass_grade: string;
+  hours: string;
+  valid_months: string;
+  signer_name: string;
+  signer_role: string;
+  audience: Audience;
+  group_id: string;
+  delivery: Delivery;
+  give_on: string;
+}
+
 /** Uno, y al lado los demás que da el curso: «Participación» a quien termina y «Aprobación» a quien aprueba. */
 function Several({
   courseId,
@@ -378,7 +396,9 @@ function Form({
   const say = useSay();
   const { place } = useContext(TemplateContext);
   const [today] = useState(() => new Date().toISOString());
-  const [values, setValues] = useState({
+  const page = useContext(SavePageContext);
+  const part = `certificate:${current?.id ?? NEW}`;
+  const [values, setValues] = useState<Fields>({
     name: s.name,
     template_id: s.is_enabled || s.problem ? (s.template_id ?? data.templates[0]?.id ?? '') : '',
     needs_pass: s.needs_pass,
@@ -391,11 +411,25 @@ function Form({
     group_id: s.problem === 'GROUP' ? '' : (s.group_id ?? ''),
     delivery: s.delivery ?? ('FINISH' as Delivery),
     give_on: s.problem === 'DATE' ? '' : (s.give_on ?? ''),
+    ...page?.peek<Fields>(part),
   });
   const [saved, setSaved] = useState(false);
   const [dropping, setDropping] = useState<string | null>(null);
+  const store = async (all: Fields) => {
+    const next = await certificates.save(courseId, current?.id ?? null, {
+      ...all,
+      is_enabled: data.templates.some((d) => d.id === all.template_id),
+    });
+    setSaved(true);
+    const made = next.gives.find((g) => !data.gives.some((old) => old.id === g.id));
+    onSaved(next, current === null ? (made?.id ?? null) : null);
+  };
+  // En los ajustes del curso se guarda con el botón de toda la pantalla
+  const whole = useSavePart<Fields>(page, part, (all) => store(all as Fields), { together: true });
   const set = (change: Partial<typeof values>) => {
     setValues({ ...values, ...change });
+    // Van todos: en otra pestaña este formulario puede no estar a la vista al guardar
+    whole.change({ ...values, ...change });
     setSaved(false);
   };
   const design = data.templates.find((d) => d.id === values.template_id);
@@ -410,15 +444,8 @@ function Form({
       .slice(0, data.gives.indexOf(current))
       .some((g) => g.audience === 'GROUP' && g.group_id !== current.group_id);
   const hours = Number(values.hours) || (design?.hours ?? null);
-  const form = useSubmit(async () => {
-    const next = await certificates.save(courseId, current?.id ?? null, {
-      ...values,
-      is_enabled: design !== undefined,
-    });
-    setSaved(true);
-    const made = next.gives.find((g) => !data.gives.some((old) => old.id === g.id));
-    onSaved(next, made?.id ?? null);
-  });
+  const send = useSubmit(() => store(values));
+  const form = { ...send, fields: { ...send.fields, ...whole.fields } };
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="grid gap-5">
@@ -596,16 +623,22 @@ function Form({
           </>
         )}
         <div className="flex flex-wrap items-center gap-4">
-          <Button disabled={form.busy} onClick={form.run}>
-            {nested ? t.saveNested : t.save}
-          </Button>
+          {!whole.inPage && (
+            <Button disabled={form.busy} onClick={form.run}>
+              {nested ? t.saveNested : t.save}
+            </Button>
+          )}
           {current && data.gives.length > 1 && current.given === 0 && (
             <Button
               look="plain"
               onClick={() =>
-                void certificates
-                  .drop(courseId, current.id)
-                  .then(onDropped, (e: unknown) => setDropping(asApiError(e).message))
+                void certificates.drop(courseId, current.id).then(
+                  (next) => {
+                    whole.forget();
+                    onDropped(next);
+                  },
+                  (e: unknown) => setDropping(asApiError(e).message),
+                )
               }
             >
               {t.drop}

@@ -15,6 +15,8 @@ export interface NoticeItem {
 }
 export interface Inbox {
   unread: number;
+  /** Cuántos hay, aunque aquí llegue una parte. */
+  total?: number;
   items: NoticeItem[];
 }
 
@@ -93,6 +95,8 @@ const data = <T>({ data: value }: Data<T>) => value;
 export const notices = {
   inbox: (signal?: AbortSignal) =>
     request<Data<Inbox>>('GET', '/notices', signal ? { signal } : {}).then(data),
+  olderNotices: (page: number) =>
+    request<Data<Inbox>>('GET', `/notices?page=${String(page)}`).then(data),
   read: (id?: string) =>
     request<Data<Inbox>>('POST', '/notices/read', { body: id ? { id } : {} }).then(data),
   preferences: (signal: AbortSignal) =>
@@ -106,6 +110,12 @@ export const notices = {
       `/announcements${course ? `?course=${course}` : ''}`,
       signal ? { signal } : {},
     ).then(data),
+  announcementPage: (page: number, course: string | undefined, signal?: AbortSignal) =>
+    request<Data<Announcement[]> & { total?: number }>(
+      'GET',
+      `/announcements?${new URLSearchParams({ page: String(page), ...(course && { course }) }).toString()}`,
+      signal ? { signal } : {},
+    ).then((r) => ({ data: r.data, total: r.total ?? r.data.length })),
   announce: (body: AnnouncementInput) =>
     request<Data<Announcement[]>>('POST', '/announcements', { body }).then(data),
   entering: (signal: AbortSignal) =>

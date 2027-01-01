@@ -81,6 +81,7 @@ final readonly class CopyContent
             $asked = $topics = [];
             foreach ($chosen as $item) {
                 array_push($asked, ...array_column($item['questions'], 'id'), ...array_column($item['graded']['questions'] ?? [], 'id'), ...array_filter(array_column($item['shared']['pauses'] ?? [], 'question_id')));
+                $item['type'] === ItemType::Game->value && array_push($asked, ...array_column($item['shared']['questions'] ?? [], 'id'));
                 array_push($topics, ...array_column($item['graded']['picks'] ?? [], 'topic'));
                 $item['practice'] === null || $topics[] = $item['practice']['topic_id'];
             }

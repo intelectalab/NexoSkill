@@ -125,6 +125,16 @@ final readonly class RunPractice implements PracticeBank
         });
     }
 
+    public function piece(string $studentId, string $practiceId, string $questionItemId, string $piece, string $target): ?array
+    {
+        return $this->asServer(function () use ($studentId, $practiceId, $questionItemId, $piece, $target): ?array {
+            $practice = $this->mine($studentId, $practiceId)->lockForUpdate()->first(['id', 'status']) ?? abort(404);
+            $item = $this->attempts->items($practiceId)->firstWhere('id', $questionItemId) ?? abort(404);
+
+            return $this->attempts->piece($practice, $item, $piece, $target);
+        });
+    }
+
     public function answered(string $studentId, string $questionItemId): array
     {
         return $this->asServer(function () use ($studentId, $questionItemId): array {

@@ -13,6 +13,17 @@ trait Common
     use Checks;
 
     /** @return list<string> */
+    /**
+     * El sonido va encendido; apagado, se anota. Una de antes queda igual.
+     *
+     * @param  array<string, mixed>  $clean
+     * @return array{silent?: true}
+     */
+    private static function sound(array $clean): array
+    {
+        return ($clean['sound'] ?? true) ? [] : ['silent' => true];
+    }
+
     public function mistakes(array $secret, array $response): array
     {
         return [];
@@ -123,13 +134,23 @@ trait Common
      *
      * @param  array<string, string>  $expected
      * @param  array<string, string>  $given
-     * @param  list<array{id: string, text: string}>  $chips
+     * @param  list<array{id: string, text: string, media?: array<string, mixed>}>  $chips
      */
     private static function mapScore(array $expected, array $given, array $chips): float
     {
-        $texts = array_column($chips, 'text', 'id');
+        $texts = array_combine(array_column($chips, 'id'), array_map(self::chipLook(...), $chips));
         $hits = count(array_filter($expected, fn (string $chip, string $slot): bool => isset($given[$slot]) && $texts[$given[$slot]] === $texts[$chip], ARRAY_FILTER_USE_BOTH));
 
         return $hits / count($expected);
+    }
+
+    /**
+     * Lo que distingue a una ficha de otra a la vista o al oído.
+     *
+     * @param  array<string, mixed>  $chip
+     */
+    private static function chipLook(array $chip): string
+    {
+        return $chip['text'].implode('', array_map(fn (array $m): string => "\0".($m['id'] ?? $m['url'] ?? ''), $chip['media'] ?? []));
     }
 }

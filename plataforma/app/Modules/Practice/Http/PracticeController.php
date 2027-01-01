@@ -64,6 +64,14 @@ final readonly class PracticeController
         return new JsonResponse(['data' => $this->practice->answer($this->person->id(), $practice, $question, $request->string('key')->value(), $response)]);
     }
 
+    /** Una pieza colocada o tocada en una lámina: cómo quedó. */
+    public function piece(Request $request, PracticeBank $bank, string $practice, string $question): JsonResponse
+    {
+        $request->validate(['piece' => ['required', 'string', 'max:40'], 'to' => ['nullable', 'string', 'max:40']]);
+
+        return new JsonResponse(['data' => $bank->piece($this->person->id(), $practice, $question, $request->string('piece')->value(), $request->string('to')->value())]);
+    }
+
     /** La prueba de nivel de un tema: por dónde empezar. */
     public function level(string $topic, LevelTests $tests): JsonResponse
     {

@@ -44,7 +44,7 @@ export function AddDialog({
     type === 'ACTIVITY' ? t.activity(Object.keys(kinds).length) : say(texts.types[type][1]);
   const wanted = bare(q.trim());
   const matches = (type: ItemType) =>
-    bare(`${texts.types[type][0]} ${detail(type)}`).includes(wanted);
+    bare(`${texts.types[type][0]} ${detail(type)} ${t.also[type] ?? ''}`).includes(wanted);
 
   /** De cuál se está leyendo cuándo conviene. */
   const [reading, setReading] = useState<ItemType | null>(null);
@@ -192,7 +192,7 @@ export function AddDialog({
                     <span className="min-w-0">
                       <span className="block leading-tight font-bold">{kind.name}</span>
                       <span className="text-muted block text-[0.9375rem] leading-snug">
-                        {kind.detail}
+                        {say(kind.detail)}
                       </span>
                       {locked[code] !== undefined && (
                         <span className="mt-1.5 flex items-start gap-1.5 text-[0.9375rem] leading-snug font-semibold">

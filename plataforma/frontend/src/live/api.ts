@@ -1,5 +1,6 @@
 import { request } from '../http';
 import type { Prompt, Result } from '../questions/api';
+import type { Style } from '../questions/styles';
 import type { Level } from '../theme/palette';
 
 export type Phase = 'LOBBY' | 'QUESTION' | 'RESULT' | 'FINISHED';
@@ -22,6 +23,8 @@ export interface Game {
   id: string;
   course_id: string;
   title: string;
+  /** Con cuál se ve en todas las pantallas. */
+  style: Style;
   level: Level | null;
   phase: Phase;
   version: number;
@@ -70,15 +73,41 @@ export interface Sources {
   topics: { id: string; path: string; questions: number }[];
 }
 
-/** Lo que se elige para abrir una partida. */
-export interface Start {
+/** Una pregunta escrita en el formulario. */
+export interface Card {
+  kind: 'single' | 'multi' | 'tf';
+  stem: string;
+  options: { text: string; right: boolean }[];
+  /** Solo en verdadero o falso. */
+  value: boolean | null;
+}
+
+/** De dónde salen las preguntas, mientras se elige. */
+export interface Picks {
   quizzes: string[];
   topics: string[];
+  count: number;
+  /** Las escribe ahí mismo. */
+  here: boolean;
+  cards: Card[];
+  text: string;
+}
+
+/** Lo mismo, como viaja. */
+export interface Added {
+  quizzes: string[];
+  topics: string[];
+  count: number;
   written?: string;
+  cards?: Card[];
+}
+
+/** Lo que se elige para abrir una partida. */
+export interface Start extends Added {
   /** La actividad del curso desde donde se juega. */
   item?: string;
-  count: number;
   seconds: number;
+  style: Style;
 }
 
 /** Lo que se está escribiendo: cuántas entran y qué le falta a cada una de las otras. */
@@ -95,8 +124,49 @@ export interface GameItemState {
   games: { id: string; title: string; players: number; code?: string }[];
   /** Al alumno: si ya la hizo. */
   done?: boolean;
-  /** Al docente: quién jugó, a quién se la marcó y a quién le falta. */
-  people?: { id: string; name: string; state: 'PLAYED' | 'MARKED' | 'MISSING' }[];
+  /** Al docente: quién jugó, a quién se la marcó y a quién le falta. En la programada, también cómo le fue. */
+  people?: {
+    id: string;
+    name: string;
+    state: 'PLAYED' | 'MARKED' | 'MISSING' | 'PLAYING' | 'LEFT';
+    points?: number;
+    hits?: number;
+    total?: number;
+  }[];
+  mode?: 'CLASS' | 'SCHEDULED';
+  /** Lo que sigue, solo en la programada. */
+  seconds?: number;
+  total?: number;
+  closes_at?: string | null;
+  /** Cuántos terminaron, y los primeros. */
+  players?: number;
+  top?: Top[];
+  /** Al alumno: por dónde va, en qué puesto quedó y, cuando nadie más puede jugar, las correctas. */
+  run?: Run | null;
+  place?: number | null;
+  review?: Reviewed[] | null;
+}
+
+/** La partida programada de un alumno. Nunca trae la correcta: otros todavía no juegan. */
+export interface Run {
+  phase: 'QUESTION' | 'RESULT' | 'FINISHED';
+  position: number;
+  total: number;
+  seconds: number;
+  now: number;
+  opens: number | null;
+  closes: number | null;
+  question: Question | null;
+  points: number;
+  hits: number;
+  /** Cuántas acertó seguidas hasta ahora. */
+  streak: number;
+  /** Null: no llegó a responder. */
+  result: { state: 'CORRECT' | 'PARTIAL' | 'WRONG'; won: number } | null;
+}
+export interface Reviewed extends Question {
+  answered: boolean;
+  result: Closed;
 }
 
 const data = <T>(response: { data: T }) => response.data;
@@ -109,12 +179,12 @@ export const live = {
   start: (course: string, body: Start) =>
     request<{ data: { id: string } }>(
       'POST',
-      `/courses/${course}/live-games${body.written === undefined ? '' : '/written'}`,
+      `/courses/${course}/live-games${body.written === undefined && body.cards === undefined ? '' : '/written'}`,
       { body },
     ).then(data),
-  check: (course: string, written: string, signal: AbortSignal) =>
+  check: (course: string, body: Pick<Added, 'written' | 'cards'>, signal: AbortSignal) =>
     request<{ data: Checked }>('POST', `/courses/${course}/live-games/written/check`, {
-      body: { written },
+      body,
       signal,
     }).then(data),
   item: (course: string, item: string, signal: AbortSignal) =>
@@ -125,6 +195,18 @@ export const live = {
   mark: (course: string, item: string, students: string[]) =>
     request<{ data: GameItemState }>('POST', `/courses/${course}/game/${item}/done`, {
       body: { students },
+    }).then(data),
+  /** La programada: empieza, o vuelve a donde iba. */
+  play: (course: string, item: string) =>
+    request<{ data: Run }>('POST', `/courses/${course}/game/${item}/run`, { body: {} }).then(data),
+  reply: (course: string, item: string, question: string, response: unknown) =>
+    request<{ data: Run }>('POST', `/courses/${course}/game/${item}/run/answers`, {
+      body: { question, response },
+    }).then(data),
+  /** `from`: en qué pregunta está. Tocar dos veces no salta una. */
+  onward: (course: string, item: string, from: number) =>
+    request<{ data: Run }>('POST', `/courses/${course}/game/${item}/run/next`, {
+      body: { from },
     }).then(data),
   host: (game: string, signal: AbortSignal) =>
     request<{ data: HostedGame }>('GET', `${of(game)}/host`, { signal }).then(data),

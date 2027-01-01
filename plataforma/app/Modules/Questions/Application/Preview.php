@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
 final readonly class Preview
 {
     public const array RULES = ['seed' => ['required', 'integer', 'between:1,2000000000'], 'response' => ['nullable', 'array'], 'try' => ['nullable', 'integer', 'between:1,2'],
+        'piece' => ['nullable', 'array'], 'piece.id' => ['required_with:piece', 'string', 'max:40'], 'piece.to' => ['nullable', 'string', 'max:40'],
         'moves' => ['array', 'list', 'max:600'], 'moves.*.move' => ['present', 'array'], 'moves.*.at' => ['required', 'integer', 'min:0']];
 
     public function __construct(private QuestionStore $questions, private Judge $judge, private Banks $banks) {}
@@ -65,9 +66,13 @@ final readonly class Preview
             return [...$shown, 'board' => ['turn' => count($moves), ...$link($played['view'])], 'result' => $played['over'] ? $link($this->judge->verdict($version, $played['state'], 1)['result']) : null];
         }
 
+        if ($request->filled('piece.id')) {
+            return [...$shown, 'result' => null, 'piece' => $this->judge->piece($version, $request->string('piece.id')->value(), $request->string('piece.to')->value())];
+        }
+
         /** @var array<array-key, mixed>|null $response */
         $response = $request->input('response');
 
-        return [...$shown, 'result' => $response === null ? null : $this->judge->check($version, $response, max(1, $request->integer('try', 1)))['result']];
+        return [...$shown, 'result' => $response === null ? null : $link($this->judge->check($version, $response, max(1, $request->integer('try', 1)))['result'])];
     }
 }

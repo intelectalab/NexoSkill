@@ -211,7 +211,7 @@ const screens: Record<Role, Record<string, Screen>> = {
     '/tipos': {
       icon: Shapes,
       label: 'Tipos de actividad',
-      about: 'Los 64 tipos, para probarlos y crear los tuyos.',
+      about: 'Todos los tipos, para probarlos y crear los tuyos.',
       need: 'bank.edit',
     },
     '/presentar': {
@@ -517,6 +517,13 @@ const screens: Record<Role, Record<string, Screen>> = {
       icon: Palette,
       label: 'Logo y colores',
       about: 'El logo, los colores, la letra y el diseño.',
+      need: 'institution.manage',
+    },
+    '/estilos': {
+      icon: Shapes,
+      label: 'Estilos de las preguntas',
+      about:
+        'Los colores con que se ven los cuestionarios, las actividades y las partidas en vivo.',
       need: 'institution.manage',
     },
     '/correos': {

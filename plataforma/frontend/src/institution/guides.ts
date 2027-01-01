@@ -2,14 +2,20 @@ import type { Role } from './api';
 
 /** Cómo se usa una herramienta: tres pasos y un ejemplo. */
 export interface HowTo {
-  steps: [string, string, string];
+  /** Para qué sirve, si el nombre no lo dice. */
+  what?: string;
+  /** Cinco solo si de verdad hacen falta. */
+  steps: [string, string, string] | [string, string, string, string, string];
   example: string;
+  /** «Ten en cuenta»: si pone nota, qué acepta y con qué se confunde. */
+  notes?: string[];
 }
 
 export const guideTexts = {
   open: '¿Cómo funciona?',
   about: (name: string) => `Cómo funciona: ${name}`,
   example: 'Por ejemplo',
+  notes: 'Ten en cuenta',
   done: 'Entendido',
 };
 
@@ -115,7 +121,7 @@ const teacher: Record<string, HowTo> = {
   '/por-calificar': {
     steps: [
       'Aquí se juntan las entregas de todos tus cursos.',
-      'Abre una, pon la nota y escribe un comentario.',
+      'Abre una, pon la nota y escribe la retroalimentación.',
       'Al guardar, el alumno recibe un aviso y ve su nota.',
     ],
     example: 'Calificas tres ensayos seguidos, de dos cursos, sin buscarlos uno por uno.',
@@ -307,7 +313,8 @@ const administrator: Record<string, HowTo> = {
       'Compara el número de operación con tu cuenta y confirma.',
       'El alumno entra al curso enseguida. Si cobraste en persona, toca «Registrar una venta».',
     ],
-    example: 'Te hacen una transferencia, encuentras la operación y confirmas.',
+    example:
+      'Para cuadrar la caja: en «Pagadas», elige «Efectivo» y la fecha de hoy, y toca «Descargar para Excel».',
   },
   '/ventas/cuotas': {
     steps: [
@@ -638,6 +645,14 @@ const byRole: Record<Role, Record<string, HowTo>> = {
         'Guarda: recién entonces lo ve tu gente.',
       ],
       example: 'Eliges «Campus», pones tu azul y guardas.',
+    },
+    '/estilos': {
+      steps: [
+        'Toca «Crear un estilo» y parte del que más se parezca a lo que buscas.',
+        'Cambia los colores que quieras. Si uno no se lee bien, te ofrecemos el más parecido que sí.',
+        'Ponle un nombre y guárdalo: tus docentes ya lo encuentran junto a los demás.',
+      ],
+      example: 'Partes de «Neón», pones tu azul de fondo y lo llamas «Aniversario».',
     },
   },
 };

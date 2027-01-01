@@ -23,8 +23,8 @@ final readonly class KeepPublished
     {
         $response = $next($request);
         $ids = $this->changed->take();
-        // Al compartir desde otra pantalla se elige ahí mismo si los alumnos lo ven ya
-        if ($ids === [] || $response->getStatusCode() >= 400 || $request->is('*/share') || ! $this->person->may('courses.publish')) {
+        // Al compartir desde otra pantalla se elige ahí mismo si los alumnos lo ven ya. Una vista previa se deshizo: no cambió nada
+        if ($ids === [] || $request->attributes->getBoolean('preview') || $response->getStatusCode() >= 400 || $request->is('*/share') || ! $this->person->may('courses.publish')) {
             return $response;
         }
         foreach ($ids as $id) {

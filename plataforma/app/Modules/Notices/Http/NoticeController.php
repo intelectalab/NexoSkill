@@ -16,9 +16,11 @@ final readonly class NoticeController
 {
     public function __construct(private Inbox $inbox, private Announcements $announcements) {}
 
-    public function inbox(): JsonResponse
+    public function inbox(Request $request): JsonResponse
     {
-        return new JsonResponse(['data' => $this->inbox->show()]);
+        $request->validate(['page' => ['integer', 'between:1,100000']]);
+
+        return new JsonResponse(['data' => $this->inbox->show($request->integer('page', 1))]);
     }
 
     public function read(Request $request): JsonResponse
@@ -45,9 +47,9 @@ final readonly class NoticeController
     /** Con «course», solo los de ese curso. */
     public function announcements(Request $request): JsonResponse
     {
-        $request->validate(['course' => ['nullable', 'uuid']]);
+        $request->validate(['course' => ['nullable', 'uuid'], 'page' => ['integer', 'between:1,100000']]);
 
-        return new JsonResponse(['data' => $this->announcements->list($request->string('course')->value() ?: null)]);
+        return new JsonResponse($this->announcements->page($request->string('course')->value() ?: null, $request->integer('page', 1), $request->has('page') ? 20 : 50));
     }
 
     public function announce(Request $request): JsonResponse

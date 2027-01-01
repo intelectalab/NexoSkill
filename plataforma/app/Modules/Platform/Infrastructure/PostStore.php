@@ -33,7 +33,7 @@ final class PostStore
     /** @return list<array<string, mixed>> también los borradores, primero */
     public function all(): array
     {
-        return array_values($this->named()->orderByRaw('p.published_at desc nulls first')->orderByDesc('p.updated_at')->limit(500)->get([...self::CARD, 'p.body'])->map(fn (stdClass $p): array => [...self::card($p), 'body' => $p->body])->all());
+        return array_values($this->named()->orderByRaw('p.published_at desc nulls first')->orderByDesc('p.updated_at')->get([...self::CARD, 'p.body'])->map(fn (stdClass $p): array => [...self::card($p), 'body' => $p->body])->all());
     }
 
     /** @param array<string, string|null> $post  `category`: su nombre; si no está en la lista, se agrega */

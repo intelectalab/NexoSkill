@@ -9,15 +9,17 @@ import { Field } from '../../ui/Field';
 import { Link } from '../../ui/Link';
 import { Notice } from '../../ui/Notice';
 import { PageNote, PageTitle } from '../../ui/PageTitle';
-import { Select } from '../../ui/Select';
 import { Switch } from '../../ui/Switch';
 import { useLoad } from '../../ui/useLoad';
 import { useSubmit } from '../../ui/useSubmit';
+import { LinkedNote } from '../../questions/media/LinkedNote';
 import { type CourseSummary, courses } from '../api';
-import { CourseFinder } from '../CourseFinder';
 import { texts as common } from '../texts';
 import { CategoryField } from './CategoryField';
+import { useCode } from './code';
+import { CodeField } from './CodeField';
 import { Pair } from './controls';
+import { TemplateField } from './TemplateField';
 import { texts } from './texts';
 
 const t = texts.start;
@@ -34,14 +36,11 @@ export function NewCourse({ id }: { id: string | null }) {
 function Start() {
   const say = useSay();
   const [title, setTitle] = useState('');
-  const [short, setShort] = useState('');
+  const code = useCode(title);
   const [category, setCategory] = useState('');
   const [source, setSource] = useState<CourseSummary | null>(null);
   const [starts, setStarts] = useState('');
-  // Los patrones, que son pocos. Sin ninguno, o si se pide, se busca entre todos
-  const [list] = useLoad((signal) => courses.cards('', signal, { templates: true }), 'desde');
-  const patterns = list?.data ?? [];
-  const [all, setAll] = useState(false);
+  const [list] = useLoad((signal) => courses.cards('', signal, { limit: 1 }), 'categorias');
   const shows = useMay('courses.publish');
   const [picked, setPicked] = useState<boolean | null>(null);
   // Una copia trae contenido y fechas de otra edición: si no se dice otra cosa, primero se revisa
@@ -49,7 +48,7 @@ function Start() {
   const [outside, setOutside] = useState(false);
   const { personal = false } = useContext(TemplateContext);
   const form = useSubmit(async () => {
-    const short_name = short.trim() || null;
+    const short_name = code.value.trim();
     const web = outside ? { is_public: true } : {};
     const { id } = await (source
       ? courses.copy(source.id, title, starts || null, { short_name, visible, ...web })
@@ -83,66 +82,18 @@ function Start() {
             onChange={(e) => setTitle(e.target.value)}
             error={form.fields.title}
           />
-          <Field
-            label={texts.basic.short}
-            hint={texts.basic.shortHint}
-            value={short}
-            maxLength={30}
-            autoComplete="off"
-            onChange={(e) => setShort(e.target.value)}
-            error={form.fields.short_name}
-          />
+          <CodeField code={code} error={form.fields.short_name} />
           {/* La copia trae la suya */}
           {!source && (
             <CategoryField
-              eager
               value={category}
               known={list === null ? null : (list.categories ?? [])}
               onChange={setCategory}
               error={form.fields.category}
             />
           )}
-          {list !== null && (
-            <div className="grid gap-1">
-              {patterns.length > 0 && !all ? (
-                <Select
-                  label={t.from}
-                  options={{
-                    '': say(t.blank),
-                    ...Object.fromEntries(
-                      patterns.map((c) => [
-                        c.id,
-                        [c.title, c.short_name].filter(Boolean).join(' · '),
-                      ]),
-                    ),
-                  }}
-                  value={source?.id ?? ''}
-                  onChange={(e) => setSource(patterns.find((c) => c.id === e.target.value) ?? null)}
-                />
-              ) : (
-                <CourseFinder
-                  label={t.from}
-                  hint={t.fromAny}
-                  value={source}
-                  onPick={setSource}
-                  open={all}
-                />
-              )}
-              {patterns.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAll(!all);
-                    setSource(null);
-                  }}
-                  className="text-brand-ink min-h-11 justify-self-start text-left font-semibold"
-                >
-                  {say(all ? t.onlyTemplates : t.searchAll)}
-                </button>
-              )}
-              {source && <p className="text-muted">{say(t.fromHint)}</p>}
-            </div>
-          )}
+          <TemplateField value={source} onPick={setSource} />
+          {source && <LinkedNote course={source.id} />}
           {source?.starts_on && (
             <Field
               label={t.starts}
@@ -175,9 +126,9 @@ function Start() {
         <div className="flex flex-wrap items-start gap-3">
           <Button
             type="submit"
-            disabled={form.busy || title.trim() === ''}
-            reason={title.trim() === '' && t.needsName}
-            needs={say(t.name)}
+            disabled={form.busy || title.trim() === '' || code.value.trim() === ''}
+            reason={title.trim() === '' ? t.needsName : code.value.trim() === '' && t.needsCode}
+            needs={title.trim() === '' ? say(t.name) : texts.basic.code}
           >
             {say(t.create)}
           </Button>

@@ -90,7 +90,7 @@ it('una fila dañada no detiene a las demás, y dice qué tiene', function (): v
     expect(array_column($done['ready'], 'number'))->toBe([2, 7])->and(array_column($done['errors'], 'number'))->toBe([3, 4, 5, 6])
         ->and($done['errors'][0]['message'])->toContain('la letra de una opción')->and($done['errors'][1]['message'])->toContain('«Dibujo»')
         ->and($done['errors'][2]['message'])->toContain('del 1 al 5')->and($done['errors'][3]['message'])->toContain('Escribe un número')
-        ->and($done['ready'][1]['notes'][0])->toContain('No traía explicación')
+        ->and($done['ready'][1]['notes'][0])->toContain('No traía retroalimentación')
         ->and(($this->table)('questions')->count())->toBe(2)
         // Sin nivel en la fila, vale el que eligió el docente
         ->and(($this->table)('questions')->orderByDesc('id')->value('complexity_level'))->toBe(2);
@@ -169,7 +169,7 @@ it('convierte cada tipo de Moodle', function (): void {
         ->and($single['content']['options'])->toBe([['text' => '60 cm²', 'correct' => false, 'feedback' => 'Faltó dividir.'], ['text' => '30 cm²', 'correct' => true, 'feedback' => '']]);
 
     $multi = ($this->one)('multichoice', '<single>false</single>'.answers([['50', '2'], ['50', '3'], ['-100', '4']]));
-    expect($multi['kind'])->toBe('multi')->and(array_column($multi['content']['options'], 'correct'))->toBe([true, true, false])->and($multi['explanation'])->toBe('')->and($multi['notes'][0])->toContain('No traía explicación');
+    expect($multi['kind'])->toBe('multi')->and(array_column($multi['content']['options'], 'correct'))->toBe([true, true, false])->and($multi['explanation'])->toBe('')->and($multi['notes'][0])->toContain('No traía retroalimentación');
 
     $tf = ($this->one)('truefalse', answers([['0', 'true', 'Refleja la del Sol.'], ['100', 'false']]), 'La Luna tiene luz propia.');
     expect($tf['content']['statements'])->toBe([['text' => 'La Luna tiene luz propia.', 'value' => false, 'feedback' => 'Refleja la del Sol.']]);

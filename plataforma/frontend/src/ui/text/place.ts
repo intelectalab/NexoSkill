@@ -6,9 +6,11 @@ import type { ImageBlock } from './read';
 /** De dónde se piden los archivos de un texto. La página pública y la administración usan su propia dirección. */
 export const TextFiles = createContext('/api/v1/text-files/');
 
-/** Los que sube el equipo de NexoSkill, para su blog y sus respuestas, empiezan con «s-». */
+/** Los que sube el equipo de NexoSkill, para su blog y sus respuestas, empiezan con «s-». Un audio enlazado ya es una dirección. */
 export const fileUrl = (base: string, id: string) =>
-  hrefOf(id.startsWith('s-') ? `/api/v1/site/files/${id.slice(2)}` : `${base}${id}`);
+  id.startsWith('https://')
+    ? id
+    : hrefOf(id.startsWith('s-') ? `/api/v1/site/files/${id.slice(2)}` : `${base}${id}`);
 
 /** Las partes del curso donde se escribe, para enlazarlas. Fuera de un curso, ninguna. */
 export const TextCourse = createContext<{ id: string; title: string }[]>([]);

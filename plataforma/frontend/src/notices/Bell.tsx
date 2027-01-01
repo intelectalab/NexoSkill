@@ -24,9 +24,12 @@ import { useState } from 'react';
 import { when } from '../dates';
 import { navigate, usePath } from '../router';
 import { Button } from '../ui/Button';
+import { Cut } from '../ui/Cut';
 import { Dialog } from '../ui/Dialog';
+import { Notice } from '../ui/Notice';
 import { useLoad } from '../ui/useLoad';
-import { notices } from './api';
+import { useSubmit } from '../ui/useSubmit';
+import { type NoticeItem, notices } from './api';
 import { texts } from './texts';
 
 const t = texts.bell;
@@ -58,8 +61,19 @@ export function Bell() {
   const path = usePath();
   const [inbox, error, setInbox] = useLoad((signal) => notices.inbox(signal), path);
   const [open, setOpen] = useState(false);
+  /** Los que se pidieron después de los primeros. */
+  const [older, setOlder] = useState<NoticeItem[]>([]);
   const unread = inbox?.unread ?? 0;
-  const read = (id?: string) => void notices.read(id).then(setInbox, () => undefined);
+  const read = (id?: string) => {
+    setOlder(older.map((n) => (id === undefined || n.id === id ? { ...n, read: true } : n)));
+    void notices.read(id).then(setInbox, () => undefined);
+  };
+  const first = inbox?.items ?? [];
+  const items = [...first, ...older.filter((n) => !first.some((f) => f.id === n.id))];
+  const more = useSubmit(async () => {
+    const next = await notices.olderNotices(Math.floor(items.length / 50) + 1);
+    setOlder([...older, ...next.items.filter((n) => !items.some((i) => i.id === n.id))]);
+  });
 
   return (
     <>
@@ -82,13 +96,13 @@ export function Bell() {
       {open && (
         <Dialog title={t.title} onClose={() => setOpen(false)}>
           <div className="grid gap-4">
-            {(inbox?.items.length ?? 0) === 0 ? (
+            {items.length === 0 ? (
               <p className="text-muted">
                 {inbox === null && !error ? t.loading : (error ?? t.empty)}
               </p>
             ) : (
               <ul className="divide-line -mx-2 divide-y">
-                {inbox?.items.map((n) => {
+                {items.map((n) => {
                   const Icon = icons[n.kind] ?? BellIcon;
                   return (
                     <li key={n.id}>
@@ -129,6 +143,15 @@ export function Bell() {
                   );
                 })}
               </ul>
+            )}
+            {(inbox?.total ?? 0) > items.length && (
+              <div className="grid justify-items-start gap-2">
+                <Cut shown={items.length} total={inbox?.total} last />
+                <Button look="plain" disabled={more.busy} onClick={more.run}>
+                  {t.older}
+                </Button>
+                {more.message && <Notice>{more.message}</Notice>}
+              </div>
             )}
             <div className="flex flex-wrap gap-3">
               {unread > 0 && <Button onClick={() => read()}>{t.readAll}</Button>}

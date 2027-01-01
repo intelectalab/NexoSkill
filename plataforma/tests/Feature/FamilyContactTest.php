@@ -247,7 +247,8 @@ it('un anuncio que se pone delante sale al entrar hasta que cada quien lo cierra
         $this->school->call('POST', "/announcements/$id/close")->assertNoContent();
         $this->school->call('GET', '/announcements/entering')->assertJsonCount($many - 1, 'data');
     }
-    $this->school->call('GET', '/announcements')->assertJsonPath('data.0.acked', null);
+    // Sigue por confirmar, y por eso va primero
+    $this->school->call('GET', '/announcements')->assertJsonPath('data.0.id', $id)->assertJsonPath('data.0.acked', false);
     expect(School::db()->table('announcement_acks')->where('announcement_id', $id)->count())->toBe(0);
 
     ($this->as)('papa');

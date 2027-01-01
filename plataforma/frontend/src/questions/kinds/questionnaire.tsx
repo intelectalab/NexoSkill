@@ -5,6 +5,7 @@ import { Field } from '../../ui/Field';
 import { RichText } from '../../ui/RichText';
 import { TextArea } from '../../ui/TextArea';
 import { type AudioFile, AudioField, QuestionSound, Transcript } from '../audio';
+import { SaidField } from '../media/SaidField';
 import { SAMPLE_FILE } from '../stage';
 import { texts } from '../texts';
 import { type Chip, define, removeAt, replaceAt, textOf, under } from './define';
@@ -71,11 +72,11 @@ function QuestionsForm({
               max={5}
               explain={false}
             />
-            <Field
+            <SaidField
               label={t.feedback}
+              hint={t.feedbackHint}
               value={row.feedback}
-              maxLength={500}
-              onChange={(e) => set({ feedback: e.target.value })}
+              onChange={(feedback) => set({ feedback })}
               error={errors[`${prefix}feedback`]}
             />
           </>

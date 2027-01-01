@@ -215,7 +215,7 @@ final class MoodleText
     private function warn(string $html): void
     {
         $checks = [
-            '/<img\b/i' => 'Una opción, un mensaje o la explicación lleva una imagen, que todavía no se trae ahí.',
+            '/<img\b/i' => 'Una opción, un mensaje o la retroalimentación lleva una imagen, que todavía no se trae ahí.',
             '/@@PLUGINFILE@@/i' => 'Enlazaba un archivo, que no se trae. Agrégalo o cambia la pregunta.',
             '/<(audio|video|iframe|object|embed)\b/i' => 'Lleva un audio o un video, que no se trae.',
             '/<table\b/i' => 'Lleva una tabla con celdas unidas o muy grande, que llega como texto corrido.',

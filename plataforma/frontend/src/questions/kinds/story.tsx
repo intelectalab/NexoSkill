@@ -9,6 +9,8 @@ import { Select } from '../../ui/Select';
 import { TextArea } from '../../ui/TextArea';
 import { ImageField } from '../ImageField';
 import { type Image, sampleImage } from '../images';
+import { SaidField } from '../media/SaidField';
+import { SaidText } from '../media/SaidText';
 import { Picture } from '../Picture';
 import { texts } from '../texts';
 import { type Chip, defineGame, removeAt, replaceAt, under } from './define';
@@ -441,11 +443,11 @@ export const pausedScene = defineGame<
                   max={5}
                   explain={false}
                 />
-                <Field
+                <SaidField
                   label={p.feedback}
+                  hint={p.feedbackHint}
                   value={question.feedback}
-                  maxLength={500}
-                  onChange={(e) => set({ question: { ...question, feedback: e.target.value } })}
+                  onChange={(feedback) => set({ question: { ...question, feedback } })}
                   error={errors[`${at}question.feedback`]}
                 />
               </>
@@ -516,7 +518,7 @@ function Pause({
                 ? p.right
                 : p.wrong(pause.options.find((o) => o.id === pause.right)?.text ?? '')}
             </p>
-            {pause.note && <p>{pause.note}</p>}
+            {pause.note && <SaidText text={pause.note} />}
           </>
         )}
       </div>

@@ -9,6 +9,7 @@ import { useSubmit } from '../ui/useSubmit';
 import { type ToolCover, tools } from './api';
 import { newWindow } from './newWindow';
 import { texts } from './texts';
+import { useSay } from '../template';
 
 const t = texts.play;
 
@@ -45,6 +46,7 @@ export function Cover({
   onOpen: () => Promise<void>;
   onRefresh: () => void;
 }) {
+  const say = useSay();
   const form = useSubmit(onOpen);
   const waits = c.policy !== 'NONE' && (c.state === 'OPEN' || c.state === 'REVIEW');
   return (
@@ -53,7 +55,7 @@ export function Cover({
       {c.percent !== null && <p className="text-2xl font-bold">{t.grade(c.percent)}</p>}
       {c.state === 'REVIEW' && c.policy !== 'NONE' && <p className="text-lg">{t.review}</p>}
       {!c.open ? (
-        <p className="text-lg font-semibold">{t.off}</p>
+        <p className="text-lg font-semibold">{say(t.off)}</p>
       ) : c.closed ? (
         <p className="text-lg font-semibold">{t.closed}</p>
       ) : (

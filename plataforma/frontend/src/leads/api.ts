@@ -288,10 +288,15 @@ const leadsAt = (base: string, path: string) => {
     base,
     files: `/api/v1${base}/files/`,
     setup: (signal: AbortSignal) => get<CrmSetup>('setup', signal),
-    list: (filters: Filters, page: number, signal: AbortSignal) =>
+    list: (
+      filters: Filters,
+      page: number,
+      signal: AbortSignal,
+      sort: { by: string; down: boolean } = { by: '', down: false },
+    ) =>
       request<LeadPage>(
         'GET',
-        `${base}?${filterQuery(filters, { page: String(page) }).toString()}`,
+        `${base}?${filterQuery(filters, { page: String(page), sort: sort.by, down: sort.down ? '1' : '' }).toString()}`,
         {
           signal,
         },

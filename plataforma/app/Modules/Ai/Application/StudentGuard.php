@@ -9,6 +9,7 @@ use App\Modules\Ai\Domain\Phrases;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -29,7 +30,7 @@ final readonly class StudentGuard
         return $this->context->elevate(function () use ($text, $courseId): bool {
             $lists = DB::table('ai_word_lists')->where(fn (Builder $q) => $q->where(fn (Builder $all) => $all->whereNull('course_id')->whereNull('category_id'))
                 ->when($courseId !== null, fn (Builder $some) => $some->orWhere('course_id', $courseId)
-                    ->orWhereIn('category_id', DB::table('course_categories as k')->join('courses as c', 'c.category', '=', 'k.name')->where('c.id', $courseId)->select('k.id'))))->pluck('words_json');
+                    ->orWhereIn('category_id', DB::table('course_categories as k')->join('course_categories as own', fn (JoinClause $on) => $on->on('own.id', '=', 'k.id')->orOn('own.parent_id', '=', 'k.id'))->join('courses as c', 'c.category', '=', 'own.name')->where('c.id', $courseId)->select('k.id'))))->pluck('words_json');
 
             return Phrases::in($text, $lists->flatMap(fn (mixed $words): array => (array) json_decode((string) $words, true))->map(strval(...)));
         });

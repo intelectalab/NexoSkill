@@ -9,16 +9,18 @@ import { Loaded } from '../ui/Loaded';
 import { useLoad } from '../ui/useLoad';
 import { type Mock, mocks, type SampleQuestion } from './api';
 import { texts } from './texts';
+import { useSay } from '../template';
 
 const t = texts.manage;
 
 /** Lo que podría recibir un alumno. Se puede tocar, pero no corrige ni guarda nada. */
 export function Sample({ mock, onClose }: { mock: Mock; onClose: () => void }) {
+  const say = useSay();
   const [list, error] = useLoad((signal) => mocks.sample(mock.id, signal), mock.id);
   return (
     <Dialog wide title={mock.title} onClose={onClose}>
       <div className="grid gap-5">
-        <p className="text-muted">{t.sampleAbout}</p>
+        <p className="text-muted">{say(t.sampleAbout)}</p>
         <Loaded value={list} error={error}>
           {(all) =>
             all.length === 0 ? (

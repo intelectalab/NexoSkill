@@ -45,6 +45,6 @@ interface FileCatalog
     /** Entrega una imagen sin enlace firmado. Quien llama ya comprobó que cualquiera la puede ver. */
     public function openPicture(string $fileId): ?Response;
 
-    /** Lo mismo con una imagen o un audio. */
+    /** Lo mismo con una imagen, un audio o un video. */
     public function openMedia(string $fileId): ?Response;
 }

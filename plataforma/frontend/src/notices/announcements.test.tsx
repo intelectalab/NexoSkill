@@ -52,7 +52,12 @@ beforeEach(() => {
     ],
   };
   vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
-    const key = `${init.method ?? 'GET'} ${url.replace('/api/v1', '')}`;
+    // La primera página se escribe como la lista entera
+    const path = url
+      .replace('/api/v1', '')
+      .replace('?page=1&', '?')
+      .replace(/\?page=1$/, '');
+    const key = `${init.method ?? 'GET'} ${path}`;
     calls.push({
       key,
       body: typeof init.body === 'string' ? (JSON.parse(init.body) as never) : {},
@@ -175,4 +180,23 @@ it('una dirección que no es de aquí ni segura no se dibuja', () => {
   expect(screen.queryByRole('link')).toBeNull();
   render(<Goes to="https://otro.test" text="Ir" />);
   expect(screen.getByRole('link')).toHaveAttribute('rel', expect.stringContaining('noopener'));
+});
+
+it('con más de los que caben dice cuántos hay y se pasa de página', async () => {
+  const many = (from: number) =>
+    Array.from({ length: 20 }, (_, i) => ({
+      ...one,
+      id: `n${String(from + i)}`,
+      title: `Aviso ${String(from + i)}`,
+    }));
+  vi.stubGlobal('fetch', (url: string) => {
+    calls.push({ key: url, body: {} });
+    const page = Number(new URLSearchParams(url.split('?')[1]).get('page'));
+    return Promise.resolve(new Response(JSON.stringify({ data: many(page * 100), total: 55 })));
+  });
+  render(<Announcements role="STUDENT" />);
+  expect(await screen.findByText('55 anuncios')).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
+  expect(await screen.findByText('Aviso 200')).toBeVisible();
+  expect(screen.getByText('Página 2 de 3')).toBeVisible();
 });

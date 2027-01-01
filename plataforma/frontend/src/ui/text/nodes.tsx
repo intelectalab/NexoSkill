@@ -71,7 +71,7 @@ function FormulaBox({ node, getPos, selected }: NodeViewProps) {
 /** Al copiar y pegar dentro del editor viaja como su propio texto, y se vuelve a leer con las mismas reglas. */
 function readEmbed(source: string | null): Embed | null {
   const block = source === null ? undefined : readBlocks(source)[0]?.block;
-  return block && ['image', 'file', 'audio', 'video', 'site'].includes(block.type)
+  return block && ['image', 'file', 'audio', 'movie', 'video', 'site'].includes(block.type)
     ? (block as Embed)
     : null;
 }

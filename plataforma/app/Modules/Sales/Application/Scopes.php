@@ -48,7 +48,7 @@ final readonly class Scopes
     /** @return list<array{id: string, name: string, courses: list<string>}> cada categoría con sus cursos publicados, para elegirla entera */
     public function categories(): array
     {
-        $all = array_column($this->categories->all(), 'name', 'id');
+        $all = array_column($this->categories->all(), 'path', 'id');
         $inside = $this->categories->published(array_map(strval(...), array_keys($all)));
 
         return array_map(fn (string $id, string $name): array => ['id' => $id, 'name' => $name, 'courses' => $inside[$id] ?? []], array_map(strval(...), array_keys($all)), array_values($all));

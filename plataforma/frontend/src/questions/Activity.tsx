@@ -60,6 +60,7 @@ export function Activity({
       return String(fresh.questions.find((q) => q.id === id)?.prompt.audio);
     },
     voice: '',
+    piece: (piece, to) => activity.piece(courseId, itemId, id, piece, to),
   });
 
   return (

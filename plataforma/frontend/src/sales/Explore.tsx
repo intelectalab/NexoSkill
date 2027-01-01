@@ -4,6 +4,7 @@ import { type ReactNode, useState } from 'react';
 
 import { learn } from '../courses/api';
 import type { Difficulty, MyCourse } from '../courses/api';
+import { within } from '../courses/areas';
 import { CourseArt } from '../courses/CourseArt';
 import { cardGrid } from '../courses/facts';
 import { texts as courseTexts } from '../courses/texts';
@@ -24,13 +25,20 @@ const FEW = 4;
 export const areaPath = (category: string) => `/catalogo/area/${encodeURIComponent(category)}`;
 export const testPath = (category: string) => `/catalogo/nivel/${encodeURIComponent(category)}`;
 
-/** Las que tienen algún curso, en el orden que eligió la institución. */
+/** Los cursos de una categoría y de las que tiene dentro. */
+const coursesIn = (courses: CatalogCourse[], order: Area[], name: string) => {
+  const names = within(order, name);
+  return courses.filter((c) => c.category != null && names.includes(c.category));
+};
+
+/** Las principales que tienen algún curso, suyo o de las de adentro, en el orden que eligió la institución. */
 const areasOf = (courses: CatalogCourse[], order: Area[]) => {
   const at = (name: string) => {
     const i = order.findIndex((a) => a.name === name);
     return i === -1 ? order.length : i;
   };
-  return [...new Set(courses.map((c) => c.category).filter((c) => c != null))].sort(
+  const main = (name: string) => order.find((a) => a.name === name)?.parent ?? name;
+  return [...new Set(courses.flatMap((c) => (c.category == null ? [] : [main(c.category)])))].sort(
     (a, b) => at(a) - at(b),
   );
 };
@@ -54,7 +62,12 @@ export function Explore({
   const areas = areasOf(courses, order);
   // Con una sola categoría no hay nada que elegir
   const byArea = area === null && areas.length > 1 && search.trim() === '';
-  const inside = area === null ? courses : courses.filter((c) => c.category === area);
+  const inside = area === null ? courses : coursesIn(courses, order, area);
+  /** Las de adentro que tienen algo, para ir derecho a una. */
+  const subs = order.filter(
+    (a) => area !== null && a.parent === area && inside.some((c) => c.category === a.name),
+  );
+  const mother = order.find((a) => a.name === area)?.parent;
   const found = inside.filter((c) =>
     finds([c.title, c.category ?? '', c.summary ?? '', c.goals ?? ''].join(' '), search),
   );
@@ -64,12 +77,26 @@ export function Explore({
       {area !== null && (
         <div className="grid gap-2">
           <Link
-            to="/catalogo"
+            to={mother ? areaPath(mother) : '/catalogo'}
             className="text-brand-ink flex min-h-11 items-center gap-2 justify-self-start font-semibold"
           >
-            <ArrowLeft aria-hidden="true" className="size-5" /> {t.back}
+            <ArrowLeft aria-hidden="true" className="size-5" /> {mother ?? t.back}
           </Link>
           <PageTitle>{area}</PageTitle>
+          {subs.length > 0 && (
+            <ul className="flex flex-wrap gap-2.5">
+              {subs.map((a) => (
+                <li key={a.name}>
+                  <Link
+                    to={areaPath(a.name)}
+                    className="bg-soft rounded-button inline-flex min-h-11 items-center px-4 font-semibold no-underline hover:brightness-95"
+                  >
+                    {a.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
       {courses.length > FEW && (
@@ -125,7 +152,7 @@ function Areas({
       <h2 className="text-2xl font-bold">{t.areas}</h2>
       <ul className={cardGrid}>
         {areas.map((name) => {
-          const list = courses.filter((c) => c.category === name);
+          const list = coursesIn(courses, order, name);
           const first = list[0];
           const drawing = order.find((a) => a.name === name)?.drawing;
           const taking = (mine ?? []).filter((c: MyCourse) => list.some((x) => x.id === c.id));

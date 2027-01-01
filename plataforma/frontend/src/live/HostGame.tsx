@@ -2,7 +2,9 @@ import { MonitorUp } from 'lucide-react';
 import { useState } from 'react';
 
 import type { Chip } from '../questions/kinds/define';
+import { FaceContext, faceOf } from '../questions/presentation';
 import { Stem } from '../questions/Stem';
+import { useDrawn } from '../questions/styles';
 import { texts as questionTexts } from '../questions/texts';
 import { hrefOf } from '../router';
 import { useSay } from '../template';
@@ -37,6 +39,7 @@ export function HostGame({
   const { game, error, ahead, act } = useGame<HostedGame>(id, (signal) => live.host(id, signal), {
     counts: true,
   });
+  const { box, tone } = useDrawn(game?.style ?? 'INTENSE');
   const back = (
     <Link
       to={`/cursos/${course}`}
@@ -55,85 +58,96 @@ export function HostGame({
     );
   const { phase, question } = game;
   return (
-    <main data-face="INTENSE" className="flex min-h-dvh flex-col gap-5 p-4 sm:p-8">
-      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
-        <h1 className="min-w-0 text-xl font-bold break-words sm:text-2xl">{game.title}</h1>
-        <p className="text-muted flex flex-wrap gap-x-5 text-lg font-semibold tabular-nums">
-          {(phase === 'QUESTION' || phase === 'RESULT') && (
-            <>
-              <span>{t.question(game.position, game.total)}</span>
-              {/* Quien llega tarde también puede entrar */}
-              <span>{spaced(game.code)}</span>
-            </>
-          )}
-        </p>
-      </header>
-      {error && (
-        <p role="status" className="bg-warn-soft text-warn rounded-xl px-4 py-2 font-semibold">
-          {t.offline}
-        </p>
-      )}
-
-      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6">
-        {phase === 'LOBBY' && (
-          <div className="grid flex-1 content-center justify-items-center gap-4 text-center">
-            <p className="text-2xl font-bold sm:text-3xl">{t.host.enter}</p>
-            <p className="bg-hero text-hero-ink rounded-2xl px-6 py-4 text-6xl font-bold tracking-wider whitespace-nowrap tabular-nums sm:px-12 sm:py-8 sm:text-9xl">
-              {spaced(game.code)}
-            </p>
-            <p className="text-lg sm:text-2xl">{say(t.host.how)}</p>
-            <p role="status" className="mt-4 text-2xl font-bold tabular-nums">
-              {say(t.host.joined(game.players))}
-            </p>
-            <ul className="flex max-w-5xl flex-wrap justify-center gap-2">
-              {game.names.map((name, i) => (
-                <li
-                  key={`${name}-${String(game.names.length - i)}`}
-                  className="bg-soft rounded-full px-4 py-1.5 text-lg font-semibold"
-                >
-                  {name}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {phase === 'QUESTION' && question && (
-          <Clock key={question.id} game={game} ahead={ahead} big>
-            {() => (
+    <FaceContext value={faceOf(game)}>
+      <main {...box} className="flex min-h-dvh flex-col gap-5 p-4 sm:p-8">
+        <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
+          <h1 className="min-w-0 text-xl font-bold break-words sm:text-2xl">{game.title}</h1>
+          <p className="text-muted flex flex-wrap gap-x-5 text-lg font-semibold tabular-nums">
+            {(phase === 'QUESTION' || phase === 'RESULT') && (
               <>
-                <Asked question={question} />
-                <p role="status" className="text-center text-2xl font-bold tabular-nums">
-                  {t.host.answered(game.answered, game.players)}
-                </p>
+                <span>{t.question(game.position, game.total)}</span>
+                {/* Quien llega tarde también puede entrar */}
+                <span>{spaced(game.code)}</span>
               </>
             )}
-          </Clock>
+          </p>
+        </header>
+        {error && (
+          <p role="status" className="bg-warn-soft text-warn rounded-xl px-4 py-2 font-semibold">
+            {t.offline}
+          </p>
         )}
 
-        {phase === 'RESULT' && (
-          <div className="grid gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-            <div className="grid content-start gap-5">
-              {question ? (
-                <Asked question={question} game={game} />
-              ) : (
-                <p className="text-lg">{t.gone}</p>
-              )}
+        <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6">
+          {phase === 'LOBBY' && (
+            <div className="grid flex-1 content-center justify-items-center gap-4 text-center">
+              <p className="text-2xl font-bold sm:text-3xl">{t.host.enter}</p>
+              <p className="bg-hero text-hero-ink rounded-2xl px-6 py-4 text-6xl font-bold tracking-wider whitespace-nowrap tabular-nums sm:px-12 sm:py-8 sm:text-9xl">
+                {spaced(game.code)}
+              </p>
+              <p className="text-lg sm:text-2xl">{say(t.host.how)}</p>
+              <p role="status" className="mt-4 text-2xl font-bold tabular-nums">
+                {say(t.host.joined(game.players))}
+              </p>
+              <ul className="flex max-w-5xl flex-wrap justify-center gap-2">
+                {game.names.map((name, i) => (
+                  <li
+                    key={`${name}-${String(game.names.length - i)}`}
+                    className="bg-soft rounded-full px-4 py-1.5 text-lg font-semibold"
+                  >
+                    {name}
+                  </li>
+                ))}
+              </ul>
             </div>
-            <Table top={game.top} big />
-          </div>
-        )}
+          )}
 
-        {phase === 'FINISHED' && (
-          <div className="grid flex-1 content-center gap-8 text-center">
-            <p className="text-4xl font-bold sm:text-5xl">{t.podium}</p>
-            <Podium top={game.top} big />
-          </div>
-        )}
-      </div>
+          {phase === 'QUESTION' && question && (
+            <Clock key={question.id} game={game} ahead={ahead} big>
+              {() => (
+                <>
+                  <Asked question={question} />
+                  <p role="status" className="text-center text-2xl font-bold tabular-nums">
+                    {t.host.answered(game.answered, game.players)}
+                  </p>
+                </>
+              )}
+            </Clock>
+          )}
 
-      {!screen && (phase === 'FINISHED' ? <div>{back}</div> : <Controls game={game} act={act} />)}
-    </main>
+          {phase === 'RESULT' && (
+            <div className="grid gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+              <div className="grid content-start gap-5">
+                {question ? (
+                  <Asked question={question} game={game} />
+                ) : (
+                  <p className="text-lg">{t.gone}</p>
+                )}
+              </div>
+              <Table top={game.top} big />
+            </div>
+          )}
+
+          {phase === 'FINISHED' && (
+            <div className="grid flex-1 content-center gap-8 text-center">
+              <p className="text-4xl font-bold sm:text-5xl">{t.podium}</p>
+              <Podium top={game.top} big />
+            </div>
+          )}
+        </div>
+
+        {!screen &&
+          (phase === 'FINISHED' ? (
+            <div>{back}</div>
+          ) : (
+            <Controls
+              game={game}
+              act={act}
+              back={tone === 'PLAIN' || tone === 'VIVID' ? 'bg-page' : 'bg-show'}
+            />
+          ))}
+      </main>
+    </FaceContext>
   );
 }
 
@@ -179,8 +193,11 @@ function Asked({ question, game }: { question: Question; game?: HostedGame }) {
 function Controls({
   game,
   act,
+  back,
 }: {
   game: HostedGame;
+  /** El fondo de la pantalla: la barra va encima de lo que se desplaza. */
+  back: string;
   act: (work: () => Promise<HostedGame>) => Promise<void>;
 }) {
   const { phase, position } = game;
@@ -190,7 +207,9 @@ function Controls({
   );
   const nobody = phase === 'LOBBY' && game.players === 0;
   return (
-    <footer className="border-line bg-show sticky bottom-0 -mx-4 grid gap-3 border-t px-4 py-3 sm:-mx-8 sm:px-8">
+    <footer
+      className={`border-line sticky bottom-0 -mx-4 grid gap-3 border-t px-4 py-3 sm:-mx-8 sm:px-8 ${back}`}
+    >
       {step.message && <Notice>{step.message}</Notice>}
       <div className="flex flex-wrap items-center gap-3">
         <Button

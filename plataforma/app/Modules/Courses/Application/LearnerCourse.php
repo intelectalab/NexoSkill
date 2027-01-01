@@ -8,6 +8,7 @@ use App\Modules\Agenda\Application\Contracts\WeeklySchedule;
 use App\Modules\Certificates\Application\Contracts\IssuedCertificates;
 use App\Modules\Courses\Application\Contracts\CourseItems;
 use App\Modules\Courses\Application\Contracts\CourseProgress;
+use App\Modules\Courses\Application\Contracts\FinishedModules;
 use App\Modules\Courses\Application\Contracts\PaidModules;
 use App\Modules\Courses\Application\Contracts\SeatHolds;
 use App\Modules\Courses\Domain\Completion;
@@ -37,8 +38,11 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 /**
  * El curso como lo ve el alumno: la versión publicada, sin lo oculto, con lo que aún no se abre
  * cerrado y sin su contenido. Las condiciones se comprueban aquí, al entregar, no solo al listar.
+ *
+ * @phpstan-import-type Wait from PaidModules
+ * @phpstan-import-type Gate from PaidModules
  */
-final readonly class LearnerCourse implements CourseItems
+final readonly class LearnerCourse implements CourseItems, FinishedModules
 {
     private const string WORD = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
@@ -186,7 +190,7 @@ final readonly class LearnerCourse implements CourseItems
     /**
      * El curso con cada módulo abierto o cerrado para esa persona: la única respuesta, al listar y al entregar.
      *
-     * @param  array{open: list<string>, waits: array<string, array{on: string, company: bool, part: int|null, paid: bool}>, rest: bool, in_order: bool}|null  $gate
+     * @param  Gate|null  $gate
      * @param  array<string, true>|null  $done  null: todavía no se consultó
      * @return array<string, mixed>
      */
@@ -208,7 +212,7 @@ final readonly class LearnerCourse implements CourseItems
      * Cierra los módulos que todavía no se pagaron y los que esperan que termine o apruebe el anterior.
      *
      * @param  array<string, mixed>  $snapshot
-     * @param  array{open: list<string>, waits: array<string, array{on: string, company: bool, part: int|null, paid: bool}>, rest: bool, in_order: bool}|null  $gate  null: no se paga por módulos
+     * @param  Gate|null  $gate  null: no se paga por módulos
      * @param  array<string, true>  $done
      * @param  array<string, bool>  $passed
      * @return array<string, mixed>
@@ -235,22 +239,64 @@ final readonly class LearnerCourse implements CourseItems
             }
             $lock = match (true) {
                 // Pagado o no, primero se dice qué pago falta
-                $isSold && ! ($how === 'EARNED' && $ready) => ['reason' => 'MODULE', 'at' => $wait['on'] ?? null, 'company' => $wait['company'] ?? false, 'part' => $wait['part'] ?? null, 'paid' => $wait['paid'] ?? false],
+                $isSold && ! ($how === 'EARNED' && $ready) => ['reason' => 'MODULE', 'at' => $wait['on'] ?? null, ...self::asked($wait, $section, ($gate['in_order'] && $before !== null && ! self::isDone($before, $done)) || ($how === 'PREVIOUS' && ! $ready) ? $before : null)],
                 $gate !== null && $gate['in_order'] && $before !== null && ! self::isDone($before, $done) => ['reason' => 'PREVIOUS', 'item' => $before['title']],
                 $how === 'PREVIOUS' && ! $ready => ['reason' => 'PREVIOUS', ...$asks],
                 default => null,
             };
-            $before = $section;
+            // Se agregó después de su compra y ningún pago suyo lo abre todavía: no detiene a lo que sí compró
+            $isExtra = $wait === null && ($lock['reason'] ?? null) === 'MODULE';
+            $before = $isExtra ? $before : $section;
             $snapshot['sections'][$i]['passed'] = $passed[$section['id']] ?? null;
             if ($lock !== null) {
                 $snapshot['sections'][$i]['module'] = $lock;
                 foreach (array_keys($section['items']) as $n) {
                     $snapshot['sections'][$i]['items'][$n]['module'] = $lock;
+                    $snapshot['sections'][$i]['items'][$n]['extra'] = $isExtra && ! isset($done[$section['items'][$n]['id']]);
                 }
             }
         }
 
         return $snapshot;
+    }
+
+    /**
+     * De quién es el pago que falta, cuánto es y qué más se pide además de pagarlo.
+     *
+     * @param  Wait|null  $wait  null: ningún pago suyo lo abre
+     * @param  array<string, mixed>  $section
+     * @param  array<string, mixed>|null  $first  el módulo que además tiene que terminar antes
+     * @return array{company: bool, part: int|null, paid: bool, amount: string|null, order: string|null, online: bool, review: bool, needs: array{item: string|null, on: string|null, any: bool}|null, also: array{any: bool, missing: list<array<string, mixed>>}|null}
+     */
+    private static function asked(?array $wait, array $section, ?array $first): array
+    {
+        $needs = $wait['needs'] ?? null;
+        $unmet = ($section['conditions'] ?? null) === null ? null : (array_values(array_filter(array_column($section['items'], 'unmet')))[0] ?? null);
+
+        return [
+            'company' => $wait['company'] ?? false, 'part' => $wait['part'] ?? null, 'paid' => $wait['paid'] ?? false, 'amount' => $wait['amount'] ?? null, 'order' => $wait['order'] ?? null, 'online' => $wait['online'] ?? false, 'review' => $wait['review'] ?? false,
+            'needs' => $first === null ? $needs : ['item' => (string) $first['title'], 'on' => $needs !== null && ! $needs['any'] ? $needs['on'] : null, 'any' => false],
+            'also' => $unmet === null ? null : ['any' => $unmet['any'], 'missing' => $unmet['missing']],
+        ];
+    }
+
+    public function finished(string $studentId, string $courseId): array
+    {
+        $row = DB::table('enrollments as e')->join('courses as c', 'c.id', '=', 'e.course_id')->join('course_versions as v', 'v.id', '=', 'c.published_version_id')
+            ->where('e.student_id', $studentId)->where('e.course_id', $courseId)->whereIn('e.status', ['ACTIVE', 'TRIAL'])->first(self::COLUMNS);
+        if ($row === null) {
+            return [];
+        }
+        $snapshot = $this->seen($row);
+        $done = $this->completed($row->enrollment_id);
+        $passed = SectionPasses::matter($snapshot) ? $this->passes->of($studentId, $courseId, $snapshot, $done, false) : [];
+
+        return array_values(array_map(fn (array $s): array => ['id' => (string) $s['id'], 'title' => (string) $s['title'], 'done' => $passed[$s['id']] ?? self::isDone($s, $done)], array_filter($snapshot['sections'], self::isShown(...))));
+    }
+
+    public function finishRule(string $courseId): string
+    {
+        return DB::table('course_sections')->where('course_id', $courseId)->whereNotNull('opens_with')->exists() ? 'PASS' : 'DONE';
     }
 
     /**
@@ -656,6 +702,14 @@ final readonly class LearnerCourse implements CourseItems
         return self::withStars($outcome);
     }
 
+    /** @return array{right: bool, feedback: string, hint: string}|null cómo quedó una pieza de una lámina, si ahí se dice */
+    public function piece(string $studentId, string $courseId, string $itemId, string $questionItemId, string $piece, string $target): ?array
+    {
+        $this->solvable($studentId, $courseId, $itemId);
+
+        return $this->runner->piece($studentId, $itemId, $questionItemId, $piece, $target);
+    }
+
     /**
      * Las estrellas que ganó con este intento, si ya lo terminó.
      *
@@ -758,7 +812,8 @@ final readonly class LearnerCourse implements CourseItems
             // Un examen que ya empezó se termina
             $lock = null;
         }
-        abort_if($lock !== null && ! ($evenIfClosed && $lock['reason'] === 'CLOSED'), 423, 'Este elemento todavía no se abre.');
+        // Una partida que ya cerró se abre: quien la empezó la termina, y su pantalla dice si se puede entrar
+        abort_if($lock !== null && ! (($evenIfClosed || $item['type'] === ItemType::Game->value) && $lock['reason'] === 'CLOSED'), 423, 'Este elemento todavía no se abre.');
 
         return [$enrollmentId, $snapshot, $item, $dates->isOver()];
     }
@@ -790,7 +845,7 @@ final readonly class LearnerCourse implements CourseItems
      * @param  array<string, mixed>  $item
      * @param  array<string, true>  $done
      * @param  array<string, string>  $titles
-     * @return array{reason: string, at?: string|null, item?: string, percent?: int|null, company?: bool, part?: int|null, paid?: bool, any?: bool, missing?: list<array<string, mixed>>}|null
+     * @return array{reason: string, at?: string|null, item?: string, percent?: int|null, company?: bool, part?: int|null, paid?: bool, amount?: string|null, order?: string|null, online?: bool, review?: bool, needs?: array{item: string|null, on: string|null, any: bool}|null, also?: array{any: bool, missing: list<array<string, mixed>>}|null, any?: bool, missing?: list<array<string, mixed>>}|null
      */
     private static function lock(array $snapshot, array $item, array $done, array $titles, ?string $hold): ?array
     {
@@ -858,7 +913,7 @@ final readonly class LearnerCourse implements CourseItems
                 if ($item['id'] === $itemId) {
                     return $previous;
                 }
-                if ($item['required'] && ! $item['hidden']) {
+                if ($item['required'] && ! $item['hidden'] && ! ($item['extra'] ?? false)) {
                     $previous = $item['id'];
                 }
             }

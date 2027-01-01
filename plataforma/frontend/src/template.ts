@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
 
+import type { Me } from './institution/api';
 import type { Level } from './theme/palette';
 
 /** Lo que una institución puede apagar. Apagarlo solo deja de mostrarlo. */
@@ -36,6 +37,8 @@ export interface Template {
   level?: Level;
   /** Su nombre y su logo, para lo que lleva los dos. También los pone la aplicación. */
   place?: { name: string; logo: string | null };
+  /** Quien ingresó. También lo pone la aplicación. */
+  me?: Pick<Me, 'id' | 'email' | 'role'>;
   /** Es la cuenta personal de un docente. */
   personal?: boolean;
   /** Quien mira entró con un apodo, por el enlace de su docente. */

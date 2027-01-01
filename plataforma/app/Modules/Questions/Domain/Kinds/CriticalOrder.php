@@ -32,7 +32,7 @@ final class CriticalOrder implements Explains, Kind
         ], [
             'steps.*' => 'Escribe de 3 a 10 pasos y marca como críticos uno o dos.',
             'steps.*.text.*' => 'Escribe este paso, de hasta 300 letras.',
-            'steps.*.why.*' => 'Un paso crítico lleva su explicación, de hasta 500 letras.',
+            'steps.*.why.*' => 'Un paso crítico lleva su retroalimentación, de hasta 500 letras.',
             'extras.*' => 'Agrega hasta 4 pasos que no van.',
             'extras.*.*' => 'Escribe este paso, de hasta 300 letras.',
         ]);

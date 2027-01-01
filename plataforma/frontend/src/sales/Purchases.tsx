@@ -25,8 +25,8 @@ import { methods, payPath, receipts, remoteHere, texts } from './texts';
 
 const t = texts.mine;
 
-/** Las compras de quien estudia: cómo pagar cada una y en qué quedó. */
-export function Purchases() {
+/** Las compras de quien estudia: cómo pagar cada una y en qué quedó. Con `wanted`, solo la compra de esa cuota y lista para pagarla. */
+export function Purchases({ wanted = null }: { wanted?: string | null }) {
   const say = useSay();
   const [mine, error, setMine] = useLoad(shop.mine, 'mine');
   return (
@@ -57,12 +57,25 @@ export function Purchases() {
             <>
               {plan?.status === 'ACTIVE' && <MyPlan plan={plan} onChange={setMine} />}
               <ul className="grid gap-4">
-                {plansOf(data).map((orders) => (
+                {only(plansOf(data), wanted).map((orders) => (
                   <li key={orders[0].id}>
-                    <Purchase orders={orders} instructions={instructions} onChange={setMine} />
+                    <Purchase
+                      wanted={wanted}
+                      orders={orders}
+                      instructions={instructions}
+                      onChange={setMine}
+                    />
                   </li>
                 ))}
               </ul>
+              {wanted !== null && data.some((o) => o.id === wanted) && (
+                <Link
+                  to="/catalogo/compras"
+                  className="text-brand-ink inline-flex min-h-11 items-center justify-self-start font-semibold"
+                >
+                  {t.all}
+                </Link>
+              )}
             </>
           )
         }
@@ -83,24 +96,36 @@ function plansOf(orders: MyOrder[]): [MyOrder, ...MyOrder[]][] {
   return [...plans.values()].map((plan) => plan.sort((a, b) => a.part - b.part));
 }
 
+/** La compra de esa cuota, si es suya; si no, todas. */
+const only = (plans: [MyOrder, ...MyOrder[]][], wanted: string | null) => {
+  const its = plans.filter((orders) => orders.some((o) => o.id === wanted));
+  return its.length > 0 ? its : plans;
+};
+
 function Purchase({
+  wanted,
   orders,
   instructions,
   onChange,
 }: {
+  wanted: string | null;
   orders: [MyOrder, ...MyOrder[]];
   instructions: string | null;
   onChange: (next: Mine) => void;
 }) {
   const say = useSay();
   const [open, setOpen] = useState<'report' | 'cancel' | null>(null);
-  // La que toca: la primera sin pagar o, si no queda ninguna, la última
+  // La que se eligió pagar o, si no, la que toca: la primera sin pagar; si no queda ninguna, la última
   const order =
+    orders.find((o) => o.id === wanted && o.status !== 'PAID') ??
     orders.find((o) => o.status === 'REVIEW' || o.status === 'PENDING') ??
     orders.at(-1) ??
     orders[0];
   // Por módulos se puede adelantar: las que siguen sin pagar, en su orden
-  const next = order.kind === 'NORMAL' ? [order] : orders.filter((o) => o.status === 'PENDING');
+  const next =
+    order.kind === 'NORMAL'
+      ? [order]
+      : orders.filter((o) => o.status === 'PENDING' && o.part >= order.part);
   const [count, setCount] = useState(1);
   const inside = orders.some((o) => o.status === 'PAID');
   const [first] = order.items;
@@ -118,10 +143,12 @@ function Purchase({
           <p className="text-muted">
             {texts.number(order.number)} · {when(order.at)}
           </p>
-          {order.parts > 1 && order.due_on && (
+          {order.parts > 1 && (
             <p>
               {moduleTexts.orderPart(order)}
-              {status === 'PENDING' && `, ${texts.due(plainDay(order.due_on), order.late)}`}
+              {status === 'PENDING' &&
+                order.due_on &&
+                `, ${texts.due(plainDay(order.due_on), order.late)}`}
             </p>
           )}
           {order.opens.length > 0 && status !== 'PAID' && (

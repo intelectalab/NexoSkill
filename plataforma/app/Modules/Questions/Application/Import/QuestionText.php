@@ -9,7 +9,7 @@ use App\Shared\Files\UnreadableFile;
 /** Preguntas en un texto, pegado o de un archivo .txt. Reconoce solo si es formato fácil, Aiken, GIFT o el propio de NexoSkill. */
 final class QuestionText
 {
-    public const string NO_REASON = 'No traía explicación. Si quieres, escribe por qué es esa la respuesta.';
+    public const string NO_REASON = 'No traía retroalimentación. Si quieres, escribe por qué es esa la respuesta.';
 
     /**
      * @return list<Found>

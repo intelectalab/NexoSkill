@@ -16,26 +16,77 @@ use App\Modules\Courses\Application\WriteCourse;
 use App\Modules\Files\Application\Contracts\FileCatalog;
 use App\Modules\Identity\Application\Contracts\AuditTrail;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
+use App\Shared\Files\ListSheet;
+use Generator;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /** Para docentes y administradores. */
 final readonly class CourseController
 {
+    /** Lo que se filtra en la lista de cursos. */
+    private const array ONLY = ['state' => ['nullable', 'in:OPEN,ACTIVE,DRAFT,OVER,WEB'], 'category' => ['nullable', 'string', 'max:60']];
+
+    /** Obligatorio en el formulario. Quien crea cursos sin mostrar uno, como la creación con IA, no lo manda: se pide después en sus ajustes. */
+    private const array CODE = ['short_name' => ['sometimes', 'required', 'string', 'max:30']];
+
+    private const array CODE_TEXTS = ['short_name.required' => 'Escribe el código del curso.', 'short_name.*' => 'El código del curso admite hasta 30 letras.'];
+
     public function __construct(private CourseAccess $access, private CourseDraft $draft, private AuditTrail $audit) {}
 
     /** El administrador ve todos; el docente, los que dicta. */
     public function index(Request $request, CourseCards $cards, CourseSetup $setup): JsonResponse
     {
-        $request->validate(['q' => ['nullable', 'string', 'max:100'], 'templates' => ['boolean'], 'except' => ['uuid'], 'limit' => ['integer', 'between:1,200']]);
+        $request->validate(['q' => ['nullable', 'string', 'max:100'], 'templates' => ['boolean'], 'except' => ['uuid'], 'limit' => ['integer', 'between:1,200'], 'templates_first' => ['boolean'], 'page' => ['integer', 'between:1,100000'], ...self::ONLY]);
         $person = $this->access->person();
+        $teacher = $person->isAdministrator() ? null : $person->id();
+        $areas = $setup->categories();
 
-        return new JsonResponse([...$cards->of($request->string('q')->squish()->value(), $person->isAdministrator() ? null : $person->id(),
-            $request->boolean('templates'), $request->string('except')->value() ?: null, $request->integer('limit', 200)), 'categories' => $setup->categories()]);
+        return new JsonResponse([...$cards->of($request->string('q')->squish()->value(), $teacher,
+            $request->boolean('templates'), $request->string('except')->value() ?: null, $request->integer('limit', 200), $request->boolean('templates_first'), self::only($request), $request->integer('page', 1)), 'any' => $cards->any($teacher), 'categories' => array_column($areas, 'name'), 'areas' => $areas]);
+    }
+
+    /** Los de la lista, con sus mismos filtros, en un Excel. */
+    public function sheet(Request $request, CourseCards $cards): BinaryFileResponse
+    {
+        $request->validate(['q' => ['nullable', 'string', 'max:100'], 'templates' => ['boolean'], ...self::ONLY]);
+        $person = $this->access->person();
+        $text = $request->string('q')->squish()->value();
+        $only = self::only($request);
+        $of = fn (int $page): array => $cards->of($text, $person->isAdministrator() ? null : $person->id(), $request->boolean('templates'), only: $only, page: $page);
+        $first = $of(1);
+        $about = array_filter(['Búsqueda' => $text, 'Categoría' => $only['category'], 'Estado' => $request->boolean('templates') ? 'Cursos patrón' : (['OPEN' => 'Activos y ocultos', 'ACTIVE' => 'Activos', 'DRAFT' => 'Ocultos', 'OVER' => 'Terminados', 'WEB' => 'En la página pública'][$only['state']] ?? ''), 'Cursos' => (string) $first['total']], fn (string $said): bool => $said !== '');
+        $lines = function () use ($first, $of): Generator {
+            for ($page = 1, $rows = $first['data']; $rows !== []; $rows = $of(++$page)['data']) {
+                foreach ($rows as $c) {
+                    /** @var array{title: string, short_name: string|null, category: string|null, state: string, archived: bool, teachers: list<string>, starts_on: string|null, ends_on: string|null, students: int, sections: int, items: int, progress: int|null, is_template: bool, is_public: bool} $c */
+                    yield [$c['title'], $c['short_name'], $c['category'], $c['archived'] ? 'Archivado' : ['ACTIVE' => 'Visible', 'DRAFT' => 'Oculto', 'OVER' => 'Terminado'][$c['state']] ?? '', implode(', ', $c['teachers']), $c['starts_on'], $c['ends_on'], $c['students'], $c['sections'], $c['items'], $c['progress'],
+                        $c['is_public'] ? 'Sí' : 'No', $c['is_template'] ? 'Sí' : 'No'];
+                }
+            }
+        };
+
+        return ListSheet::download('cursos.xlsx', 'Cursos', array_map(fn (string $name, string $said): array => [$name, $said], array_keys($about), array_values($about)),
+            ['Curso', 'Código', 'Categoría', 'Estado', 'Docentes', 'Empieza', 'Termina', 'Alumnos', 'Módulos', 'Actividades', 'Avance del grupo (%)', 'En la página pública', 'Patrón'], $lines());
+    }
+
+    /** @return array{state: string, category: string} */
+    private static function only(Request $request): array
+    {
+        return ['state' => $request->string('state')->value(), 'category' => $request->string('category')->value()];
+    }
+
+    /** Si un código ya lo usa otro curso y, de ser así, uno parecido que esté libre. Para avisar mientras se escribe. */
+    public function code(Request $request, CourseSetup $setup): JsonResponse
+    {
+        $request->validate(['code' => ['required', 'string', 'max:30'], 'except' => ['uuid']]);
+
+        return new JsonResponse(['data' => $setup->code($request->string('code')->squish()->value(), $request->string('except')->value() ?: null)]);
     }
 
     /** Los aspectos que tiene puesto algún curso de la institución, para comparar solo esos. */
@@ -46,7 +97,7 @@ final readonly class CourseController
 
     public function store(Request $request, WriteCourse $write, PublishCourse $publish): JsonResponse
     {
-        $request->validate(['visible' => ['boolean']]);
+        $request->validate(['visible' => ['boolean'], ...self::CODE], self::CODE_TEXTS);
         // En el código, «section»; en pantalla, siempre «módulo». Unidad, sección y módulo son lo mismo
         $id = DB::transaction(function () use ($request, $write, $publish): string {
             $id = $write->create($this->sent($request), ['Módulo 1'])['id'];
@@ -79,7 +130,7 @@ final readonly class CourseController
     public function copy(Request $request, string $course, CopyCourse $copy, CourseSetup $setup, PublishCourse $publish): JsonResponse
     {
         $this->access->authorize($course);
-        $request->validate(['title' => ['required', 'string', 'max:160'], 'starts_on' => ['nullable', 'date_format:Y-m-d'], 'visible' => ['boolean']], ['title.*' => 'Escribe el nombre del curso, de hasta 160 letras.', 'starts_on.*' => 'Elige una fecha.']);
+        $request->validate(['title' => ['required', 'string', 'max:160'], 'starts_on' => ['nullable', 'date_format:Y-m-d'], 'visible' => ['boolean'], ...self::CODE], ['title.*' => 'Escribe el nombre del curso, de hasta 160 letras.', 'starts_on.*' => 'Elige una fecha.', ...self::CODE_TEXTS]);
         $id = DB::transaction(function () use ($request, $course, $copy, $setup, $publish): string {
             $id = $copy($course, $request->string('title')->squish()->value(), $request->string('starts_on')->value() ?: null, teaches: ! $this->access->person()->isAdministrator());
             // El del original no se copia: es único
@@ -248,7 +299,10 @@ final readonly class CourseController
             $found = [...$found, ...array_map(fn (array $p): array => [...$p, 'needs_role' => true], array_values(array_filter($people->search($text), fn (array $p): bool => ! in_array($p['id'], $staff, true))))];
         }
 
-        return new JsonResponse(['data' => $found]);
+        // Se traen hasta 20 de cada rol: si hay más, se dice cuántos
+        $more = array_sum(array_map(fn (string $r): int => max(0, $people->countFound($text, $r) - 20), $role === 'TEACHER' ? ['TEACHER', 'COORDINATOR'] : ['STUDENT']));
+
+        return new JsonResponse(['data' => $found, 'total' => count($found) + $more]);
     }
 
     /** El docente revisa un archivo de su borrador. */

@@ -1,11 +1,13 @@
 import { ChevronRight } from 'lucide-react';
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 
 import { Button } from '../ui/Button';
 import { Check } from '../ui/Check';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
 import { Link } from '../ui/Link';
+import { SaveButton } from '../ui/SaveButton';
+import { SavePageContext } from '../ui/saving';
 import { Select } from '../ui/Select';
 import { TextArea } from '../ui/TextArea';
 import { TextEditor } from '../ui/TextEditor';
@@ -32,6 +34,7 @@ export function WholePage({
   fields: Record<string, string>;
   onChange: (change: Partial<Page>) => void;
 }) {
+  const saving = useContext(SavePageContext);
   const [open, setOpen] = useState<Panel | null>(null);
   const row =
     'border-line hover:bg-soft flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border px-4 py-2 text-left font-semibold no-underline';
@@ -184,9 +187,12 @@ export function WholePage({
                   onChange={(text) => onChange({ [which]: text })}
                 />
               ))}
-            <Button className="justify-self-start" onClick={() => setOpen(null)}>
-              {texts.edit.done}
-            </Button>
+            <div className="flex flex-wrap items-start gap-3">
+              {saving && <SaveButton page={saving} />}
+              <Button look="plain" onClick={() => setOpen(null)}>
+                {texts.edit.done}
+              </Button>
+            </div>
           </div>
         </Dialog>
       )}

@@ -8,6 +8,7 @@ import { useSubmit } from '../ui/useSubmit';
 import { type ChoiceState, read, roomOf, send } from './api';
 import { card, Tag } from './common';
 import { texts } from './texts';
+import { useSay } from '../template';
 
 const t = texts.choice;
 
@@ -32,6 +33,7 @@ export function Choice({
   itemId: string;
   sample?: ChoiceState;
 }) {
+  const say = useSay();
   const room = roomOf('choice', courseId, itemId);
   const [shown, error, setShown] = useLoad(
     (signal) => (sample ? Promise.resolve(sample) : read<ChoiceState>(room, signal)),
@@ -113,7 +115,7 @@ export function Choice({
         })}
       </ul>
       {counted && <p className="text-muted">{t.total(total)}</p>}
-      {!shown.staff && !counted && <p className="text-muted">{t.shows[shown.results]}</p>}
+      {!shown.staff && !counted && <p className="text-muted">{say(t.shows[shown.results])}</p>}
       {form.message && <Notice>{form.message}</Notice>}
       <p
         role="status"

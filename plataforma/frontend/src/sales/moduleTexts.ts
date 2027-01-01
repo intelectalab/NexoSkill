@@ -1,11 +1,23 @@
 import { dayOf, plainDay } from '../dates';
-import type { Buyers, DueFilter, Every, FirstPart, Order, Overdue } from './api';
+import {
+  type Buyers,
+  type DueBy,
+  type DueFilter,
+  type Every,
+  type FirstPart,
+  money,
+  type Order,
+  type Overdue,
+} from './api';
 
 /** Por qué espera un módulo que se paga. */
-interface Waits {
+export interface Waits {
   at: string | null;
   part?: number | null;
   paid?: boolean;
+  amount?: string | null;
+  review?: boolean;
+  needs?: { item: string | null; on: string | null; any: boolean } | null;
 }
 
 const count = (n: number) => (n === 1 ? '1 cuota' : `${String(n)} cuotas`);
@@ -15,8 +27,27 @@ const periods = {
   WEEK: ['semana', 'semanas'],
   MONTH: ['mes', 'meses'],
 } satisfies Record<Every, [string, string]>;
-/** «Vence el 30 de enero», o «Venció» si ya pasó. */
-const due = (day: string) => `${day < dayOf() ? 'Venció' : 'Vence'} el ${plainDay(day)}.`;
+/** El plazo, como plazo: «Tienes plazo hasta el 30 de enero». */
+const until = (day: string | null, who: string) =>
+  day === null
+    ? ''
+    : day < dayOf()
+      ? ` El plazo venció el ${plainDay(day)}.`
+      : ` ${who} plazo hasta el ${plainDay(day)}.`;
+/** Lo que hace falta además de pagar. */
+const besides = (needs: Waits['needs']) => {
+  const { item = null, on = null, any = false } = needs ?? {};
+  if (item !== null)
+    return ` y terminar «${item}»${on === null ? '' : `, ${any ? 'o ' : ''}desde el ${plainDay(on)}`}`;
+  return on === null ? '' : `, desde el ${plainDay(on)}`;
+};
+/** Cuándo se abre lo que ya está pagado. */
+const later = ({ needs, at }: Waits) => {
+  const { item = null, on = null, any = false } = needs ?? { on: at };
+  if (item !== null)
+    return `al terminar «${item}»${on === null ? '' : any ? ` o el ${plainDay(on)}, lo que ocurra primero` : `, desde el ${plainDay(on)}`}`;
+  return on === null ? 'pronto' : `el ${plainDay(on)}`;
+};
 
 /** Vender un curso por módulos: cada pago abre los suyos. */
 export const texts = {
@@ -30,7 +61,13 @@ export const texts = {
         ? `Cuota ${String(o.part - 1)} de ${String(o.parts - 1)}`
         : `Cuota ${String(o.part)} de ${String(o.parts)}`,
   opens: (modules: string[]) => `Abre ${modules.map((m) => `«${m}»`).join(', ')}`,
-  columns: ['Pago', 'Vence', 'Monto', 'Se abre'],
+  columns: ['Pago', 'Monto', 'Abre', 'Plazo máximo'],
+  /** Encima de la tabla: qué significa la fecha. */
+  opening: (by: DueBy) =>
+    `Cada módulo se abre apenas lo pagas. ${by === 'DONE' ? 'No hay fechas: cada cuota se paga al terminar el módulo anterior.' : 'La fecha es el plazo máximo para pagarlo, no el día en que se abre.'}`,
+  /** En la fila de cada cuota: cuándo toca. */
+  when: (after: string, day: string | null) =>
+    `Se habilita al terminar «${after}»${day === null ? '' : `, o el ${day}: lo que ocurra primero`}`,
   nothingNew: 'No abre nada nuevo',
   total: (amount: string) => `Total: ${amount}`,
   buyer: 'Así lo verá quien compra',
@@ -43,7 +80,12 @@ export const texts = {
     inOrder: 'Cada módulo se abre con su pago y al aprobar el anterior.',
     waits: 'Si te atrasas, conservas lo que ya abriste y el siguiente módulo espera.',
     certificate: 'El certificado se entrega al aprobar y completar los pagos.',
-    pace: 'Cada módulo se abre en su fecha, aunque pagues antes.',
+    pace: {
+      DATE: 'Cada módulo se abre en su fecha, aunque pagues antes.',
+      DONE: 'Cada módulo se abre al terminar el anterior, aunque pagues antes.',
+      FIRST:
+        'Cada módulo se abre al terminar el anterior o en su fecha, lo que ocurra primero, aunque pagues antes.',
+    } satisfies Record<DueBy, string>,
   },
   setup: {
     first: 'Pago inicial (S/)',
@@ -53,6 +95,28 @@ export const texts = {
     each: 'Cada cuota (S/)',
     eachOf: (n: number) => `Cuota ${String(n)} (S/)`,
     different: 'Cada cuota con su propio monto',
+    dueBy: 'Qué habilita la siguiente cuota',
+    dueBys: {
+      FIRST: 'Lo que ocurra primero (recomendado)',
+      DATE: 'Su fecha',
+      DONE: 'Terminar el módulo anterior',
+    } satisfies Record<DueBy, string>,
+    dueByIs: {
+      FIRST: 'El que avanza rápido paga y sigue. El que va lento igual tiene un plazo.',
+      DATE: 'Cada cuota tiene su día en el calendario.',
+      DONE: 'Sin fechas. Ten en cuenta: quien nunca termina el módulo 1 nunca debe la cuota siguiente. Al terminarlo, tiene 3 días para pagarla.',
+    } satisfies Record<DueBy, string>,
+    finish: {
+      DONE: 'Un módulo se da por terminado al completar todo lo obligatorio que lleva: la misma regla del curso.',
+      PASS: 'Un módulo se da por terminado al completar todo lo obligatorio y aprobarlo con su nota mínima: la misma regla del curso.',
+    },
+    companies: 'A una empresa siempre se le cobra por fecha.',
+    adds: (n: number) =>
+      n === 1
+        ? 'Se agregará la condición de pago al módulo del curso: se abre con su cuota.'
+        : `Se agregará la condición de pago a los ${String(n)} módulos: cada uno se abre con su cuota.`,
+    drops: (n: number) =>
+      `Se quitará la condición de pago ${n === 1 ? 'del módulo' : `de los ${String(n)} módulos`}. Quien entre desde entonces lo tendrá todo abierto. Lo ya vendido no cambia.`,
     firstPart: 'La primera cuota se paga',
     firstParts: (every: number, unit: Every): Record<FirstPart, string> => ({
       SAME_DAY: 'El mismo día del pago inicial',
@@ -64,6 +128,11 @@ export const texts = {
     initialOptions: { no: 'Solo la bienvenida', yes: 'La bienvenida y el módulo 1' },
     write: 'Escribe los montos para ver cómo queda.',
     waiting: 'Calculando…',
+    needsAmounts: 'Escribe el pago inicial y las cuotas.',
+    needsFirst: 'Escribe el pago inicial.',
+    needsPart: 'Escribe cuánto es cada cuota.',
+    needsDay: 'Elige el día.',
+    discountHint: 'De 0 a 90.',
     discount: 'Descuento por pagar todo junto (%)',
     full: (amount: string) => `Pagando todo junto: ${amount}`,
     sellsTo: 'Le vendes a',
@@ -89,7 +158,7 @@ export const texts = {
       unit === 'WEEK' ? 'Cada cuántas semanas' : `Cada cuántos ${periods[unit][1]}`,
     everyHint: 'De 1 a 31.',
     advance: 'El alumno puede adelantar cuotas y avanzar',
-    advanceHint: 'Sin esta marca, cada módulo espera a su fecha aunque ya esté pagado.',
+    advanceHint: 'Sin esta marca, cada módulo espera su momento aunque ya esté pagado.',
     dueDay: 'Día del mes',
     dueDayHint: 'Si un mes no lo tiene, vence el último.',
     toOpen: 'Para abrir un módulo',
@@ -97,7 +166,7 @@ export const texts = {
     which: 'Qué abre cada pago',
     whichOf: (title: string) => `«${title}» se abre con`,
     none: 'Ningún pago',
-    sample: 'Se abre sin pago',
+    sample: 'Sin costo',
     again: 'Volver a un módulo por cuota',
     check: 'Revisa esto:',
     idle: 'el participante pagará y no tendrá qué estudiar durante un tiempo. ¿Quieres que el pago inicial abra el módulo 1?',
@@ -195,8 +264,18 @@ export const texts = {
     search: 'Buscar por persona, empresa o curso',
     noMatch: 'Ninguna cuota coincide con lo que buscas.',
     columns: ['Persona', 'Curso', 'Cuota', 'Importe', 'Vence', 'Estado'],
+    label: 'Cuotas por cobrar',
+    one: 'cuota',
+    many: 'cuotas',
+    who: 'Quién debe',
+    whos: { '': 'Personas y empresas', PERSON: 'Personas', COMPANY: 'Empresas' },
+    from: 'Vence desde',
+    to: 'Vence hasta',
+    min: 'Importe desde',
+    max: 'Importe hasta',
     company: 'Empresa',
     lateDays: (n: number) => (n === 1 ? 'Vencida, 1 día' : `Vencida, ${String(n)} días`),
+    noDay: 'Al terminar el módulo anterior',
     states: { PENDING: 'Por vencer', REVIEW: 'Por confirmar', PAID: 'Pagada' },
     paidOn: (day: string) => `Pagada el ${day}`,
     pay: 'Registrar pago',
@@ -226,19 +305,40 @@ export const texts = {
       'En los cursos por módulos se conserva lo abierto y solo espera el siguiente, salvo que el curso diga otra cosa. Nunca se interrumpe un examen empezado.',
   },
   learn: {
-    mine: ({ at, part = null, paid = false }: Waits) =>
-      at === null
+    /** «Cuota 3 · S/ 100». Vacío: no es de una cuota suya. */
+    title: ({ part = null, amount = null }: Waits) =>
+      part === null && amount === null
+        ? ''
+        : `${part === null ? 'Pago del curso' : part === 0 ? 'Pago inicial' : `Cuota ${String(part)}`}${amount === null ? '' : ` · ${money(amount)}`}`,
+    /** Que se abre al pagarla va antes que el plazo: la fecha no es el día en que se abre. */
+    detail: (w: Waits) =>
+      w.part == null && w.amount == null && w.at === null
         ? 'Se abre al completar tus pagos'
-        : paid
-          ? `Ya pagaste ${part ? `la cuota ${String(part)}` : 'esta cuota'}. Se abre el ${plainDay(at)}`
-          : part === 0
-            ? `Paga el pago inicial y empieza. ${due(at)}`
-            : `Paga ${part === null ? 'tu cuota' : `la cuota ${String(part)}`} y sigue. ${due(at)}`,
-    company: ({ at, paid = false }: Waits) =>
-      at === null
-        ? 'Se abre cuando tu empresa complete los pagos'
-        : paid
-          ? `Tu empresa ya pagó. Se abre el ${plainDay(at)}`
-          : `Se abre cuando tu empresa pague. ${due(at)}`,
+        : w.paid
+          ? `Ya la pagaste. Se abre ${later(w)}.`
+          : w.review
+            ? 'Ya avisaste tu pago. Se abre apenas lo confirmen.'
+            : `Se abre ${w.needs ? `al pagarla${besides(w.needs)}` : 'apenas la pagues'}.${until(w.at, 'Tienes')}`,
+    company: (w: Waits) =>
+      w.paid
+        ? `Tu empresa ya pagó. Se abre ${later(w)}.`
+        : w.at === null
+          ? 'Se abre cuando tu empresa complete los pagos'
+          : `Lo paga tu empresa. Se abre ${w.needs ? `cuando pague${besides(w.needs)}` : 'apenas pague'}.${until(w.at, 'Tiene')}`,
+    /** En una sola línea. */
+    mine: (w: Waits): string =>
+      [texts.learn.title(w), texts.learn.detail(w)].filter(Boolean).join('. '),
+    short: (w: Waits & { company: boolean }) =>
+      w.paid
+        ? 'Pagado'
+        : w.company
+          ? 'Lo paga tu empresa'
+          : w.review
+            ? 'Pago por confirmar'
+            : 'Por pagar',
+    pay: (amount: string | null | undefined) => (amount ? `Pagar ${money(amount)}` : 'Pagar'),
+    payAndGo: (amount: string | null | undefined) =>
+      amount ? `Pagar ${money(amount)} y seguir` : 'Pagar y seguir',
+    opened: (title: string) => `Listo: ya se abrió «${title}».`,
   },
 };

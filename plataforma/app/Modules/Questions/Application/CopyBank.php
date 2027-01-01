@@ -47,8 +47,9 @@ final readonly class CopyBank implements BankCopies
     {
         return DB::transaction(function () use ($fromCourse, $toCourse, $questionIds, $topicIds): array {
             $rows = DB::table('questions as q')->join('skills as t', 't.id', '=', 'q.skill_id')->join('question_banks as b', 'b.id', '=', 't.bank_id')
-                ->where('b.course_id', $fromCourse)->where('q.status', 'PUBLISHED')
-                ->where(fn (Builder $w) => $w->whereIn('q.id', $questionIds)->orWhereIn('q.skill_id', $topicIds))->get('q.*');
+                ->where('b.course_id', $fromCourse)
+                // Un borrador solo viaja si lo pidieron: lo que se escribió para una partida se juega así
+                ->where(fn (Builder $w) => $w->where(fn (Builder $o) => $o->whereIn('q.id', $questionIds)->whereIn('q.status', ['PUBLISHED', 'DRAFT']))->orWhere(fn (Builder $o) => $o->whereIn('q.skill_id', $topicIds)->where('q.status', 'PUBLISHED')))->get('q.*');
             if ($rows->isEmpty()) {
                 return ['questions' => [], 'topics' => []];
             }

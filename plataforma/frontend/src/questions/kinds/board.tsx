@@ -8,9 +8,11 @@ import { type Draft, templates } from '../board/draft';
 import { Editor } from '../board/Editor';
 import { Look, nameOf, placed, Stage, type Thing } from '../board/Stage';
 import type { Image } from '../images';
+import { SoundSwitch } from '../sounding';
 import { texts } from '../texts';
 import { define } from './define';
 import { useChips } from './useChips';
+import { PieceNote, usePieces } from './usePieces';
 
 const t = texts.board;
 
@@ -27,6 +29,8 @@ interface Prompt {
   /** Dónde se deja. Sin lugares, la lámina es de tocar. */
   targets: string[];
   many: boolean;
+  /** El docente apagó el sonido. */
+  silent?: true;
 }
 /** Lo tocado, o de cada cosa su lugar. */
 interface Answer {
@@ -75,8 +79,9 @@ const Mark = ({ right = false }: { right?: boolean }) => (
 
 export const board = define<Draft, Prompt, Answer, Answer>({
   name: 'Lámina interactiva',
-  detail: 'Dibujos, textos y fotos para tocar o arrastrar',
+  detail: 'Tocar lo correcto o arrastrar cada cosa a su lugar, con dibujos, textos y fotos',
   icon: Shapes,
+  sounds: true,
   empty: { background: 'meadow', image: null, elements: [] },
   stemHint: 'Una indicación corta. El alumno también puede escucharla.',
   sample: {
@@ -89,24 +94,33 @@ export const board = define<Draft, Prompt, Answer, Answer>({
   Answer: function Answer({ prompt, value, onChange, disabled }) {
     // Ahí la pregunta entera ya trae su voz
     const child = useContext(ChildContext);
-    const { elements, items, targets, many } = prompt;
+    const { elements, items, targets, many, silent } = prompt;
+    const { told, place, clear } = usePieces(silent);
     const selected = value?.selected ?? [];
     const places = value?.places ?? {};
     // useChips guarda una ficha por espacio; aquí cada cosa que ya está en un lugar ocupa «lugar|cosa»
     const chips = useChips(
       Object.fromEntries(Object.entries(places).map(([item, to]) => [`${to}|${item}`, item])),
-      (next) =>
-        onChange({
-          places: Object.fromEntries(
-            Object.entries(next).map(([slot, item]) => [item, slot.split('|')[0] ?? '']),
-          ),
-        }),
+      (next) => {
+        const now = Object.fromEntries(
+          Object.entries(next).map(([slot, item]) => [item, slot.split('|')[0] ?? '']),
+        );
+        onChange({ places: now });
+        const put = Object.entries(now).find(([item, to]) => places[item] !== to);
+        if (put) place(...put);
+        else clear();
+      },
     );
     const touch = (id: string) => {
       const rest = selected.filter((x) => x !== id);
-      onChange({ selected: rest.length < selected.length ? rest : many ? [...rest, id] : [id] });
+      const off = rest.length < selected.length;
+      onChange({ selected: off ? rest : many ? [...rest, id] : [id] });
+      if (off) clear();
+      else place(id, '');
     };
     const dragging = targets.length > 0;
+    const wrong = (id: string) =>
+      told?.right === false && told.piece === id ? 'ring-warn ring-4' : '';
 
     return (
       <div className="grid gap-3">
@@ -117,6 +131,7 @@ export const board = define<Draft, Prompt, Answer, Answer>({
               {!dragging ? (many ? t.touchMany : t.touchOne) : chips.held ? t.drop : t.drag}
             </p>
           )}
+          {!disabled && !silent && <SoundSwitch />}
         </div>
         <Stage
           background={prompt.background}
@@ -165,7 +180,7 @@ export const board = define<Draft, Prompt, Answer, Answer>({
                   aria-label={nameOf(e)}
                   onClick={() => touch(e.id)}
                   style={placed(e)}
-                  className={`${base} touch-manipulation ${on ? 'ring-brand bg-surface/70 ring-4' : ''}`}
+                  className={`${base} touch-manipulation ${wrong(e.id) || (on ? 'ring-brand bg-surface/70 ring-4' : '')}`}
                 >
                   <Look thing={e} hidden />
                   {on && <Mark />}
@@ -188,13 +203,14 @@ export const board = define<Draft, Prompt, Answer, Answer>({
                 }}
                 onPointerDown={drag?.onPointerDown}
                 style={{ ...placed(e), ...drag?.style }}
-                className={`${base} cursor-grab touch-none disabled:cursor-default ${chips.held === e.id ? 'ring-brand bg-surface/70 ring-4' : ''}`}
+                className={`${base} cursor-grab touch-none disabled:cursor-default ${chips.held === e.id ? 'ring-brand bg-surface/70 ring-4' : wrong(e.id)}`}
               >
                 <Look thing={e} hidden />
               </button>
             );
           })}
         </Stage>
+        {!disabled && <PieceNote told={told} name={nameIn(elements, told?.piece)} />}
       </div>
     );
   },

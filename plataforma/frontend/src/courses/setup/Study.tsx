@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 
 import { fromLocal, toLocal } from '../../dates';
 import { useFeature, useSay } from '../../template';
@@ -7,10 +7,10 @@ import { levelOfStudents } from '../../theme/level';
 import { Check } from '../../ui/Check';
 import { Field } from '../../ui/Field';
 import { More } from '../../ui/More';
-import { Notice } from '../../ui/Notice';
 import { Select } from '../../ui/Select';
+import { SavePageContext, useSavePart } from '../../ui/saving';
 import { courses, type Draft, type Person } from '../api';
-import { asApiError } from '../../http';
+import { ApiError, asApiError } from '../../http';
 import { PersonPicker } from '../PersonPicker';
 import { texts as common } from '../texts';
 import { NumberField, Options, Pair } from './controls';
@@ -67,7 +67,7 @@ export function Study({
       )}
       {!only && (
         <Pair>
-          <Modules course={course} set={set} error={fields.modules} />
+          <Modules value={v.modules} set={set} error={fields.modules} />
           <NumberField
             label={t.hours}
             min={1}
@@ -226,26 +226,24 @@ function Gates({
   );
 }
 
-/** Se aplica al salir del campo: escribir «12» no quita módulos al pasar por «1». */
+/** Cuántos hay. Vacío, a medio escribir, no cambia nada. */
 function Modules({
-  course,
+  value,
   set,
   error,
-}: Pick<StepProps, 'course' | 'set'> & { error: string | undefined }) {
-  const now = String(course.sections.length);
-  const [typed, setTyped] = useState<string | null>(null);
+}: {
+  value: string;
+  set: StepProps['set'];
+  error: string | undefined;
+}) {
   return (
     <NumberField
       label={t.modules}
       hint={t.modulesHint}
       min={1}
       max={40}
-      value={typed ?? now}
-      onChange={setTyped}
-      onBlur={() => {
-        if (typed !== null && typed !== now && typed !== '') set({ modules: typed });
-        setTyped(null);
-      }}
+      value={value}
+      onChange={(modules) => set({ modules })}
       error={error}
     />
   );
@@ -255,31 +253,26 @@ function Modules({
 function Teachers({ course, onSaved }: { course: Draft; onSaved: (next: Draft) => void }) {
   const say = useSay();
   const teachers = course.teachers ?? [];
-  const [wanted, setWanted] = useState<Person[]>(teachers);
+  const part = useSavePart<{ people: Person[] }>(
+    useContext(SavePageContext),
+    'teachers',
+    async ({ people = [] }) => {
+      const ids = people.map((p) => p.id);
+      await courses.teachers(course.id, ids).catch((e: unknown) => {
+        const { status, code } = asApiError(e);
+        if (code !== null || status === 0) throw e;
+        throw new ApiError(status, null, common.settings.teachersFailed);
+      });
+      void courses.get(course.id).then(onSaved, () => undefined);
+    },
+    { together: true },
+  );
+  const wanted = part.pending.people ?? teachers;
   const name = (p: Person) => `${p.first_name} ${p.last_name}`.trim();
-  const [problem, setProblem] = useState<string | null>(null);
-  const change = (next: Person[]) => {
-    const before = wanted;
-    setWanted(next);
-    setProblem(null);
-    courses
-      .teachers(
-        course.id,
-        next.map((p) => p.id),
-      )
-      .then(
-        () => onSaved({ ...course, teachers: next }),
-        (e: unknown) => {
-          const { code, message } = asApiError(e);
-          setWanted(before);
-          setProblem(code === null ? common.settings.teachersFailed : message);
-        },
-      );
-  };
+  const change = (people: Person[]) => part.change({ people }, { people: teachers });
   return (
     <div role="group" aria-label={say(t.teachers)} className="grid gap-3">
       <p className="font-semibold">{say(t.teachers)}</p>
-      {problem && <Notice>{problem}</Notice>}
       {wanted.length === 0 ? (
         <p className="text-muted">{say(common.settings.noTeachers)}</p>
       ) : (

@@ -26,6 +26,7 @@ const common = {
   id: 'g',
   course_id: 'c',
   title: 'Capitales',
+  style: 'INTENSE',
   level: null,
   version: 1,
   position: 0,
@@ -301,7 +302,13 @@ it('el docente la abre eligiendo de dónde salen las preguntas', async () => {
   expect(screen.getByText(/Entran 2 de 3 preguntas/)).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Abrir la partida' }));
   await waitFor(() => expect(location.pathname).toBe('/cursos/c/en-vivo/g'));
-  expect(calls.at(-1)?.body).toEqual({ quizzes: ['q1'], topics: [], count: 10, seconds: 20 });
+  expect(calls.at(-1)?.body).toEqual({
+    quizzes: ['q1'],
+    topics: [],
+    count: 10,
+    seconds: 20,
+    style: 'INTENSE',
+  });
 });
 
 it('el alumno entra desde el aviso de su curso o con el código', async () => {

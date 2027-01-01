@@ -38,6 +38,7 @@ final class CreditStore
             'today_free_usd' => round((float) $spent->clone()->whereRaw('u.created_at >= '.self::TODAY)->where('j.is_free', true)->sum('u.cost_usd'), 2),
             'month_usd' => round((float) $spent->clone()->whereRaw('u.created_at >= '.self::MONTH)->sum('u.cost_usd'), 2),
             'month_credits' => (int) $this->db()->table('ai_jobs')->where('own_key', false)->whereRaw('created_at >= '.self::MONTH)->sum('charged'),
+            'purchases_total' => $this->db()->table('ai_credit_purchases')->count(),
             'purchases' => $this->db()->table('ai_credit_purchases as p')->join('tenants as t', 't.id', '=', 'p.tenant_id')
                 ->leftJoin('ai_credit_lots as l', fn ($on) => $on->on('l.tenant_id', '=', 'p.tenant_id')->on('l.purchase_id', '=', 'p.id'))
                 ->orderByRaw("p.status <> 'PENDING'")->orderByDesc('p.created_at')->limit(300)

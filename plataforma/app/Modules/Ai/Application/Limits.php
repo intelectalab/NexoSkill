@@ -37,7 +37,7 @@ final readonly class Limits
             'alert_to' => array_values(array_intersect(StudentGuard::ids($settings->alert_to ?? null), array_keys($names))),
             'staff' => array_map(fn (string $id, string $name): array => ['id' => $id, 'name' => $name], array_map(strval(...), array_keys($names)), array_values($names)),
             'courses' => DB::table('courses')->orderBy('title')->get(['id', 'title'])->all(),
-            'categories' => array_map(fn (array $c): array => ['id' => $c['id'], 'name' => $c['name']], $this->categories->all()),
+            'categories' => array_map(fn (array $c): array => ['id' => $c['id'], 'name' => $c['path']], $this->categories->all()),
         ];
     }
 
@@ -83,6 +83,14 @@ final readonly class Limits
 
         return array_map(fn (stdClass $r, array $to): array => ['id' => $r->id, 'student' => $names[$r->user_id] ?? 'Cuenta retirada', 'course' => $r->title, 'at' => (string) $r->created_at,
             'told' => array_values(array_intersect_key($names, array_flip($to)))], $rows, $told);
+    }
+
+    /** Cuántos avisos de riesgo le tocan a quien mira. */
+    public function countAlerts(): int
+    {
+        $sees = $this->me->isAdministrator() && $this->me->may('institution.manage');
+
+        return $this->context->elevate(fn (): int => DB::table('ai_risk_alerts as a')->when(! $sees, fn ($q) => $q->whereRaw('? = any (a.told)', [$this->me->id()]))->count());
     }
 
     /** @param non-empty-array<string, mixed> $values */

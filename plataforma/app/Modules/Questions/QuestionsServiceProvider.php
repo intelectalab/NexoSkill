@@ -7,6 +7,7 @@ namespace App\Modules\Questions;
 use App\Modules\Questions\Application\AnsweredElsewhere;
 use App\Modules\Questions\Application\CarryBank;
 use App\Modules\Questions\Application\CarryImages;
+use App\Modules\Questions\Application\CheckLinks;
 use App\Modules\Questions\Application\CloseQuizzes;
 use App\Modules\Questions\Application\Contracts\ActivityRunner;
 use App\Modules\Questions\Application\Contracts\BankCopies;
@@ -21,6 +22,7 @@ use App\Modules\Questions\Application\Contracts\MockBank;
 use App\Modules\Questions\Application\Contracts\PracticeBank;
 use App\Modules\Questions\Application\Contracts\QuestionCatalog;
 use App\Modules\Questions\Application\Contracts\QuestionStats;
+use App\Modules\Questions\Application\Contracts\QuestionStyles;
 use App\Modules\Questions\Application\Contracts\QuizResults;
 use App\Modules\Questions\Application\Contracts\RemoteQuestions;
 use App\Modules\Questions\Application\Contracts\Scenes;
@@ -28,6 +30,7 @@ use App\Modules\Questions\Application\Contracts\WrittenQuestions;
 use App\Modules\Questions\Application\CopyBank;
 use App\Modules\Questions\Application\Import\TendReadings;
 use App\Modules\Questions\Application\LookOnlyScenes;
+use App\Modules\Questions\Application\OwnStyles;
 use App\Modules\Questions\Application\QuestionList;
 use App\Modules\Questions\Application\ReadGroupFigures;
 use App\Modules\Questions\Application\ReadQuestionStats;
@@ -48,11 +51,13 @@ use App\Modules\Questions\Http\FormulaController;
 use App\Modules\Questions\Http\FreeImageController;
 use App\Modules\Questions\Http\ImageController;
 use App\Modules\Questions\Http\ImportController;
+use App\Modules\Questions\Http\LinkedMediaController;
 use App\Modules\Questions\Http\QuestionController;
 use App\Modules\Questions\Http\QuizController;
 use App\Modules\Questions\Http\ReadingController;
 use App\Modules\Questions\Http\ReviewController;
 use App\Modules\Questions\Http\SampleController;
+use App\Modules\Questions\Http\StyleController;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Request;
@@ -79,6 +84,7 @@ final class QuestionsServiceProvider extends ServiceProvider
         $this->app->bind(GroupFigures::class, ReadGroupFigures::class);
         $this->app->bind(QuizResults::class, ReadQuizResults::class);
         $this->app->bind(QuestionStats::class, ReadQuestionStats::class);
+        $this->app->bind(QuestionStyles::class, OwnStyles::class);
         $this->app->bind(Scenes::class, LookOnlyScenes::class);
         $this->app->bind(RemoteQuestions::class, AnsweredElsewhere::class);
         $this->app->bind(WrittenQuestions::class, ReceiveWritten::class);
@@ -92,6 +98,7 @@ final class QuestionsServiceProvider extends ServiceProvider
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
             $schedule->job(new CloseQuizzes)->everyFifteenSeconds();
             $schedule->job(new TendReadings)->everyTenMinutes();
+            $schedule->job(new CheckLinks)->dailyAt('04:10');
         });
 
         // Hasta 50 archivos juntos, que se revisan y después se guardan; y mientras escribe, una por pausa
@@ -125,9 +132,18 @@ final class QuestionsServiceProvider extends ServiceProvider
 
         Route::prefix('api/v1')->middleware(['institution', 'person:STUDENT,TEACHER'])->get('recordings/{file}', [AudioController::class, 'recording'])->whereUuid('file');
         Route::prefix('api/v1')->middleware(['institution', 'person:STUDENT,TEACHER,COORDINATOR'])->post('formulas/line', FormulaController::class);
+        Route::prefix('api/v1/question-styles')->middleware('institution')->group(function (): void {
+            Route::get('/', [StyleController::class, 'index'])->middleware('person:STUDENT,TEACHER,COORDINATOR');
+            Route::middleware(['person:COORDINATOR', 'may:institution.manage'])->group(function (): void {
+                Route::post('/', [StyleController::class, 'store']);
+                Route::put('{style}', [StyleController::class, 'update'])->whereUuid('style');
+                Route::delete('{style}', [StyleController::class, 'destroy'])->whereUuid('style');
+            });
+        });
 
         Route::prefix('api/v1')->middleware(['institution', 'person:TEACHER,COORDINATOR'])->group(function (): void {
             Route::prefix('courses/{course}')->whereUuid('course')->group(function (): void {
+                Route::get('linked-media', LinkedMediaController::class);
                 Route::get('exam-topics', [ExamController::class, 'topics']);
                 Route::post('question-options', [QuestionController::class, 'options'])->middleware('may:courses.edit');
                 Route::prefix('exams/{item}')->whereUuid('item')->group(function (): void {

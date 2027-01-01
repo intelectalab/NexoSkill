@@ -16,13 +16,13 @@ final readonly class Comments
 
     public function __construct(private TenantContext $context, private Rooms $rooms) {}
 
-    /** @return array{open: bool, comments: list<array<string, mixed>>} */
+    /** @return array{open: bool, total: int, comments: list<array<string, mixed>>} */
     public function show(Room $room, ?string $postId = null): array
     {
         $rows = $this->of($room, $postId)->orderByDesc('created_at')->orderByDesc('id')->limit(self::MOST)->get()->reverse();
         $authors = $this->rooms->authors($rows->pluck('author_id')->all());
 
-        return ['open' => $room->staff || ! $room->closed, 'comments' => array_values($rows->map(fn (stdClass $c): array => [
+        return ['open' => $room->staff || ! $room->closed, 'total' => $rows->count() < self::MOST ? $rows->count() : $this->of($room, $postId)->count(), 'comments' => array_values($rows->map(fn (stdClass $c): array => [
             'id' => $c->id, 'body' => $c->body, 'at' => $c->created_at, 'author' => $authors[$c->author_id] ?? null, 'can_delete' => $room->staff || $c->author_id === $room->personId,
         ])->all())];
     }

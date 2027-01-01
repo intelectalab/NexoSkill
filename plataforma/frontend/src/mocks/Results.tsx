@@ -11,11 +11,13 @@ import { useLoad } from '../ui/useLoad';
 import { mocks, type Results as Data } from './api';
 import { Back } from './Back';
 import { score, texts } from './texts';
+import { useSay } from '../template';
 
 const t = texts.results;
 
 /** Cómo le fue a cada alumno, para quien armó el simulacro. */
 export function Results({ course, id }: { course: string; id: string }) {
+  const say = useSay();
   const [data, error] = useLoad((signal) => mocks.results(id, signal), id);
   return (
     <section className="grid gap-6">
@@ -26,10 +28,10 @@ export function Results({ course, id }: { course: string; id: string }) {
             <header className="flex flex-wrap items-start justify-between gap-4">
               <div className="min-w-0">
                 <h2 className="text-2xl font-bold break-words">{r.title}</h2>
-                <p className="text-muted">{t.about}</p>
+                <p className="text-muted">{say(t.about)}</p>
               </div>
               {r.students.length > 0 && (
-                <Button look="plain" onClick={() => download(t.file, sheet(r))}>
+                <Button look="plain" onClick={() => download(t.file, sheet(r, say))}>
                   <Download aria-hidden="true" className="-ml-1 inline size-5" /> {t.export}
                 </Button>
               )}
@@ -42,9 +44,9 @@ export function Results({ course, id }: { course: string; id: string }) {
   );
 }
 
-const sheet = (r: Data) =>
+const sheet = (r: Data, say: (text: string) => string) =>
   csv([
-    [t.place, t.student, t.score, ...r.areas.map(t.rightIn), t.minutes],
+    [t.place, say(t.student), t.score, ...r.areas.map(t.rightIn), t.minutes],
     ...r.students.map((s) => [
       String(s.place),
       s.name,
@@ -55,6 +57,7 @@ const sheet = (r: Data) =>
   ]);
 
 function Report({ data: r }: { data: Data }) {
+  const say = useSay();
   const points = r.students.map((s) => s.points);
   const { pass } = r;
   const tiles = [
@@ -108,12 +111,12 @@ function Report({ data: r }: { data: Data }) {
         )}
       </div>
       <section className={card}>
-        <h2 className="text-xl font-bold">{t.table}</h2>
-        <div className="-mx-2 overflow-x-auto" tabIndex={0} role="region" aria-label={t.table}>
+        <h2 className="text-xl font-bold">{say(t.table)}</h2>
+        <div className="-mx-2 overflow-x-auto" tabIndex={0} role="region" aria-label={say(t.table)}>
           <table className="w-full text-left">
             <thead>
               <tr>
-                {[t.place, t.student, t.score, ...r.areas, t.minutes].map((name, i) => (
+                {[t.place, say(t.student), t.score, ...r.areas, t.minutes].map((name, i) => (
                   <th key={i} scope="col" className={`${cell} ${i > 2 ? 'min-w-28' : ''}`}>
                     {name}
                   </th>

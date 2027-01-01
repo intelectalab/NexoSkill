@@ -27,6 +27,11 @@ final readonly class GuestLinks
 
     public function __construct(private TenantContext $context, private CourseDirectory $courses, private AuditLog $audit, private Plan $plan) {}
 
+    public function count(?string $courseId): int
+    {
+        return DB::table('guest_links')->when($courseId !== null, fn ($q) => $q->where('course_id', $courseId))->count();
+    }
+
     /** @return list<array<string, mixed>> del más nuevo al más antiguo */
     public function all(?string $courseId): array
     {

@@ -184,3 +184,14 @@ it('la página solo se deja poner en un marco de ese Moodle', function (): void 
         $made && unlink($file);
     }
 });
+
+it('en la retroalimentación, un audio subido queda como su nombre y los videos de YouTube y Vimeo se pueden ver', function (): void {
+    ($this->as)('docente');
+    $audio = $this->school->file(School::db()->table('users')->where('tenant_id', $this->school->tenant)->where('email', 'docente@ejemplo.test')->value('id'), 'text');
+    $this->question = ($this->write)('single', ['explanation' => "Oye.\n\n[[audio:$audio|voz.mp3]]\n\n[[video:https://youtu.be/abcdefghijk]]"]);
+    $this->school->call('DELETE', '/session');
+    $result = ($this->frame)(($this->pass)(['m' => 'review', 's' => 1]), 'frame/review', ['response' => ($this->right)()])->assertOk()->json('data');
+    expect($result['explanation'])->toBe("Oye.\n\nvoz.mp3 (se ve en NexoSkill)\n\n[[video:https://youtu.be/abcdefghijk]]");
+    $csp = (string) $this->get("$this->home/api/v1/qtype/page?site=$this->key")->headers->get('Content-Security-Policy');
+    expect($csp === '' || (str_contains($csp, 'frame-src https://www.youtube.com') && str_contains($csp, 'https://player.vimeo.com')))->toBeTrue();
+});

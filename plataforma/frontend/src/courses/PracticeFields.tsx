@@ -6,6 +6,7 @@ import { Select } from '../ui/Select';
 import { useLoad } from '../ui/useLoad';
 import { courses } from './api';
 import { texts } from './texts';
+import { useSay } from '../template';
 
 const t = texts.practice;
 
@@ -26,6 +27,7 @@ export function PracticeFields({
   onChange: (next: PracticeChoice) => void;
   errors: Record<string, string>;
 }) {
+  const say = useSay();
   const [found, error] = useLoad((signal) => courses.practiceTopics(courseId, signal), courseId);
   if (found === null)
     return error ? <Notice>{error}</Notice> : <p role="status">{texts.loading}</p>;
@@ -68,7 +70,7 @@ export function PracticeFields({
         }
         error={errors.level}
       />
-      <p className="text-muted">{t.hint}</p>
+      <p className="text-muted">{say(t.hint)}</p>
       {left}
     </div>
   );

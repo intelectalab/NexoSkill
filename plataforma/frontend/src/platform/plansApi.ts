@@ -107,6 +107,8 @@ export interface OneClient {
     by: string;
   }[];
   payments: ClientPayment[];
+  /** Cuántos hay, aunque lleguen los últimos. */
+  payments_total?: number;
 }
 export interface Money {
   monthly: number;
@@ -115,6 +117,8 @@ export interface Money {
   overdue: number;
   late: Client[];
   payments: ClientPayment[];
+  /** Cuántos hay, aunque lleguen los últimos. */
+  payments_total?: number;
 }
 export interface PaymentInput {
   kind: 'RENEW' | 'UPGRADE';

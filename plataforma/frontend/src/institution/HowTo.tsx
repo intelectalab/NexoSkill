@@ -10,6 +10,7 @@ function Steps({ guide }: { guide: HowTo }) {
   const say = useSay();
   return (
     <div className="grid gap-4">
+      {guide.what && <p>{say(guide.what)}</p>}
       <ol className="grid gap-3">
         {guide.steps.map((step, i) => (
           <li key={step} className="flex gap-3">
@@ -26,6 +27,16 @@ function Steps({ guide }: { guide: HowTo }) {
       <p className="bg-soft rounded-xl px-4 py-3">
         <strong>{t.example}:</strong> {say(guide.example)}
       </p>
+      {guide.notes && (
+        <div className="grid gap-1">
+          <h3 className="font-bold">{t.notes}</h3>
+          <ul className="list-disc space-y-1 pl-6">
+            {guide.notes.map((note) => (
+              <li key={note}>{say(note)}</li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

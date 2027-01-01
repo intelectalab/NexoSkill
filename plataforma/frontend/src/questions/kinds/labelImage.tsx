@@ -1,20 +1,25 @@
 import { Tags } from 'lucide-react';
 
 import { type Image, sampleImage } from '../images';
+import { SaidField } from '../media/SaidField';
 import { Picture } from '../Picture';
+import { SoundSwitch } from '../sounding';
 import { work } from '../workTexts';
 import { Pool, Slot } from './chips';
 import { type Chip, define, textOf } from './define';
 import { Spares } from './procedure';
+import { SoundCheck } from './soundCheck';
 import { SpotsForm } from './spots';
 import { useChips } from './useChips';
+import { PieceNote, usePieces } from './usePieces';
 
 const t = work.label;
 
 interface Content {
   image: Image | null;
-  spots: { name: string; x: number; y: number }[];
+  spots: { name: string; x: number; y: number; feedback?: string }[];
   extras: string[];
+  sound?: boolean;
 }
 interface Labels {
   labels: Record<string, string>;
@@ -23,13 +28,19 @@ const at = (name: string, x: number, y: number) => ({ name, x, y });
 
 export const labelImage = define<
   Content,
-  { image: Image; points: { id: string; x: number; y: number }[]; labels: Chip[] },
+  {
+    image: Image;
+    points: { id: string; x: number; y: number }[];
+    labels: Chip[];
+    silent?: true;
+  },
   Labels,
   Labels
 >({
   name: 'Rotular un diagrama',
-  detail: 'Llevar cada nombre a su punto en la imagen',
+  detail: 'Una foto, sus puntos y el nombre que va en cada uno',
   icon: Tags,
+  sounds: true,
   empty: { image: null, spots: [], extras: [] },
   stemHint: 'Por ejemplo: «Pon su nombre a cada parte de la máquina».',
   sample: {
@@ -51,13 +62,32 @@ export const labelImage = define<
   },
   Form: ({ value, onChange, errors }) => (
     <>
+      <p className="text-muted">{t.other}</p>
       <SpotsForm
         sized={false}
         value={{ image: value.image, spots: value.spots.map((s) => ({ ...s, r: 7 })) }}
         onChange={({ image, spots }) =>
-          onChange({ ...value, image, spots: spots.map(({ name, x, y }) => ({ name, x, y })) })
+          onChange({
+            ...value,
+            image,
+            spots: spots.map(({ name, x, y, feedback }) => ({
+              name,
+              x,
+              y,
+              ...(feedback && { feedback }),
+            })),
+          })
         }
         errors={errors}
+        below={(row, set, i) => (
+          <SaidField
+            label={t.feedback}
+            hint={t.feedbackHint}
+            value={row.feedback ?? ''}
+            onChange={(feedback) => set({ feedback })}
+            error={errors[`spots.${String(i)}.feedback`]}
+          />
+        )}
       />
       <Spares
         label={t.extras}
@@ -70,13 +100,30 @@ export const labelImage = define<
         onChange={(extras) => onChange({ ...value, extras })}
         errors={errors}
       />
+      <SoundCheck value={value.sound} onChange={(sound) => onChange({ ...value, sound })} />
     </>
   ),
-  Answer: function Answer({ prompt: { image, points, labels }, value, onChange, disabled }) {
+  Answer: function Answer({
+    prompt: { image, points, labels, silent },
+    value,
+    onChange,
+    disabled,
+  }) {
     const placed = value?.labels ?? {};
-    const chips = useChips(placed, (next) => onChange({ labels: next }));
+    const { told, place, clear } = usePieces(silent);
+    const chips = useChips(placed, (next) => {
+      onChange({ labels: next });
+      const put = Object.entries(next).find(([point, label]) => placed[point] !== label);
+      if (put) place(put[1], put[0]);
+      else clear();
+    });
     return (
       <div className="grid gap-4">
+        {!disabled && !silent && (
+          <div className="flex">
+            <SoundSwitch />
+          </div>
+        )}
         <Picture image={image}>
           {/* Lo mismo que la lista de abajo, para arrastrar o tocar sobre la imagen. El teclado usa la lista */}
           {points.map((p, i) => (
@@ -104,6 +151,7 @@ export const labelImage = define<
             </button>
           ))}
         </Picture>
+        {!disabled && <PieceNote told={told} name={textOf(labels, told?.piece)} />}
         <Pool chips={chips} all={labels} used={Object.values(placed)} disabled={disabled} />
         <ol className="grid gap-2 sm:grid-cols-2">
           {points.map((p, i) => (

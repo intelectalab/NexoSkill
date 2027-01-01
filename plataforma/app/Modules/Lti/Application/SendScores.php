@@ -7,6 +7,7 @@ namespace App\Modules\Lti\Application;
 use App\Modules\Assessment\Application\Contracts\CourseResults;
 use App\Shared\Security\OutsideWeb;
 use App\Shared\Tenancy\TenantContext;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -69,6 +70,17 @@ final readonly class SendScores
         }
     }
 
+    public function countLog(string $platformId): int
+    {
+        return $this->logged($platformId)->count();
+    }
+
+    private function logged(string $platformId): Builder
+    {
+        return DB::table('lti_seats as s')->join('lti_links as l', 'l.id', '=', 's.link_id')->where('l.platform_id', $platformId)
+            ->where(fn ($q) => $q->whereNotNull('s.sent_at')->orWhereNotNull('s.next_try_at')->orWhereNotNull('s.problem'));
+    }
+
     /**
      * Lo que se envió o espera, lo más reciente primero.
      *
@@ -76,8 +88,7 @@ final readonly class SendScores
      */
     public function log(string $platformId): array
     {
-        $rows = DB::table('lti_seats as s')->join('lti_links as l', 'l.id', '=', 's.link_id')->join('users as u', 'u.id', '=', 's.user_id')->where('l.platform_id', $platformId)
-            ->where(fn ($q) => $q->whereNotNull('s.sent_at')->orWhereNotNull('s.next_try_at')->orWhereNotNull('s.problem'))->orderByRaw('(s.problem is not null) desc, greatest(s.sent_at, s.created_at) desc')->limit(50)
+        $rows = $this->logged($platformId)->join('users as u', 'u.id', '=', 's.user_id')->orderByRaw('(s.problem is not null) desc, greatest(s.sent_at, s.created_at) desc')->limit(50)
             ->get(['s.id', 's.sent_percent', 's.sent_state', 's.sent_at', 's.next_try_at', 's.problem', 's.tries', 'l.course_id', 'l.item_id', DB::raw("trim(u.first_name || ' ' || u.last_name) as person")]);
         $names = [];
         foreach ($rows->pluck('course_id')->unique() as $course) {

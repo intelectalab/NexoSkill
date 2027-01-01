@@ -8,6 +8,7 @@ use App\Modules\Assessment\Application\Contracts\GradedItems;
 use App\Modules\Assessment\Domain\Rubric;
 use App\Modules\Files\Application\Contracts\FileCatalog;
 use App\Modules\Questions\Application\Contracts\QuestionCatalog;
+use App\Modules\Questions\Application\Contracts\QuestionStyles;
 use App\Modules\Questions\Application\Contracts\QuizResults;
 use App\Shared\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
@@ -30,7 +31,7 @@ final readonly class ItemSettings implements GradedItems
     /** Los exámenes que se guardaron antes de tener estas opciones siguen igual. */
     private const array RULES = ['behaviour' => 'DEFERRED', 'per_page' => 1, 'sequential' => false, 'expired' => 'SUBMIT', 'grace' => null, 'delay' => 0, 'wrong_penalty' => 0, 'partial' => true, 'bands' => [], 'picks' => [], 'layout' => 'AUTO', 'style' => 'PLAIN', 'question_seconds' => null];
 
-    public function __construct(private TenantContext $context, private QuestionCatalog $questions, private QuizResults $results, private FileCatalog $files) {}
+    public function __construct(private TenantContext $context, private QuestionCatalog $questions, private QuizResults $results, private FileCatalog $files, private QuestionStyles $styles) {}
 
     public function load(string $courseId, array $ids): array
     {
@@ -156,7 +157,7 @@ final readonly class ItemSettings implements GradedItems
             'per_page' => ['required', 'integer', 'between:0,50'],
             'sequential' => ['boolean'],
             'layout' => ['required', 'in:AUTO,TILES,GRID,LIST'],
-            'style' => ['required', 'in:PLAIN,VIVID,INTENSE'],
+            'style' => ['required', 'string'],
             'question_seconds' => ['nullable', 'integer', 'between:5,3600'],
             'expired' => ['required', 'in:SUBMIT,GRACE,DISCARD'],
             'grace' => ['required_if:expired,GRACE', 'nullable', 'integer', 'between:1,60'],
@@ -224,6 +225,7 @@ final readonly class ItemSettings implements GradedItems
         if ($clean['expired'] !== 'SUBMIT' && ($clean['minutes'] ?? null) === null) {
             throw ValidationException::withMessages(['graded.minutes' => 'Pon cuánto dura: lo que elegiste pasa al acabarse el tiempo.']);
         }
+        $clean['style'] = $this->styles->settle($clean['style'], 'graded.style');
         $networks = $this->networks(array_values($clean['networks'] ?? []));
         /** @var list<array{id: string, points: int|float|string}> $questions */
         $questions = array_values($clean['questions']);

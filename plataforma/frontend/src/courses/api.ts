@@ -1,3 +1,4 @@
+import type { Area } from './areas';
 import type { Block } from '../agenda/schedule';
 import type { FileInfo } from '../files';
 import type { QuizSettings, TaskSettings } from '../grades/api';
@@ -10,6 +11,7 @@ import type { Layout, Style } from '../questions/presentation';
 import type { Picked } from '../questions/QuestionPicker';
 import type { ScormSettings } from '../scorm/api';
 import type { ExternalSettings } from '../tools/api';
+import { listed } from '../ui/listed';
 
 export type ItemType =
   | 'LABEL'
@@ -228,6 +230,8 @@ export interface Draft {
   ways?: ('SELF' | 'KEY')[];
   /** Se vende por módulos y estas cuotas todavía no abren ninguno. */
   empty_parts?: number[];
+  /** Qué pago abre cada módulo. Null: no se cobra por módulos. Sin montos. */
+  keys?: PayKeys | null;
   /** Se publica solo en ese momento. */
   publish_at?: string | null;
   /** Lo que los alumnos todavía no ven, y por qué. */
@@ -329,9 +333,17 @@ export interface LinkPreview {
 export interface Category {
   id: string;
   name: string;
+  /** «Ciencias › Química». */
+  path?: string;
+  /** La que la contiene. Hay un solo nivel. */
+  parent?: string | null;
   drawing: string | null;
+  /** Solo los suyos, sin los de las que tiene dentro. */
   courses: number;
 }
+
+/** Una categoría que se llama casi igual que la que se quiere crear. */
+export type AlikeName = Pick<Category, 'id' | 'name' | 'courses'> & { path: string };
 
 export interface Group {
   id: string;
@@ -367,8 +379,19 @@ export type Lock =
       company: boolean;
       /** Qué cuota lo abre: 0 es el pago inicial. */
       part?: number | null;
-      /** Ya la pagó: el curso lleva su ritmo y espera a su fecha. */
+      /** Ya la pagó: el curso lleva su ritmo y espera su momento. */
       paid?: boolean;
+      /** Cuánto es, y la orden que se paga ahora. Null: no la paga quien estudia, o no se le muestran montos. */
+      amount?: string | null;
+      order?: string | null;
+      /** Se puede pagar en línea. */
+      online?: boolean;
+      /** Ya avisó que pagó. */
+      review?: boolean;
+      /** Qué más hace falta, además de pagarla. any: lo que ocurra primero. */
+      needs?: { item: string | null; on: string | null; any: boolean } | null;
+      /** Lo que además pide el docente para abrirlo. */
+      also?: { any: boolean; missing: Missing[] } | null;
     }
   /** Le falta algo de lo que se pide para abrirlo: todo, o cualquiera. */
   | { reason: 'CONDITIONS'; any: boolean; missing: Missing[] }
@@ -530,12 +553,20 @@ export interface Participant extends Person {
   /** Está sin haber comprado. Solo lo recibe quien lleva las ventas. */
   no_order?: boolean;
 }
+/** part: 0 es el pago inicial; null, ninguno. free: sin costo. paid: cuántas personas ya lo pagaron. */
+export interface PayKeys {
+  parts: number;
+  modules: Record<string, { part: number | null; free: boolean; paid: number }>;
+}
 /** El curso se paga por partes: quien entra a mano lo tiene todo abierto. */
 export type InParts = 'MODULES' | 'PARTS' | null;
 /** Cómo paga quien se matricula a mano en un curso por módulos. Vacío: no se elige, y se cobra por módulos. */
 export interface Paying {
-  charge?: 'MODULES' | 'PAID' | 'FREE';
+  /** UNTIL: ya pagó los primeros `paid` pagos, contando el inicial. */
+  charge?: 'MODULES' | 'UNTIL' | 'PAID' | 'FREE';
   method?: string;
+  paid?: number;
+  receipt?: string;
 }
 
 export interface AddResult {
@@ -550,10 +581,25 @@ const draft = (r: Data<Draft>) => r.data;
 export const categories = {
   list: (signal: AbortSignal) =>
     request<Data<Category[]>>('GET', '/course-categories', { signal }).then(data),
-  save: (id: string | null, body: { name: string; drawing: string | null }) =>
-    request<Data<Category[]>>(id ? 'PUT' : 'POST', `/course-categories${id ? `/${id}` : ''}`, {
-      body,
-    }).then(data),
+  /** `sure`: crearla aunque se parezca a otra. `name`: cómo quedó escrita. */
+  save: (
+    id: string | null,
+    body: { name: string; drawing: string | null; parent?: string | null; sure?: boolean },
+  ) =>
+    request<Data<Category[]> & { name?: string }>(
+      id ? 'PUT' : 'POST',
+      `/course-categories${id ? `/${id}` : ''}`,
+      { body },
+    ),
+  /** Cuánto de cada cosa apunta a ella. */
+  uses: (id: string, signal: AbortSignal) =>
+    request<Data<Record<string, number>>>('GET', `/course-categories/${id}/uses`, { signal }).then(
+      data,
+    ),
+  merge: (id: string, into: string) =>
+    request<Data<Category[]>>('POST', `/course-categories/${id}/merge`, { body: { into } }).then(
+      data,
+    ),
   order: (ids: string[]) =>
     request<Data<Category[]>>('PUT', '/course-categories/order', { body: { ids } }).then(data),
   remove: (id: string) =>
@@ -562,8 +608,19 @@ export const categories = {
 
 export const courses = {
   /** Para elegir uno. Los archivados solo están en su lista. */
-  list: (q: string, signal: AbortSignal) =>
-    courses.cards(q, signal).then((r) => r.data.filter((c) => !c.archived)),
+  list: async (q: string, signal: AbortSignal) =>
+    (await courses.every(q, signal)).data.filter((c) => !c.archived),
+  /** Todos, aunque hagan falta varias vueltas: quien elige uno tiene que poder encontrarlo. */
+  every: async (q: string, signal: AbortSignal) => {
+    const first = await courses.cards(q, signal);
+    const all = [...first.data];
+    for (let page = 2; all.length < (first.total ?? 0); page++) {
+      const { data: next } = await courses.cards(q, signal, { page });
+      if (next.length === 0) break;
+      all.push(...next);
+    }
+    return { ...first, data: all };
+  },
   /** `total`: cuántos hay, aunque no quepan todos en la respuesta. */
   cards: (
     q: string,
@@ -572,18 +629,50 @@ export const courses = {
       templates = false,
       limit,
       except,
-    }: { templates?: boolean; limit?: number; except?: string } = {},
+      templatesFirst = false,
+      state = '',
+      category = '',
+      page = 1,
+    }: {
+      templates?: boolean;
+      limit?: number;
+      except?: string;
+      templatesFirst?: boolean;
+      /** OPEN: los que no terminaron. */
+      state?: string;
+      category?: string;
+      page?: number;
+    } = {},
   ) =>
-    request<Data<CourseSummary[]> & { categories?: string[]; total?: number }>(
+    request<
+      Data<CourseSummary[]> & {
+        categories?: string[];
+        areas?: Area[];
+        total?: number;
+        /** Tiene alguno, aunque este filtro no muestre ninguno. */
+        any?: boolean;
+      }
+    >(
       'GET',
       `/courses?${new URLSearchParams({
         q,
         ...(templates ? { templates: '1' } : {}),
+        ...(templatesFirst ? { templates_first: '1' } : {}),
+        ...(state ? { state } : {}),
+        ...(category ? { category } : {}),
+        ...(page > 1 ? { page: String(page) } : {}),
         ...(limit ? { limit: String(limit) } : {}),
         ...(except ? { except } : {}),
       }).toString()}`,
       { signal },
     ),
+  /** `free`: uno parecido que nadie usa, si ese ya está tomado. */
+  code: (code: string, except: string | undefined, signal: AbortSignal) =>
+    request<Data<{ taken: boolean; free: string | null }>>(
+      'GET',
+      `/course-code?${new URLSearchParams({ code, ...(except ? { except } : {}) }).toString()}`,
+      { signal },
+    ).then(data),
   /** Empezar desde otro: todo menos sus alumnos, sus entregas y sus notas. */
   copy: (
     id: string,
@@ -650,6 +739,8 @@ export const courses = {
   ) => request<Data<Draft>>('POST', `/courses/${id}/bring`, { body: { from, places } }).then(draft),
   hideSection: (id: string, hidden: boolean) =>
     request<Data<Draft>>('PUT', `/sections/${id}/visibility`, { body: { hidden } }).then(draft),
+  setPayment: (id: string, body: { part: number; free: boolean }) =>
+    request<Data<Draft>>('PUT', `/sections/${id}/payment`, { body }).then(draft),
   setConditions: (id: string, conditions: Conditions | null) =>
     request<Data<Draft>>('PUT', `/sections/${id}/conditions`, { body: { conditions } }).then(draft),
   /** Todo junto o nada. `shown`: si los alumnos ya lo ven. */
@@ -752,13 +843,11 @@ export const courses = {
   unlinkGroup: (id: string, group: string) =>
     request<undefined>('DELETE', `/courses/${id}/groups/${group}`),
   people: (role: 'STUDENT' | 'TEACHER', q: string, signal: AbortSignal) =>
-    request<Data<Person[]>>(
+    request<Data<Person[]> & { total?: number }>(
       'GET',
       `/course-people?${new URLSearchParams({ role, q }).toString()}`,
-      {
-        signal,
-      },
-    ).then(data),
+      { signal },
+    ).then(listed),
 };
 
 export const groups = {

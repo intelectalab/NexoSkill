@@ -9,6 +9,7 @@ use App\Modules\Questions\Application\Contracts\LiveBank;
 use App\Modules\Questions\Domain\Variants;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use stdClass;
@@ -116,6 +117,40 @@ final readonly class RunLive implements LiveBank
 
         /** @var list<string> */
         return Arr::shuffle(array_keys($taken));
+    }
+
+    public function chosen(string $courseId, array $questionIds, bool $mine = false): array
+    {
+        if ($questionIds === []) {
+            return [];
+        }
+        $questions = DB::table('questions as q');
+        $rows = ($mine ? $this->banks->withoutTheirExams($questions) : $questions)->join('skills as t', 't.id', '=', 'q.skill_id')->join('question_banks as b', 'b.id', '=', 't.bank_id')
+            // Lo que se escribió para una partida se queda en borrador: vale su última versión
+            ->join('question_versions as v', fn (JoinClause $j) => $j->on('v.question_id', '=', 'q.id')->whereRaw('v.id = coalesce(q.current_version_id, (select x.id from question_versions x where x.tenant_id = q.tenant_id and x.question_id = q.id order by x.version_number desc limit 1))'))
+            ->whereIn('q.id', $questionIds)->where('q.status', '<>', 'ARCHIVED')->whereIn('v.kind', self::KINDS)
+            ->where(fn (Builder $w) => $w->whereNull('b.course_id')->orWhere('b.course_id', $courseId))
+            ->get(['q.id', 'v.id as version', 'v.kind', DB::raw("case when v.kind = 'tf' then coalesce(v.prompt_json->'statements'->0->>'text', v.prompt_json->>'stem') else v.prompt_json->>'stem' end as stem")])->keyBy('id');
+        $found = [];
+        foreach ($questionIds as $id) {
+            $q = $rows[$id] ?? null;
+            $q === null || $found[$id] = ['version' => (string) $q->version, 'kind' => (string) $q->kind, 'stem' => (string) $q->stem];
+        }
+
+        return $found;
+    }
+
+    public function questionsOf(array $versionIds): array
+    {
+        $of = DB::table('question_versions')->whereIn('id', $versionIds)->pluck('question_id', 'id')->all();
+
+        /** @var list<string> */
+        return array_values(array_filter(array_map(fn (string $id): ?string => $of[$id] ?? null, $versionIds)));
+    }
+
+    public function freeze(array $versionIds): void
+    {
+        DB::table('question_versions')->whereIn('id', $versionIds)->where('is_frozen', false)->update(['is_frozen' => true]);
     }
 
     public function show(string $versionId, int $seed, string $personId): array

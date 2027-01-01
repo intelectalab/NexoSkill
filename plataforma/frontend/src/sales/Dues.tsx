@@ -1,27 +1,34 @@
 import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { briefDay, day, dayOf } from '../dates';
 import { Tag } from '../participation/common';
 import { useMay } from '../permissions';
 import { Pager, Tabs } from '../support/Tabs';
 import { Button } from '../ui/Button';
+import { type Column, DataTable } from '../ui/DataTable';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
 import { Link } from '../ui/Link';
+import { ListBar } from '../ui/ListBar';
+import { texts as listTexts } from '../ui/listTexts';
 import { Loaded } from '../ui/Loaded';
+import { MoreFilters } from '../ui/MoreFilters';
 import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
 import { TextArea } from '../ui/TextArea';
+import { useColumns } from '../ui/useColumns';
+import { useKeptFilters } from '../ui/useKeptFilters';
+import { useLater } from '../ui/useLater';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
+import { wantedOf } from '../ui/wantedOf';
 import { type Due, type DueFilter, money, sales } from './api';
 import { texts } from './moduleTexts';
 import { byHandHere, texts as common } from './texts';
 
 const t = texts.dues;
-const cell = 'md:border-line md:border-b md:py-3 md:pr-4 align-middle';
 
 type Asking = { due: Due; what: 'pay' | 'change' };
 
@@ -30,28 +37,47 @@ const partOf = (due: Due) =>
     ? texts.company.charge(due.part, due.parts)
     : texts.orderPart({ kind: due.kind, part: due.part, parts: due.parts });
 
+const NONE = { course: '', who: '', from: '', to: '', min: '', max: '' };
+const UNSORTED = { by: '', down: false };
+
 /** Las cuotas por cobrar: las de cada persona y las de cada empresa. */
 export function Dues({ people }: { people: string }) {
   const [show, setShow] = useState<DueFilter>('LATE');
-  const [typed, setTyped] = useState('');
-  const [query, setQuery] = useState('');
+  const [q, setQ] = useState('');
+  const [filters, setFilters] = useKeptFilters('/ventas/cuotas', NONE);
+  const [sort, setSort] = useState(UNSORTED);
   const [page, setPage] = useState(1);
   const [version, setVersion] = useState(0);
   const [asking, setAsking] = useState<Asking | null>(null);
   const [done, setDone] = useState<string | null>(null);
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (typed.trim() === query) return;
-      setQuery(typed.trim());
-      setPage(1);
-    }, 250);
-    return () => clearTimeout(timer);
-  }, [typed, query]);
+  const reads = useMay('reports.view');
+  const columns = columnsOf(reads ? people : null);
+  const [chosen, setChosen] = useColumns(
+    'nexoskill.cuotas.columnas',
+    columns.map((c) => c.key),
+  );
+  const [options] = useLoad((signal) => sales.filters(signal), 'filters');
+  const typed = useLater(JSON.stringify([q, filters.min, filters.max]));
+  const [search = '', min = '', max = ''] = JSON.parse(typed) as string[];
+  const used = { ...filters, min, max };
+  const { course, ...hidden } = used;
+  const more = Object.values(hidden).some((v) => v !== '');
+  const narrowed = search.trim() !== '' || course !== '' || more;
+  const wanted = wantedOf({ show, q: search, ...used, sort: sort.by, down: sort.down });
   const [shown, error] = useLoad(
-    (signal) => sales.dues(show, query, page, signal).then((p) => ({ ...p, show, query })),
-    [show, query, page, version].join('|'),
+    (signal) =>
+      sales.dues(`${wantedOf({ page: String(page) })}&${wanted}`, signal).then((p) => {
+        // Se cobró la última de esta página: no se queda en una vacía
+        if (p.data.length === 0 && page > 1) setPage(p.meta.pages);
+        return { ...p, show, narrowed };
+      }),
+    [wanted, page, version].join('|'),
   );
   const again = () => setVersion((n) => n + 1);
+  const set = (change: Partial<typeof NONE>) => {
+    setFilters({ ...filters, ...change });
+    setPage(1);
+  };
 
   return (
     <>
@@ -65,60 +91,113 @@ export function Dues({ people }: { people: string }) {
       <p role="status" className={done ? 'text-ok font-semibold' : 'sr-only'}>
         {done}
       </p>
+      <Tabs
+        label={t.filter}
+        options={t.filters}
+        value={show}
+        count={undefined}
+        onChange={(next) => {
+          setShow(next);
+          setPage(1);
+        }}
+      />
       <div className="tools">
-        <Tabs
-          label={t.filter}
-          options={t.filters}
-          value={show}
-          count={undefined}
-          onChange={(next) => {
-            setShow(next);
+        <Field
+          label={t.search}
+          type="search"
+          value={q}
+          maxLength={100}
+          onChange={(e) => {
+            setQ(e.target.value);
             setPage(1);
           }}
         />
-        <div>
-          <Field
-            label={t.search}
-            type="search"
-            value={typed}
-            maxLength={100}
-            onChange={(e) => setTyped(e.target.value)}
-          />
-        </div>
+        <Select
+          label={t.columns[1] ?? ''}
+          options={{
+            '': common.list.anyCourse,
+            ...Object.fromEntries((options?.courses ?? []).map((c) => [c.id, c.title])),
+          }}
+          value={filters.course}
+          onChange={(e) => set({ course: e.target.value })}
+        />
       </div>
+      <MoreFilters used={more}>
+        <Select
+          label={t.who}
+          options={t.whos}
+          value={filters.who}
+          onChange={(e) => set({ who: e.target.value })}
+        />
+        <Field
+          label={t.from}
+          type="date"
+          value={filters.from}
+          max={filters.to || undefined}
+          onChange={(e) => set({ from: e.target.value })}
+        />
+        <Field
+          label={t.to}
+          type="date"
+          value={filters.to}
+          min={filters.from || undefined}
+          onChange={(e) => set({ to: e.target.value })}
+        />
+        <Field
+          label={t.min}
+          type="number"
+          min={0}
+          step="0.01"
+          value={filters.min}
+          onChange={(e) => set({ min: e.target.value })}
+        />
+        <Field
+          label={t.max}
+          type="number"
+          min={0}
+          step="0.01"
+          value={filters.max}
+          onChange={(e) => set({ max: e.target.value })}
+        />
+      </MoreFilters>
+      <ListBar
+        narrowed={narrowed || sort.by !== ''}
+        onClear={() => {
+          setQ('');
+          setSort(UNSORTED);
+          set(NONE);
+        }}
+        columns={{
+          options: columns.slice(1).map((c) => [c.key, c.name]),
+          chosen,
+          onChange: setChosen,
+        }}
+        excel={shown && shown.meta.total > 0 ? `/api/v1/sales/receivables/export?${wanted}` : null}
+      >
+        {shown &&
+          shown.meta.total > 0 &&
+          listTexts.count(shown.meta.total, t.one, t.many) +
+            (shown.sum ? ` · ${money(shown.sum.total)}` : '')}
+      </ListBar>
       <Loaded value={shown} error={error}>
-        {({ data, meta, rule, show: of, query: searched }) => (
+        {({ data, meta, rule, show: of, narrowed: filtered }) => (
           <>
             {data.length === 0 ? (
-              <Empty>{searched ? t.noMatch : t.empty[of]}</Empty>
+              <Empty>{filtered ? t.noMatch : t.empty[of]}</Empty>
             ) : (
-              <div className="sheeted max-md:py-2">
-                <table className="w-full text-left max-md:block">
-                  <thead className="text-muted text-[0.9375rem] max-md:sr-only">
-                    <tr>
-                      {t.columns.map((name) => (
-                        <th key={name} scope="col" className={`${cell} font-semibold`}>
-                          {name}
-                        </th>
-                      ))}
-                      <th className={cell}>
-                        <span className="sr-only">{t.what}</span>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="max-md:divide-line max-md:grid max-md:divide-y">
-                    {data.map((due) => (
-                      <Row
-                        key={due.id}
-                        due={due}
-                        people={people}
-                        onAsk={setAsking}
-                        onDone={again}
-                      />
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <DataTable
+                label={t.label}
+                rows={data}
+                columns={columns}
+                chosen={chosen}
+                sort={sort}
+                onSort={(next) => {
+                  setSort(next);
+                  setPage(1);
+                }}
+                titleOf={(due) => `${due.who}, ${partOf(due)}`}
+                actions={(due) => <Actions due={due} onAsk={setAsking} onDone={again} />}
+              />
             )}
             <Pager page={page} pages={meta.pages} onChange={setPage} />
             <p className="text-muted max-w-prose">
@@ -142,6 +221,68 @@ export function Dues({ people }: { people: string }) {
   );
 }
 
+/** `people`: dónde está la ficha de cada persona; nulo si quien mira no la puede abrir. */
+const columnsOf = (people: string | null): Column<Due>[] => [
+  {
+    key: 'who',
+    name: t.columns[0] ?? '',
+    sorts: true,
+    cell: (due) => (
+      <span className="font-bold">
+        {due.student_id && people !== null ? (
+          <Link to={`${people}/${due.student_id}`} className="text-brand-ink underline">
+            {due.who}
+          </Link>
+        ) : (
+          due.who
+        )}
+        {due.company && (
+          <span className="text-muted block text-[0.9375rem] font-normal">{t.company}</span>
+        )}
+      </span>
+    ),
+  },
+  { key: 'title', name: t.columns[1] ?? '', sorts: true, cell: (due) => due.title },
+  {
+    key: 'part',
+    name: t.columns[2] ?? '',
+    sorts: true,
+    cell: (due) => <span className="whitespace-nowrap">{partOf(due)}</span>,
+  },
+  {
+    key: 'total',
+    name: t.columns[3] ?? '',
+    sorts: true,
+    amount: true,
+    phone: true,
+    cell: (due) => <span className="font-semibold whitespace-nowrap">{money(due.total)}</span>,
+  },
+  {
+    key: 'due_on',
+    name: t.columns[4] ?? '',
+    sorts: true,
+    cell: (due) => (
+      <span className="whitespace-nowrap">
+        {due.due_on === null ? t.noDay : briefDay(due.due_on)}
+      </span>
+    ),
+  },
+  {
+    key: 'status',
+    name: t.columns[5] ?? '',
+    phone: true,
+    cell: (due) => (
+      <Tag ok={due.status === 'PAID'} warn={due.status === 'REVIEW'} bad={due.late_days > 0}>
+        {due.late_days > 0
+          ? t.lateDays(due.late_days)
+          : due.status === 'PAID' && due.paid_at
+            ? t.paidOn(day(due.paid_at))
+            : t.states[due.status]}
+      </Tag>
+    ),
+  },
+];
+
 function Figure({ name, value }: { name: string; value: string }) {
   return (
     <div className="border-line bg-surface grid gap-1.5 rounded-2xl border p-4 max-sm:last:col-span-2 sm:min-w-48">
@@ -151,18 +292,15 @@ function Figure({ name, value }: { name: string; value: string }) {
   );
 }
 
-function Row({
+function Actions({
   due,
-  people,
   onAsk,
   onDone,
 }: {
   due: Due;
-  people: string;
   onAsk: (asking: Asking) => void;
   onDone: () => void;
 }) {
-  const reads = useMay('reports.view');
   const remind = useSubmit(async () => {
     await sales.remind(due.id);
     onDone();
@@ -170,81 +308,49 @@ function Row({
   const { status, who } = due;
   const problem = remind.message ?? remind.fields.due ?? remind.fields.order;
   return (
-    <tr className="max-md:grid max-md:gap-1 max-md:py-4">
-      <th scope="row" className={`${cell} font-bold break-words`}>
-        {due.student_id && reads ? (
-          <Link
-            to={`${people}/${due.student_id}`}
-            className="text-brand-ink inline-flex min-h-11 items-center underline"
+    <>
+      {status === 'PENDING' && (
+        <>
+          <Button
+            look="plain"
+            className="px-3! whitespace-nowrap"
+            aria-label={`${t.pay}: ${who}, ${partOf(due)}`}
+            onClick={() => onAsk({ due, what: 'pay' })}
           >
-            {who}
-          </Link>
-        ) : (
-          who
-        )}
-        {due.company && (
-          <span className="text-muted block text-[0.9375rem] font-normal">{t.company}</span>
-        )}
-      </th>
-      <td className={`${cell} break-words`}>{due.title}</td>
-      <td className={`${cell} whitespace-nowrap`}>{partOf(due)}</td>
-      <td className={`${cell} font-semibold whitespace-nowrap tabular-nums`}>{money(due.total)}</td>
-      <td className={cell}>
-        <span className="text-muted md:hidden">{t.columns[4]}: </span>
-        <span className="whitespace-nowrap">{briefDay(due.due_on)}</span>
-      </td>
-      <td className={`${cell} whitespace-nowrap`}>
-        <Tag ok={status === 'PAID'} warn={status === 'REVIEW'} bad={due.late_days > 0}>
-          {due.late_days > 0
-            ? t.lateDays(due.late_days)
-            : status === 'PAID' && due.paid_at
-              ? t.paidOn(day(due.paid_at))
-              : t.states[status]}
-        </Tag>
-      </td>
-      <td className={`${cell} max-md:pt-2 md:pr-0`}>
-        <div className="flex flex-wrap gap-2 md:justify-end">
-          {status === 'PENDING' && (
-            <>
-              <Button
-                look="plain"
-                aria-label={`${t.pay}: ${who}, ${partOf(due)}`}
-                onClick={() => onAsk({ due, what: 'pay' })}
-              >
-                {t.pay}
-              </Button>
-              <Button
-                look="plain"
-                disabled={remind.busy || due.reminded}
-                aria-label={`${due.reminded ? t.reminded : t.remind}: ${who}, ${partOf(due)}`}
-                onClick={remind.run}
-              >
-                {due.reminded ? t.reminded : t.remind}
-              </Button>
-            </>
-          )}
-          {status === 'REVIEW' ? (
-            <Link
-              to="/ventas"
-              className="text-brand-ink inline-flex min-h-11 items-center font-semibold"
-            >
-              {t.seen}
-            </Link>
-          ) : (
-            (status === 'PENDING' || due.can_drop) && (
-              <Button
-                look="plain"
-                aria-label={`${status === 'PAID' ? t.dropPaid : t.change}: ${who}, ${partOf(due)}`}
-                onClick={() => onAsk({ due, what: 'change' })}
-              >
-                {status === 'PAID' ? t.dropPaid : t.change}
-              </Button>
-            )
-          )}
-        </div>
-        {problem && <p className="text-bad font-semibold">{problem}</p>}
-      </td>
-    </tr>
+            {t.pay}
+          </Button>
+          <Button
+            look="plain"
+            className="px-3! whitespace-nowrap"
+            disabled={remind.busy || due.reminded || due.due_on === null}
+            aria-label={`${due.reminded ? t.reminded : t.remind}: ${who}, ${partOf(due)}`}
+            onClick={remind.run}
+          >
+            {due.reminded ? t.reminded : t.remind}
+          </Button>
+        </>
+      )}
+      {status === 'REVIEW' ? (
+        <Link
+          to="/ventas"
+          className="text-brand-ink inline-flex min-h-11 items-center font-semibold"
+        >
+          {t.seen}
+        </Link>
+      ) : (
+        (status === 'PENDING' || due.can_drop) && (
+          <Button
+            look="plain"
+            className="px-3! whitespace-nowrap"
+            aria-label={`${status === 'PAID' ? t.dropPaid : t.change}: ${who}, ${partOf(due)}`}
+            onClick={() => onAsk({ due, what: 'change' })}
+          >
+            {status === 'PAID' ? t.dropPaid : t.change}
+          </Button>
+        )
+      )}
+      {problem && <span className="text-bad w-full font-semibold">{problem}</span>}
+    </>
   );
 }
 

@@ -22,6 +22,7 @@ import { QuestionInput } from './QuestionInput';
 import { asked, isEmpty, pagesOf } from './surveyFlow';
 import { QuestionResults, Results } from './SurveyResults';
 import { texts } from './texts';
+import { useSay } from '../template';
 
 const t = texts.survey;
 
@@ -94,6 +95,7 @@ export function Answer({
   > & { change?: boolean };
   onSent?: (next: SurveyState) => void;
 }) {
+  const say = useSay();
   const [answers, setAnswers] = useState<Record<string, SurveyAnswer>>(survey.mine ?? {});
   const [step, setStep] = useState(0);
   const [missing, setMissing] = useState<string[]>([]);
@@ -178,7 +180,7 @@ export function Answer({
         {at === 0 && survey.text && <RichText text={survey.text} />}
         {at === 0 && (
           <p className="bg-soft rounded-xl px-4 py-3">
-            {survey.anonymous ? t.anonymous : t.named}{' '}
+            {say(survey.anonymous ? t.anonymous : t.named)}{' '}
             {(survey.change ?? survey.can_change) ? t.until : t.once}
           </p>
         )}

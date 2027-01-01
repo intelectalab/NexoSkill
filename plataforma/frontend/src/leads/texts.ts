@@ -99,7 +99,7 @@ export const texts = {
   crm: 'Ventas',
   add: 'Nuevo interesado',
   import: 'Importar',
-  export: 'Exportar',
+  export: 'Descargar para Excel',
   editStages: 'Editar etapas',
   summary: {
     today: 'Por atender hoy',
@@ -157,6 +157,8 @@ export const texts = {
     clear: 'Limpiar',
   },
   empty: 'Todavía no hay interesados. Agrega uno o tráelos de un Excel.',
+  one: 'interesado',
+  many: 'interesados',
   notFound: 'Nadie coincide con esos filtros.',
   board: {
     label: 'Etapas',
@@ -206,7 +208,7 @@ export const texts = {
     tag: 'Etiquetar',
     stage: 'Cambiar etapa',
     mail: 'Escribir',
-    export: 'Exportar',
+    export: 'Descargar para Excel',
     done: (n: number, skipped: number) =>
       `${n === 1 ? 'Listo: 1 interesado.' : `Listo: ${String(n)} interesados.`}${
         skipped === 0

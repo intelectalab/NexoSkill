@@ -171,7 +171,7 @@ final readonly class Subscriptions
     public function page(string $status, string $search): array
     {
         $page = DB::table('sales_subscriptions')->where('status', $status)->when($status === 'ENDED', fn (Builder $q) => $q->where('months', '>', 0)->orderByDesc('ended_at'), fn (Builder $q) => $q->orderBy('renews_on')->orderBy('created_at'))
-            ->when($search !== '', fn (Builder $q) => $q->whereIn('student_id', array_column($this->people->search($search, limit: 200), 'id')))->orderBy('id')->paginate(25);
+            ->when($search !== '', fn (Builder $q) => $this->people->named($q, 'sales_subscriptions.student_id', $search))->orderBy('id')->paginate(25);
         $rows = $page->items();
         $people = $this->people->describe(array_values(array_unique(array_column($rows, 'student_id'))));
         $chosen = $this->chosen(array_column($rows, 'id'));

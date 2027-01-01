@@ -172,6 +172,7 @@ export const criticalOrder = define<
                 {row.critical && (
                   <Field
                     label={s.why}
+                    hint={s.whyHint}
                     value={row.why}
                     maxLength={500}
                     onChange={(e) => set({ why: e.target.value })}
@@ -419,6 +420,7 @@ export const priorityOrder = define<Cases, { items: Chip[] }, Sequence, Sequence
                 />
                 <Field
                   label={c.why}
+                  hint={c.whyHint}
                   value={row.why}
                   maxLength={500}
                   onChange={(e) => set({ why: e.target.value })}

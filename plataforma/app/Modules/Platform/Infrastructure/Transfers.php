@@ -81,7 +81,7 @@ final readonly class Transfers implements TransferBook
     private function list(callable $which): array
     {
         return array_values($which($this->db()->table('content_transfers as x')->join('tenants as a', 'a.id', '=', 'x.from_tenant')->join('tenants as b', 'b.id', '=', 'x.to_tenant')
-            ->join('users as u', fn ($j) => $j->on('u.id', '=', 'x.teacher_id')->on('u.tenant_id', '=', 'x.to_tenant')))->orderByDesc('x.created_at')->limit(50)
+            ->join('users as u', fn ($j) => $j->on('u.id', '=', 'x.teacher_id')->on('u.tenant_id', '=', 'x.to_tenant')))->orderByDesc('x.created_at')
             ->get(['x.*', 'a.name as from_name', 'b.name as to_name', DB::raw("u.first_name || ' ' || u.last_name as teacher")])
             ->map(fn (stdClass $x): array => ['id' => (string) $x->id, 'from' => (string) $x->from_name, 'to' => (string) $x->to_name, 'teacher' => trim($x->teacher), 'teacher_id' => (string) $x->teacher_id, 'status' => (string) $x->status,
                 'items' => json_decode($x->items_json, true, flags: JSON_THROW_ON_ERROR), 'report' => $x->report_json === null ? null : json_decode($x->report_json, true, flags: JSON_THROW_ON_ERROR), 'created_at' => Carbon::parse($x->created_at)->toIso8601String()])->all());

@@ -18,7 +18,7 @@ final class HelpController
 
     public function index(): JsonResponse
     {
-        return new JsonResponse(['data' => $this->query()->orderBy('position')->orderBy('title')->limit(500)->selectRaw('id, to_jsonb(roles) as roles, position, title, body, is_published, updated_at')->get()
+        return new JsonResponse(['data' => $this->query()->orderBy('position')->orderBy('title')->selectRaw('id, to_jsonb(roles) as roles, position, title, body, is_published, updated_at')->get()
             ->map(fn (\stdClass $a): array => [...(array) $a, 'roles' => json_decode((string) $a->roles, true)])->all()]);
     }
 

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Courses\Http;
 
+use App\Modules\Courses\Application\Contracts\CourseDirectory;
+use App\Modules\Courses\Application\Contracts\CourseSales;
 use App\Modules\Courses\Application\CopyContent;
 use App\Modules\Courses\Application\CourseAccess;
 use App\Modules\Courses\Application\CourseDraft;
@@ -11,6 +13,7 @@ use App\Modules\Courses\Application\LinkPreview;
 use App\Modules\Courses\Application\RepeatClass;
 use App\Modules\Courses\Application\ShareMaterial;
 use App\Modules\Courses\Domain\ItemType;
+use App\Modules\Identity\Application\Contracts\AuditTrail;
 use App\Modules\Questions\Application\Contracts\PracticeBank;
 use App\Shared\Files\UnreadableFile;
 use App\Shared\Files\WordReader;
@@ -48,6 +51,21 @@ final readonly class ContentController
         $course = $this->courseOf('course_sections', $section);
         $request->validate(['conditions' => ['present', 'nullable', 'array']]);
         $this->draft->setConditions($section, $request->input('conditions'));
+
+        return $this->respond($course);
+    }
+
+    /** Qué cuota abre el módulo, o que no tenga costo. Los montos se cambian solo en la venta. */
+    public function setPayment(Request $request, string $section, CourseSales $sales, CourseDirectory $courses, AuditTrail $audit): JsonResponse
+    {
+        $course = $this->courseOf('course_sections', $section);
+        $request->validate(['part' => ['required_unless:free,true,1', 'nullable', 'integer', 'between:0,11'], 'free' => ['required', 'boolean']], ['part.*' => 'Elige qué cuota lo abre.']);
+        DB::transaction(function () use ($request, $course, $section, $sales, $audit): void {
+            $sales->assign($course, $section, $request->integer('part'), $request->boolean('free'));
+            $audit->note($request->boolean('free') ? 'sale.module_free' : 'sale.module_part', 'course', $course, ['name' => (string) DB::table('course_sections')->where('id', $section)->value('title'), 'part' => $request->integer('part') === 0 ? 'el pago inicial' : "la cuota {$request->integer('part')}"]);
+        });
+        // Un módulo que esperaba a que un pago lo abriera ya puede aparecer
+        $courses->recheck($course);
 
         return $this->respond($course);
     }

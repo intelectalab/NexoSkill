@@ -15,6 +15,7 @@ import { Figures, Filters } from './Clients';
 import { PayForm } from './ClientForms';
 import { type Client, plansApi } from './plansApi';
 import { plansTexts } from './plansTexts';
+import { Cut } from '../ui/Cut';
 
 const t = plansTexts.money;
 
@@ -112,6 +113,7 @@ export function Money() {
               ) : (
                 found.length === 0 && <p className="text-muted">{plansTexts.noOne}</p>
               )}
+              <Cut shown={money.payments.length} total={money.payments_total} last />
               <ul className="sheet divide-line divide-y">
                 {found.map((r) => (
                   <li

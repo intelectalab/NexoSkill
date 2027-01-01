@@ -7,6 +7,7 @@ namespace App\Modules\Participation\Application;
 use App\Modules\Courses\Application\Contracts\ChildClassrooms;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Files\Application\Contracts\FileCatalog;
+use App\Modules\LiveGames\Application\Contracts\GameSetup;
 use App\Modules\LiveGames\Application\Contracts\PlayedGames;
 use App\Modules\Participation\Application\Contracts\SharedItems;
 use App\Modules\Questions\Application\Contracts\QuestionCatalog;
@@ -25,7 +26,7 @@ final readonly class ItemSetup implements SharedItems
 {
     private const float DEFAULT_WEIGHT = 10;
 
-    public function __construct(private TenantContext $context, private CourseDirectory $courses, private QuestionCatalog $questions, private SettingsForm $form, private ChildClassrooms $classrooms, private FileCatalog $files, private PlayedGames $games) {}
+    public function __construct(private TenantContext $context, private CourseDirectory $courses, private QuestionCatalog $questions, private SettingsForm $form, private ChildClassrooms $classrooms, private FileCatalog $files, private PlayedGames $games, private GameSetup $game) {}
 
     public function load(string $courseId, array $ids): array
     {
@@ -48,6 +49,7 @@ final readonly class ItemSetup implements SharedItems
             ...(isset($settings[$r->id]['file_id']) ? ['file' => $videos[$settings[$r->id]['file_id']] ?? null] : []),
             ...($classes->has($r->id) ? self::classSettings($classes[$r->id]) : []),
             ...($r->type === 'FORUM' ? ['policy' => $settings[$r->id]['policy'] ?? 'NONE', 'weight' => (float) $r->weight] : []),
+            ...($r->type === 'GAME' ? $this->game->shown($courseId, $settings[$r->id] ?? []) : []),
             'waiting' => $waiting[$r->id] ?? 0,
         ]])->all();
     }
@@ -57,7 +59,8 @@ final readonly class ItemSetup implements SharedItems
         $row = DB::table('course_activities')->where('id', $itemId)->sole(['tenant_id', 'settings_json']);
         /** @var array<string, mixed> $before */
         $before = json_decode($row->settings_json, true, flags: JSON_THROW_ON_ERROR);
-        $settings = $this->form->read($type, $data, array_values(array_filter([$before, Rooms::contents($this->courses->lastPublished($courseId))[$itemId] ?? null])));
+        $settings = $type === 'GAME' ? $this->game->read($courseId, $data, $before)
+            : $this->form->read($type, $data, array_values(array_filter([$before, Rooms::contents($this->courses->lastPublished($courseId))[$itemId] ?? null])));
 
         if ($type === 'LIVE') {
             $class = $settings['class'];
@@ -136,7 +139,11 @@ final readonly class ItemSetup implements SharedItems
                 $this->firstWords($courseId, $id, $settings['words'] ?? []);
                 unset($settings['words']);
             }
+            if ($type === 'GAME') {
+                ['settings' => $settings, 'problem' => $changed] = $this->game->publish($courseId, $id, $settings);
+            }
             $problem = match ($type) {
+                'GAME' => $changed ?? null,
                 'CHOICE' => $this->syncOptions($courseId, $id, $settings['options']),
                 'SURVEY' => $this->changedSurvey($id, $published[$id] ?? null, $settings),
                 'VIDEO' => array_filter($settings['pauses'], fn (array $p): bool => $p['kind'] === 'QUESTION' && $p['question'] === null) === [] ? null

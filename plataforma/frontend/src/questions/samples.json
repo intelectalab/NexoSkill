@@ -1647,6 +1647,61 @@
    "goal": 8
   }
  },
+ "word_wheel": {
+  "stem": "Completa el rosco del agua.",
+  "hint": "",
+  "explanation": "El agua del mar se evapora, forma nubes y vuelve como lluvia: es el ciclo del agua.",
+  "content": {
+   "words": [
+    {
+     "word": "condensación",
+     "has": "",
+     "clue": "El vapor se enfría y se vuelve gotas"
+    },
+    {
+     "word": "evaporación",
+     "has": "",
+     "clue": "¿Qué le pasa al agua del mar?",
+     "media": {
+      "image": {
+       "id": "00000000-0000-0000-0000-000000000005",
+       "ratio": 1.6
+      }
+     }
+    },
+    {
+     "word": "nube",
+     "has": "",
+     "clue": "Flota en el cielo y trae la lluvia"
+    },
+    {
+     "word": "montaña",
+     "has": "Ñ",
+     "clue": "Lugar alto donde nacen muchos ríos"
+    },
+    {
+     "word": "río",
+     "has": "",
+     "clue": "Lleva el agua de la sierra al mar"
+    }
+   ],
+   "seconds": 180
+  }
+ },
+ "puzzle": {
+  "stem": "Arma el paisaje.",
+  "hint": "",
+  "explanation": "Conviene empezar por las esquinas y los bordes.",
+  "content": {
+   "image": {
+    "id": "00000000-0000-0000-0000-000000000001",
+    "ratio": 1.6
+   },
+   "size": 3,
+   "show": true,
+   "seconds": null
+  }
+ },
  "branched_story": {
   "stem": "Hay humo en el colegio. Decide qué hacer.",
   "hint": "",

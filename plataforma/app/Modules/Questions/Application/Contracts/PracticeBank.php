@@ -65,6 +65,13 @@ interface PracticeBank
      */
     public function answer(string $studentId, string $practiceId, string $questionItemId, string $key, array $response): array;
 
+    /**
+     * Coloca o toca una sola pieza de una lámina y le dice cómo quedó, una vez por pieza y antes de comprobar.
+     *
+     * @return array{right: bool, feedback: string, hint: string}|null null: aquí no se dice
+     */
+    public function piece(string $studentId, string $practiceId, string $questionItemId, string $piece, string $target): ?array;
+
     /** @return array<string, mixed> una pregunta que ya respondió, con su respuesta y la correcta */
     public function answered(string $studentId, string $questionItemId): array;
 

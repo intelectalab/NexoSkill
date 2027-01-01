@@ -84,7 +84,7 @@ final readonly class InstitutionLeads implements LeadSide
     public function products(): array
     {
         return array_values(DB::table('courses')->where('status', '<>', 'ARCHIVED')->selectRaw('id, title, false as bundle')->unionAll(DB::table('course_bundles')->selectRaw('id, title, true'))
-            ->orderBy('title')->limit(1000)->get()->map(fn (stdClass $p): array => ['id' => $p->id, 'title' => $p->title, 'bundle' => $p->bundle])->all());
+            ->orderBy('title')->get()->map(fn (stdClass $p): array => ['id' => $p->id, 'title' => $p->title, 'bundle' => $p->bundle])->all());
     }
 
     public function advertise(string $email, string $subject, string $body, string $leave): void

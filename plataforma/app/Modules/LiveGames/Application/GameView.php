@@ -83,7 +83,7 @@ final readonly class GameView
         $rows = $this->ranking($game->id, $phase === 'QUESTION' ? $game->position - 1 : $game->position);
 
         return [[
-            'id' => $game->id, 'course_id' => $game->course_id, 'title' => $game->title, 'level' => $level, 'phase' => $phase, 'version' => $game->version,
+            'id' => $game->id, 'course_id' => $game->course_id, 'title' => $game->title, 'style' => $game->style, 'level' => $level, 'phase' => $phase, 'version' => $game->version,
             'position' => $game->position, 'total' => $questions->count(), 'players' => count($rows), 'seconds' => $game->seconds,
             'now' => $now, 'opens' => $phase === 'QUESTION' ? $game->opens_ms : null, 'closes' => $phase === 'QUESTION' ? $game->closes_ms : null,
             'question' => $question === null ? null : ['id' => $question->id, ...$this->bank->show($question->question_version_id, (int) $question->seed, $this->person->id())],
@@ -109,7 +109,7 @@ final readonly class GameView
      * @param  array<string, Row>  $rows
      * @return list<array{place: int, name: string, points: int, me: bool}>
      */
-    private function top(array $rows, bool $children, ?string $me): array
+    public function top(array $rows, bool $children, ?string $me): array
     {
         $first = array_slice(array_filter($rows, fn (array $r): bool => $r['points'] > 0), 0, $children ? self::TOP_OF_CHILDREN : self::TOP);
         $names = $this->names(array_column($first, 'id'));

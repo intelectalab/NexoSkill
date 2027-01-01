@@ -6,6 +6,7 @@ namespace App\Modules\Sales\Application;
 
 use App\Modules\Courses\Application\Contracts\CourseModules;
 use App\Modules\Courses\Application\Contracts\CourseSeats;
+use App\Modules\Courses\Application\Contracts\FinishedModules;
 use App\Modules\Identity\Application\Contracts\AuditTrail;
 use App\Modules\Sales\Domain\ModulePlan;
 use App\Modules\Sales\Domain\Money;
@@ -19,7 +20,7 @@ use stdClass;
 /**
  * Cómo vende la institución un curso por módulos. Todo lo decide ella, curso por curso.
  *
- * @phpstan-type Terms array{initial: string, parts: non-empty-list<string>, first_part: 'SAME_DAY'|'NEXT_MONTH'|'DATE', first_part_on: string|null, due_day: int|null, every: int, every_unit: 'DAY'|'WEEK'|'MONTH', may_advance: bool, full_discount: int, sells_to: string, in_order: bool, opens_unpaid: bool, paid_certificate: bool, initial_opens_first: bool, modules: array<string, int|null>|null, free: list<string>, listed: bool}
+ * @phpstan-type Terms array{initial: string, parts: non-empty-list<string>, first_part: 'SAME_DAY'|'NEXT_MONTH'|'DATE', first_part_on: string|null, due_day: int|null, every: int, every_unit: 'DAY'|'WEEK'|'MONTH', may_advance: bool, due_by: 'DATE'|'DONE'|'FIRST', full_discount: int, sells_to: string, in_order: bool, opens_unpaid: bool, paid_certificate: bool, initial_opens_first: bool, modules: array<string, int|null>|null, free: list<string>, listed: bool}
  */
 final readonly class ModuleOffers
 {
@@ -79,6 +80,7 @@ final readonly class ModuleOffers
             'initial' => $offer->initial_price, 'parts' => array_map(Money::text(...), array_slice($plan->amounts, 1)), 'first_part' => $offer->first_part, 'first_part_on' => $offer->first_part_on, 'due_day' => $offer->due_day, 'every' => $offer->every, 'every_unit' => $offer->every_unit, 'may_advance' => $offer->may_advance,
             'full_discount' => $offer->full_discount, 'in_order' => $offer->in_order, 'opens_unpaid' => $offer->opens_unpaid, 'paid_certificate' => $offer->paid_certificate, 'initial_opens_first' => $offer->initial_opens_first, 'auto' => $offer->modules_auto,
             'modules' => array_map(fn (array $s): array => ['id' => $s['id'], 'title' => $s['title'], 'part' => $map[$s['id']] ?? null, 'free' => in_array($s['id'], $free, true)], $sections),
+            'due_by' => $offer->due_by, 'finish' => $this->context->elevate(fn (): string => app(FinishedModules::class)->finishRule($courseId)), 'start' => Money::text($plan->toStart($this->calendar->today())),
             'calendar' => $plan->calendar($this->calendar->today()), 'total' => Money::text($plan->total()), 'full' => Money::text($plan->full()),
         ];
     }
@@ -119,6 +121,131 @@ final readonly class ModuleOffers
 
             return self::idle($this->map($offer, $this->sections($courseId)['draft'], $amounts), count($amounts) - 1);
         });
+    }
+
+    /**
+     * Qué pago abre cada módulo del borrador, para la llave de cada uno. Sin montos: esos solo se ven en la venta.
+     *
+     * @return array{parts: int, modules: array<string, array{part: int|null, free: bool, paid: int}>}|null null: no se vende por módulos. paid: cuántas personas ya lo pagaron
+     */
+    public function keys(string $courseId): ?array
+    {
+        return $this->context->elevate(function () use ($courseId): ?array {
+            $offer = $this->offer($courseId);
+            if ($offer === null) {
+                return null;
+            }
+            $sections = $this->sections($courseId)['draft'];
+            $amounts = $this->amounts($offer);
+            $map = $this->map($offer, $sections, $amounts);
+            $free = $this->free([$courseId]);
+            $ids = array_column($sections, 'id');
+            $paid = DB::query()->fromSub(DB::table('sales_order_modules as m')->join('sales_orders as o', 'o.id', '=', 'm.order_id')->whereIn('m.section_id', $ids)->where('o.status', 'PAID')->select(['m.section_id', 'o.student_id'])
+                ->union(DB::table('sales_company_charge_modules as m')->join('sales_company_charges as c', 'c.id', '=', 'm.charge_id')->join('sales_company_charge_people as p', 'p.charge_id', '=', 'c.id')->whereIn('m.section_id', $ids)->where('c.status', 'PAID')->select(['m.section_id', 'p.student_id'])), 'x')
+                ->groupBy('section_id')->selectRaw('section_id, count(*)::int as people')->pluck('people', 'section_id')->all();
+            $modules = [];
+            foreach ($ids as $id) {
+                $modules[$id] = ['part' => $map[$id] ?? null, 'free' => in_array($id, $free, true), 'paid' => (int) ($paid[$id] ?? 0)];
+            }
+
+            return ['parts' => count($amounts) - 1, 'modules' => $modules];
+        });
+    }
+
+    /** Un módulo que se acaba de agregar: si una cuota estaba esperando el suyo, es ese; si no, lo abre la misma que abre el anterior. */
+    public function adopt(string $courseId, string $sectionId): void
+    {
+        $this->changing($courseId, function (stdClass $offer) use ($courseId, $sectionId): void {
+            $sections = $this->sections($courseId)['draft'];
+            $ids = array_column($sections, 'id');
+            $at = array_search($sectionId, $ids, true);
+            $map = $this->map($offer, $sections, $this->amounts($offer));
+            if ($at === false || ($offer->modules_auto && isset($map[$sectionId])) || DB::table('course_offer_modules')->where('course_id', $courseId)->where('section_id', $sectionId)->exists()) {
+                return;
+            }
+            $free = $this->free([$courseId]);
+            $before = array_values(array_filter(array_slice($ids, 0, $at), fn (string $id): bool => isset($map[$id]) && ! in_array($id, $free, true)));
+            $part = $map[$sectionId] ?? ($before === [] ? null : $map[end($before)]);
+            $this->fix($offer, $map);
+            $part === null || $this->put($courseId, $sectionId, $part, false);
+        });
+    }
+
+    /** Antes de cambiar los módulos de lugar: cada pago sigue abriendo los mismos. */
+    public function keep(string $courseId): void
+    {
+        $this->changing($courseId, fn (stdClass $offer) => $this->fix($offer, $this->map($offer, $this->sections($courseId)['draft'], $this->amounts($offer))));
+    }
+
+    /**
+     * Desde el curso se elige qué cuota abre un módulo, o que no tenga costo. Los montos no se tocan.
+     *
+     * @param  int  $part  0: el pago inicial
+     */
+    public function assign(string $courseId, string $sectionId, int $part, bool $free): void
+    {
+        $done = $this->changing($courseId, function (stdClass $offer) use ($courseId, $sectionId, $part, $free): bool {
+            $sections = $this->sections($courseId)['draft'];
+            $amounts = $this->amounts($offer);
+            $last = count($amounts) - 1;
+            if ($part > $last || ! in_array($sectionId, array_column($sections, 'id'), true)) {
+                throw ValidationException::withMessages(['part' => 'Elige una cuota que exista.']);
+            }
+            $map = $this->map($offer, $sections, $amounts);
+            $this->fix($offer, $map);
+            $this->put($courseId, $sectionId, $free ? 0 : $part, $free);
+            $empty = array_diff(self::idle([...$map, $sectionId => $free ? 0 : $part], $last), self::idle($map, $last));
+            // A la venta, una cuota no se puede quedar sin nada que abrir
+            if ($offer->listed && $empty !== []) {
+                throw ValidationException::withMessages(['part' => 'La cuota '.reset($empty).' no abriría ningún módulo. Asígnale antes otro módulo, o quita esa cuota en «Venta y pagos».']);
+            }
+
+            return true;
+        });
+        $done === true || throw ValidationException::withMessages(['part' => 'Este curso ya no se cobra por módulos. Vuelve a abrir la página.']);
+    }
+
+    private function offer(string $courseId): ?stdClass
+    {
+        return $this->features->sells() && $this->features->mayPause() ? DB::table('course_offers')->where('course_id', $courseId)->where('mode', 'MODULES')->first() : null;
+    }
+
+    /**
+     * Con la venta de ese curso en espera: dos cambios a la vez no se pisan. Si no se vende por módulos, no hace nada.
+     *
+     * @template T
+     *
+     * @param  callable(stdClass): T  $change
+     * @return T|null
+     */
+    private function changing(string $courseId, callable $change): mixed
+    {
+        return $this->context->elevate(fn (): mixed => $this->offer($courseId) === null ? null : DB::transaction(function () use ($courseId, $change): mixed {
+            $offer = DB::table('course_offers')->where('course_id', $courseId)->where('mode', 'MODULES')->lockForUpdate()->first();
+
+            return $offer === null ? null : $change($offer);
+        }));
+    }
+
+    /**
+     * Deja escrito qué abre cada pago, si hasta ahora iba en orden.
+     *
+     * @param  array<string, int>  $map
+     */
+    private function fix(stdClass $offer, array $map): void
+    {
+        if ($offer->modules_auto) {
+            DB::table('course_offer_modules')->where('course_id', $offer->course_id)->delete();
+            foreach ($map as $section => $part) {
+                $this->put((string) $offer->course_id, $section, $part, false);
+            }
+            DB::table('course_offers')->where('course_id', $offer->course_id)->update(['modules_auto' => false]);
+        }
+    }
+
+    private function put(string $courseId, string $sectionId, int $part, bool $free): void
+    {
+        DB::table('course_offer_modules')->upsert([['tenant_id' => $this->context->tenantId(), 'course_id' => $courseId, 'section_id' => $sectionId, 'part' => $part, 'is_free' => $free]], ['tenant_id', 'course_id', 'section_id'], ['part', 'is_free']);
     }
 
     /**
@@ -185,7 +312,14 @@ final readonly class ModuleOffers
             $opens[$part][$section] = $titles[$section];
         }
 
-        return new ModulePlan($amounts, $opens, $offer->first_part, $offer->first_part_on, $offer->due_day, $offer->in_order, $offer->opens_unpaid, $offer->paid_certificate, $offer->full_discount, $offer->every, $offer->every_unit, $offer->may_advance);
+        $after = [];
+        // Uno sin costo es un regalo: no hay que terminarlo para seguir
+        $ids = array_values(array_diff(array_column($sections, 'id'), $this->free([(string) $offer->course_id])));
+        foreach (array_keys($amounts) as $part) {
+            $after[$part] = ModulePlan::listed(array_map(fn (string $id): string => $titles[$id], ModulePlan::before($ids, array_map(array_keys(...), $opens), $part)));
+        }
+
+        return new ModulePlan($amounts, $opens, $offer->first_part, $offer->first_part_on, $offer->due_day, $offer->in_order, $offer->opens_unpaid, $offer->paid_certificate, $offer->full_discount, $offer->every, $offer->every_unit, $offer->may_advance, $offer->due_by, $after);
     }
 
     /** @return non-empty-list<int> */

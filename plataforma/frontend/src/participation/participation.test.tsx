@@ -326,6 +326,22 @@ describe('video', () => {
     await vi.waitFor(() => expect(control.play).toHaveBeenCalled());
   };
 
+  it('antes de responder se puede volver a ver el tramo, y al llegar pregunta otra vez', async () => {
+    const [first] = state().pauses;
+    await open(
+      state({
+        pauses: [{ ...(first as never as object), rewind: null, required: false } as never],
+      }),
+    );
+    play(0, 10);
+    const panel = await screen.findByRole('region', { name: 'Pregunta' });
+    await userEvent.click(within(panel).getByRole('button', { name: 'Volver a ver desde 0:00' }));
+    expect(control.seek).toHaveBeenLastCalledWith(0);
+    expect(screen.queryByRole('region', { name: 'Pregunta' })).toBeNull();
+    play(0, 10);
+    expect(await screen.findByRole('region', { name: 'Pregunta' })).toBeInTheDocument();
+  });
+
   it('se detiene en la pregunta, no deja saltarla y vuelve atrás si falla', async () => {
     await open(state());
     play(0, 10);
@@ -416,7 +432,7 @@ it('el docente arma un video con una pausa y ve qué falta', async () => {
   await userEvent.type(screen.getByLabelText('Enlace del video'), 'https://youtu.be/dQw4w9WgXcQ');
   expect(screen.getByRole('button', { name: 'Ver el video' })).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Agregar pausa' }));
-  await userEvent.type(screen.getByLabelText('Momento'), '1:30');
+  await userEvent.type(screen.getByLabelText('En qué momento se detiene'), '1:30');
   await userEvent.click(screen.getByRole('button', { name: 'Guardar en el curso' }));
   expect(await screen.findByText('Elige la pregunta.')).toBeInTheDocument();
   expect(sent('POST /items')[0]).toMatchObject({

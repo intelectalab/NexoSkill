@@ -15,6 +15,7 @@ import { GrantForm, PayForm, PutPlan, VoidForm } from './ClientForms';
 import { type OneClient as ClientData, type PlanKey, plansApi } from './plansApi';
 import { offersTexts } from './offersTexts';
 import { plansTexts } from './plansTexts';
+import { Cut } from '../ui/Cut';
 
 const t = plansTexts.client;
 type Open = { what: 'pay' | 'put' | 'grant' } | { what: 'void' | 'remove'; id: string };
@@ -169,6 +170,7 @@ export function OneClient({
               )}
               <section className="grid gap-4">
                 <h2 className="text-2xl font-bold">{t.payments}</h2>
+                <Cut shown={client.payments.length} total={client.payments_total} last />
                 {client.payments.length === 0 ? (
                   <p className="text-muted">{t.noPayments}</p>
                 ) : (

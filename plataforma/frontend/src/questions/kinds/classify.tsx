@@ -1,10 +1,15 @@
-import { FolderTree } from 'lucide-react';
+import { FolderTree, ImagePlus, X } from 'lucide-react';
+import { Fragment } from 'react';
 
+import { Button } from '../../ui/Button';
 import { Field } from '../../ui/Field';
 import { TextArea } from '../../ui/TextArea';
+import { chipName, type Clue } from '../media/clue';
+import { ClueField, mediaErrorOf } from '../media/ClueField';
+import { ChipFace, ChipOf, ClipButtons, Owed } from '../media/ClueView';
 import { texts } from '../texts';
 import { Pool } from './chips';
-import { type Chip, define, removeAt, replaceAt } from './define';
+import { type Chip, define, removeAt, replaceAt, type Written } from './define';
 import { Rows } from './rows';
 import { useChips } from './useChips';
 
@@ -12,8 +17,11 @@ const t = texts.classify;
 
 interface Group {
   name: string;
-  items: string[];
+  /** Primero los de puro texto, que se escriben juntos; después los que llevan imagen, audio o video. */
+  items: Written[];
 }
+const plainOf = (items: Written[]) => items.filter((x) => typeof x === 'string');
+const richOf = (items: Written[]): Clue[] => items.filter((x) => typeof x === 'object');
 interface Prompt {
   groups: Chip[];
   items: Chip[];
@@ -72,16 +80,60 @@ export const classify = define<{ groups: Group[] }, Prompt, Groups, Groups>({
             />
             <TextArea
               label={`${t.items} (${t.group(i + 1).toLowerCase()})`}
-              rows={Math.max(3, row.items.length)}
-              value={row.items.join('\n')}
+              rows={Math.max(3, plainOf(row.items).length)}
+              value={plainOf(row.items).join('\n')}
               onChange={(e) =>
-                set({ items: e.target.value === '' ? [] : e.target.value.split('\n') })
+                set({
+                  items: [
+                    ...(e.target.value === '' ? [] : e.target.value.split('\n')),
+                    ...richOf(row.items),
+                  ],
+                })
               }
               error={
                 errors[`${prefix}items`] ??
-                Object.entries(errors).find(([name]) => name.startsWith(`${prefix}items.`))?.[1]
+                plainOf(row.items)
+                  .map((_, j) => errors[`${prefix}items.${String(j)}`])
+                  .find((x) => x !== undefined)
               }
             />
+            {richOf(row.items).map((item, j) => {
+              const first = plainOf(row.items);
+              const at = `${prefix}items.${String(first.length + j)}`;
+              const put = (rich: Clue[]) => set({ items: [...first, ...rich] });
+              return (
+                <div key={j} className="border-line flex items-start gap-2 rounded-xl border p-3">
+                  <div className="min-w-0 flex-1">
+                    <ClueField
+                      label={t.withMedia(j + 1)}
+                      value={item}
+                      answer={row.name}
+                      maxLength={120}
+                      onChange={(next) => put(replaceAt(richOf(row.items), j, next))}
+                      error={errors[at]}
+                      mediaError={mediaErrorOf(errors, `${at}.media`)}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    aria-label={t.takeOut(j + 1)}
+                    onClick={() => put(removeAt(richOf(row.items), j))}
+                    className="hover:bg-soft grid size-11 shrink-0 place-items-center rounded-full"
+                  >
+                    <X aria-hidden="true" className="size-5" />
+                  </button>
+                </div>
+              );
+            })}
+            {row.items.length < 8 && (
+              <Button
+                look="plain"
+                className="justify-self-start"
+                onClick={() => set({ items: [...row.items, { text: '' }] })}
+              >
+                <ImagePlus aria-hidden="true" className="mr-1 -ml-1 inline size-5" /> {t.addMedia}
+              </Button>
+            )}
           </>
         );
       }}
@@ -112,17 +164,18 @@ export const classify = define<{ groups: Group[] }, Prompt, Groups, Groups>({
               <p className="font-bold break-words">{group.text}</p>
               <ul className="flex flex-wrap gap-2 empty:hidden">
                 {inGroup(prompt.items, groups, group.id).map((c) => (
-                  <li key={c.id} className="max-w-full">
+                  <li key={c.id} className="flex max-w-full flex-wrap items-center gap-1">
                     <button
                       type="button"
                       disabled={disabled}
-                      aria-label={`${c.text}, ${group.text}`}
+                      aria-label={`${chipName(prompt.items, c.id)}, ${group.text}`}
                       onClick={() => chips.tapSlot(chips.held ? group.id : `${group.id}|${c.id}`)}
                       {...(disabled ? {} : chips.chipProps(c.id))}
                       className="border-brand-ink bg-surface relative min-h-12 max-w-full touch-none rounded-xl border-2 px-4 py-2 font-semibold break-words select-none"
                     >
-                      {c.text}
+                      <ChipFace clue={c} />
                     </button>
+                    <ClipButtons media={c.media} label={chipName(prompt.items, c.id)} />
                   </li>
                 ))}
               </ul>
@@ -139,6 +192,7 @@ export const classify = define<{ groups: Group[] }, Prompt, Groups, Groups>({
             </li>
           ))}
         </ul>
+        <Owed images={prompt.items.map((c) => c.media?.image)} />
       </div>
     );
   },
@@ -148,9 +202,12 @@ export const classify = define<{ groups: Group[] }, Prompt, Groups, Groups>({
       {prompt.groups.map((g) => (
         <li key={g.id}>
           <strong>{g.text}:</strong>{' '}
-          {inGroup(prompt.items, solution.groups, g.id)
-            .map((c) => c.text)
-            .join(', ')}
+          {inGroup(prompt.items, solution.groups, g.id).map((c, i) => (
+            <Fragment key={c.id}>
+              {i > 0 && ', '}
+              {c.media ? <ChipOf chips={prompt.items} id={c.id} /> : c.text}
+            </Fragment>
+          ))}
         </li>
       ))}
     </ul>

@@ -15,6 +15,7 @@ import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { type Ours, type Registry, type Tool, type ToolInput, tools } from './api';
 import { texts as t } from './texts';
+import { useSay } from '../template';
 
 type Open = { kind: 'edit' | 'ours' | 'pause'; tool: Tool } | { kind: 'new' };
 
@@ -82,6 +83,7 @@ function Row({
   onOpen: (open: Open) => void;
   onSaved: (all: Registry) => void;
 }) {
+  const say = useSay();
   const resume = useSubmit(async () => onSaved(await tools.change(tool.id, { open: true })));
   return (
     <li className="grid gap-3 py-4 sm:flex sm:items-center">
@@ -96,7 +98,7 @@ function Row({
         <p className="text-muted">
           {[
             t.uses(tool.uses),
-            tool.sends_names ? t.withNames : t.withoutNames,
+            say(tool.sends_names ? t.withNames : t.withoutNames),
             tool.keys_url === '' && t.noScores,
           ]
             .filter(Boolean)
@@ -170,6 +172,7 @@ function Edit({
   onSaved: () => void;
   onClose: () => void;
 }) {
+  const say = useSay();
   const f = t.form;
   const [v, setV] = useState<ToolInput>({
     name: tool?.name ?? '',
@@ -214,8 +217,8 @@ function Edit({
           checked={v.sends_names}
           onChange={(e) => setV({ ...v, sends_names: e.target.checked })}
         >
-          <span className="font-semibold">{f.names}</span>
-          <span className="text-muted block">{f.namesHint}</span>
+          <span className="font-semibold">{say(f.names)}</span>
+          <span className="text-muted block">{say(f.namesHint)}</span>
         </Check>
         <div className="flex flex-wrap gap-3">
           <Button type="submit" disabled={form.busy}>

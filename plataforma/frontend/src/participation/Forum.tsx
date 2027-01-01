@@ -31,6 +31,8 @@ import {
 } from './api';
 import { Attach, By, card, joined, Like, More, PostFiles, Quiet, Tag } from './common';
 import { texts } from './texts';
+import { Cut } from '../ui/Cut';
+import { useSay } from '../template';
 
 const t = texts.forum;
 
@@ -73,6 +75,7 @@ function Topics({
   grade: ReactNode;
   sample: ForumState | undefined;
 }) {
+  const say = useSay();
   const guest = useGuest();
   const [loaded, error, setShown] = useLoad(
     (signal) => (sample ? Promise.resolve(sample) : read<ForumState>(room, signal)),
@@ -158,7 +161,7 @@ function Topics({
                     <span className="min-w-0 text-lg font-semibold break-words">{x.title}</span>
                   )}
                   {x.solved && <Tag>{t.solved}</Tag>}
-                  {x.hidden && <Tag warn>{texts.hidden}</Tag>}
+                  {x.hidden && <Tag warn>{say(texts.hidden)}</Tag>}
                 </span>
                 <By author={x.author}>
                   <span className="inline-flex items-center gap-1">
@@ -260,6 +263,7 @@ function NewTopic({
 }
 
 function Topic({ room, base, id }: { room: Room; base: string; id: string }) {
+  const say = useSay();
   const at = `${room}/${id}`;
   const guest = useGuest();
   const [loaded, error, setShown] = useLoad((signal) => read<TopicState>(at, signal), at);
@@ -302,7 +306,7 @@ function Topic({ room, base, id }: { room: Room; base: string; id: string }) {
             {shown.edited && <span>({texts.edited})</span>}
             {shown.pinned && <Tag>{t.pinned}</Tag>}
             {shown.locked && <Tag>{t.locked}</Tag>}
-            {shown.hidden && <Tag warn>{texts.hidden}</Tag>}
+            {shown.hidden && <Tag warn>{say(texts.hidden)}</Tag>}
           </By>
         </div>
         <Message post={shown} title={shown.title ?? undefined} path={at} onSaved={setShown}>
@@ -331,17 +335,23 @@ function Topic({ room, base, id }: { room: Room; base: string; id: string }) {
         </div>
       </article>
 
-      <section className="grid gap-3" aria-label={t.replies(shown.replies.length)}>
+      <section
+        className="grid gap-3"
+        aria-label={t.replies(shown.replies_total ?? shown.replies.length)}
+      >
         <h3 className="text-xl font-bold">
-          {shown.replies.length === 0 ? t.noReplies : t.replies(shown.replies.length)}
+          {shown.replies.length === 0
+            ? t.noReplies
+            : t.replies(shown.replies_total ?? shown.replies.length)}
         </h3>
+        <Cut shown={shown.replies.length} total={shown.replies_total} last />
         <ul className="grid gap-3">
           {shown.replies.map((r) => (
             <li key={r.id} className={card}>
               <By author={r.author} at={r.at}>
                 {r.edited && <span>({texts.edited})</span>}
                 {r.id === shown.answer && <Tag>{t.answer}</Tag>}
-                {r.hidden && <Tag warn>{texts.hidden}</Tag>}
+                {r.hidden && <Tag warn>{say(texts.hidden)}</Tag>}
               </By>
               <Message post={r} path={`${at}/replies/${r.id}`} onSaved={setShown} />
               {shown.can_solve && shown.open && (

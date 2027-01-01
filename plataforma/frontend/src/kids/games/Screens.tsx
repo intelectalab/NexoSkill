@@ -7,7 +7,7 @@ import type { Me } from '../../institution/api';
 import { drawing } from '../../questions/board/catalog';
 import { navigate } from '../../router';
 import { say, useSay } from '../say';
-import { sounds } from '../sound';
+import { sounds } from '../../ui/sound';
 import { texts as kids } from '../texts';
 import { type Progress, starsAt } from './api';
 import { art, isSticker, stickers } from './art';

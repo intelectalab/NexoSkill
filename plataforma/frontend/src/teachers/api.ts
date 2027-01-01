@@ -1,6 +1,7 @@
 import type { Offered } from '../billing/api';
 import type { Prompt } from '../questions/api';
 import { request } from '../http';
+import { listed } from '../ui/listed';
 
 /** Cómo le fue a un grupo. Con menos de cinco personas, sin porcentajes: se sabría de quién son. */
 export interface Figures {
@@ -63,6 +64,8 @@ export interface Presentations {
   least: number;
   days: number;
   sent: Presentation[];
+  /** Cuántas hay, aunque aquí lleguen las últimas. */
+  total?: number;
 }
 export interface Seen extends Summary {
   institution: string;
@@ -115,7 +118,9 @@ export const guest = {
 };
 export const guestLinks = {
   of: (course: string, signal: AbortSignal) =>
-    get<GuestLink[]>(`/guest-links?course=${course}`, signal),
+    request<Data<GuestLink[]> & { total?: number }>('GET', `/guest-links?course=${course}`, {
+      signal,
+    }).then(listed),
   show: (id: string, signal: AbortSignal) => get<OpenGuestLink>(`/guest-links/${id}`, signal),
   open: (body: { course_id: string; max_guests: string; closes_on: string }) =>
     send<OpenGuestLink>('POST', '/guest-links', body),

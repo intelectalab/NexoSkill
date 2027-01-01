@@ -4,6 +4,7 @@ import { isPrice, priceOf, short } from '../../sales/amounts';
 import {
   type Buyers,
   type CourseOffer,
+  type DueBy,
   type Every,
   type FirstPart,
   money,
@@ -26,54 +27,71 @@ export type Terms = Omit<ModuleInput, 'listed' | 'paid_certificate'> & {
   create?: true;
 };
 
-/** Vender por módulos: el pago inicial, las cuotas y qué abre cada una. Con todo escrito, se guarda solo. */
+/** Vender por módulos: el pago inicial, las cuotas y qué abre cada una. */
 export function ModuleSale({
   offer,
+  draft,
+  shown,
   fields,
-  saving,
+  waiting,
+  settled,
   fresh,
   news,
   onChange,
 }: {
   offer: CourseOffer;
+  /** Lo que quedó sin guardar la vez anterior: se empieza por ahí. */
+  draft: ModuleInput | null;
+  /** Cómo quedaría con lo que se está escribiendo. */
+  shown: CourseOffer['modules'];
   fields: Record<string, string>;
-  saving: boolean;
-  /** Los módulos que se acaban de crear. */
+  /** Todavía se calcula cómo quedaría. */
+  waiting: boolean;
+  /** No hay nada sin guardar. */
+  settled: boolean;
+  /** Los módulos que se acaban de crear, y los que se crearían. */
   fresh: string[];
   /** Lo que se dice encima de la tabla: qué se creó, y cómo deshacerlo. */
   news: ReactNode;
-  /** Null: todavía falta escribir algo. */
-  onChange: (terms: Terms | null) => void;
+  /** Null: todavía falta escribir algo, y `lacks` dice qué. */
+  onChange: (terms: Terms | null, lacks?: Record<string, string>) => void;
 }) {
   const saved = offer.modules;
-  const [count, setCount] = useState(String(saved?.parts.length ?? offer.suggested));
-  const [initial, setInitial] = useState(short(saved?.initial ?? ''));
+  const from = draft ? { ...draft, parts: draft.amounts } : saved;
+  const [count, setCount] = useState(String(from?.parts.length ?? offer.suggested));
+  const [initial, setInitial] = useState(short(from?.initial ?? ''));
   // Siempre hay once: quitar una cuota y volver a ponerla no borra lo escrito
   const [amounts, setAmounts] = useState(() =>
-    Array.from({ length: MOST }, (_, i) => short(saved?.parts[i] ?? saved?.parts.at(-1) ?? '')),
+    Array.from({ length: MOST }, (_, i) => short(from?.parts[i] ?? from?.parts.at(-1) ?? '')),
   );
-  const [differs, setDiffers] = useState(new Set(saved?.parts).size > 1);
-  const [fixed, setFixed] = useState(saved?.due_day != null);
-  const [every, setEvery] = useState(String(saved?.every ?? 1));
-  const [dueDay, setDueDay] = useState(String(saved?.due_day ?? 1));
-  const [discount, setDiscount] = useState(String(saved?.full_discount ?? 0));
+  const [differs, setDiffers] = useState(new Set(from?.parts).size > 1);
+  const [fixed, setFixed] = useState(from?.due_day != null);
+  const [every, setEvery] = useState(String(from?.every ?? 1));
+  const [dueDay, setDueDay] = useState(String(from?.due_day ?? 1));
+  const [discount, setDiscount] = useState(String(from?.full_discount ?? 0));
   const [rest, setRest] = useState({
-    first_part: saved?.first_part ?? ('SAME_DAY' as FirstPart),
-    first_part_on: saved?.first_part_on ?? '',
-    initial_opens_first: saved?.initial_opens_first ?? false,
-    every_unit: saved?.every_unit ?? ('MONTH' as Every),
-    may_advance: saved?.may_advance ?? true,
-    samples: saved?.modules.filter((m) => m.free).map((m) => m.id) ?? [],
-    in_order: saved?.in_order ?? false,
-    opens_unpaid: saved?.opens_unpaid ?? false,
-    sells_to: offer.sells_to,
-    opens: saved && !saved.auto ? opensOf(saved.modules) : null,
+    // Lo que ya se vendía sigue en su fecha; a uno nuevo se le propone lo que ocurra primero
+    due_by: from ? (from.due_by ?? 'DATE') : ('FIRST' as DueBy),
+    first_part: from?.first_part ?? ('SAME_DAY' as FirstPart),
+    first_part_on: from?.first_part_on ?? '',
+    initial_opens_first: from?.initial_opens_first ?? false,
+    every_unit: from?.every_unit ?? ('MONTH' as Every),
+    may_advance: from?.may_advance ?? true,
+    samples: draft?.samples ?? saved?.modules.filter((m) => m.free).map((m) => m.id) ?? [],
+    in_order: from?.in_order ?? false,
+    opens_unpaid: from?.opens_unpaid ?? false,
+    sells_to: draft?.sells_to ?? offer.sells_to,
+    opens: draft ? draft.opens : saved && !saved.auto ? opensOf(saved.modules) : null,
   });
-  // Con cada respuesta, qué abre cada pago es lo que quedó guardado: puede traer módulos nuevos
+  /** Se pidió crear los módulos que faltan: vale hasta que se guarde. */
+  const [filling, setFilling] = useState(false);
+  // Al guardar, qué abre cada pago es lo que quedó: puede traer módulos nuevos
   const [seen, setSeen] = useState(saved);
-  if (saved !== seen && !saving) {
+  if (saved !== seen && settled) {
     setSeen(saved);
-    if (saved && rest.opens) setRest({ ...rest, opens: opensOf(saved.modules) });
+    setFilling(false);
+    // Desde el curso también se elige qué cuota abre cada módulo
+    if (saved) setRest({ ...rest, opens: saved.auto ? null : opensOf(saved.modules) });
   }
   const whole = (text: string, from: number, to: number) =>
     /^\d+$/.test(text) && Number(text) >= from && Number(text) <= to ? Number(text) : null;
@@ -105,19 +123,28 @@ export function ModuleSale({
     const less = whole((next.discount ?? discount) || '0', 0, 90);
     const { opens } = all;
     // Pide más módulos de los que había: se crean en el acto. Elegir a mano qué abre cada pago no crea nada
+    if (next.fill) setFilling(true);
     const grows =
+      filling ||
       next.fill === true ||
       saved === null ||
       (n ?? 0) > saved.parts.length ||
       (all.initial_opens_first && !saved.initial_opens_first);
+    const lacks: Record<string, string> = {
+      ...(isPrice(first) ? {} : { initial: t.needsFirst }),
+      ...(n === null ? { count: t.countHint } : {}),
+      ...Object.fromEntries(
+        parts.flatMap((p, i) => (isPrice(p) ? [] : [[`amounts.${String(i)}`, t.needsPart]])),
+      ),
+      ...(day === null ? { due_day: t.everyHint } : {}),
+      ...(often === null ? { every: t.everyHint } : {}),
+      ...(less === null ? { full_discount: t.discountHint } : {}),
+      ...(all.first_part === 'DATE' && all.first_part_on === ''
+        ? { first_part_on: t.needsDay }
+        : {}),
+    };
     onChange(
-      n === null ||
-        !isPrice(first) ||
-        !parts.every(isPrice) ||
-        day === null ||
-        often === null ||
-        less === null ||
-        (all.first_part === 'DATE' && all.first_part_on === '')
+      n === null || day === null || often === null || less === null || Object.keys(lacks).length > 0
         ? null
         : {
             ...all,
@@ -137,6 +164,7 @@ export function ModuleSale({
                 ]),
               ),
           },
+      lacks,
     );
   };
   const set = (next: Partial<typeof rest>) => {
@@ -144,6 +172,11 @@ export function ModuleSale({
     tell({ rest: next });
   };
   const n = whole(count, 1, MOST) ?? 0;
+  const dated = rest.due_by !== 'DONE';
+  /** Los módulos que ya existen: los que se crearían al guardar todavía no se pueden elegir. */
+  const mine = (shown?.modules ?? []).filter(
+    ({ id }) => saved?.modules.some((m) => m.id === id) ?? !fresh.includes(id),
+  );
   const write = (i: number, text: string) => {
     const next = amounts.map((a, k) => ((differs ? k === i : true) ? text : a));
     setAmounts(next);
@@ -188,7 +221,7 @@ export function ModuleSale({
             setCount(text);
             tell({ count: text });
           }}
-          error={n === 0 && count !== '' ? t.countHint : undefined}
+          error={fields.count ?? (n === 0 && count !== '' ? t.countHint : undefined)}
         />
         {!differs && amountField(0, t.each)}
       </div>
@@ -208,14 +241,33 @@ export function ModuleSale({
           {t.different}
         </Check>
       )}
-      <Select
-        label={t.firstPart}
-        options={t.firstParts(whole(every, 1, 31) ?? 1, rest.every_unit)}
-        value={rest.first_part}
-        onChange={(e) => set({ first_part: e.target.value as FirstPart })}
-        error={fields.first_part}
-      />
-      {rest.first_part === 'DATE' && (
+      <div className="grid gap-1">
+        <Select
+          label={t.dueBy}
+          options={t.dueBys}
+          value={rest.due_by}
+          onChange={(e) => {
+            const due_by = e.target.value as DueBy;
+            // Sin fechas, el día fijo de la primera cuota ya no se pide
+            const drops = due_by === 'DONE' && rest.first_part === 'DATE';
+            set({ due_by, ...(drops ? { first_part: 'SAME_DAY' as const } : {}) });
+          }}
+          error={fields.due_by}
+        />
+        <p className="text-muted" aria-live="polite">
+          {t.dueByIs[rest.due_by]} {rest.due_by !== 'DATE' && t.finish[shown?.finish ?? 'DONE']}
+        </p>
+      </div>
+      {dated && (
+        <Select
+          label={t.firstPart}
+          options={t.firstParts(whole(every, 1, 31) ?? 1, rest.every_unit)}
+          value={rest.first_part}
+          onChange={(e) => set({ first_part: e.target.value as FirstPart })}
+          error={fields.first_part}
+        />
+      )}
+      {dated && rest.first_part === 'DATE' && (
         <Field
           label={t.firstOn}
           type="date"
@@ -240,9 +292,9 @@ export function ModuleSale({
           </Button>
         </div>
       )}
-      {complete && saved && (
+      {complete && shown && (
         <Warnings
-          terms={saved}
+          terms={shown}
           onFill={fields.opens ? undefined : () => tell({ fill: true })}
           onOpenFirst={rest.opens === null ? () => set({ initial_opens_first: true }) : undefined}
         />
@@ -252,12 +304,18 @@ export function ModuleSale({
         <h3 className="font-bold">{texts.buyer}</h3>
         {!complete ? (
           <p className="text-muted">{t.write}</p>
-        ) : saved === null ? (
+        ) : shown === null ? (
           <p className="text-muted">{t.waiting}</p>
         ) : (
-          <div aria-busy={saving} className={saving ? 'opacity-60' : ''}>
-            <PlanTable parts={named(saved, fresh)} total={saved.total} checks />
-            {saved.full_discount > 0 && <p>{t.full(money(saved.full))}</p>}
+          <div aria-busy={waiting} className={waiting ? 'opacity-60' : ''}>
+            <PlanTable
+              parts={named(shown, fresh)}
+              total={shown.total}
+              by={shown.due_by}
+              advance={shown.may_advance}
+              checks
+            />
+            {shown.full_discount > 0 && <p>{t.full(money(shown.full))}</p>}
           </div>
         )}
       </section>
@@ -289,6 +347,7 @@ export function ModuleSale({
       <details className="border-line rounded-xl border px-4">
         <summary className="min-h-12 cursor-pointer content-center font-semibold">{t.more}</summary>
         <div className="grid gap-5 pt-2 pb-4">
+          {!dated && rest.sells_to !== 'PEOPLE' && <p className="text-muted">{t.companies}</p>}
           <Select
             label={t.due}
             options={t.dues}
@@ -343,11 +402,11 @@ export function ModuleSale({
           >
             {t.advance}
           </Check>
-          {saved && saved.modules.length > 0 && (
+          {mine.length > 0 && (
             <fieldset className="grid gap-4">
               <legend className="mb-2 font-bold">{t.which}</legend>
               <Pair>
-                {saved.modules.map(({ id, title, part }) => {
+                {mine.map(({ id, title, part }) => {
                   const own = rest.opens?.[id];
                   const at = rest.opens === null || own === undefined ? part : own;
                   return (
@@ -377,7 +436,7 @@ export function ModuleSale({
                               ? [...rest.samples, id]
                               : rest.samples.filter((other) => other !== id),
                           opens: {
-                            ...(rest.opens ?? opensOf(saved.modules)),
+                            ...(rest.opens ?? opensOf(mine)),
                             [id]:
                               next === 'none' ? null : next === 'free' ? 0 : Number(next.slice(1)),
                           },
@@ -428,10 +487,11 @@ function Warnings({
   onFill: (() => void) | undefined;
   onOpenFirst: (() => void) | undefined;
 }) {
-  const { modules, calendar, first_part, auto, initial_opens_first } = terms;
+  const { modules, calendar, first_part, auto, initial_opens_first, due_by } = terms;
   // Con la primera cuota después, el pago inicial tiene que dar algo más que la bienvenida
   const idle =
     first_part !== 'SAME_DAY' &&
+    due_by !== 'DONE' &&
     modules.length > 1 &&
     (auto ? !initial_opens_first : modules.every((m, i) => m.part !== 0 || i === 0));
   const empty = calendar.filter((p) => p.part > 0 && p.opens.length === 0);

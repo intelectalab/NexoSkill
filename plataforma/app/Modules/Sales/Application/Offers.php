@@ -34,7 +34,7 @@ final readonly class Offers
      * @param  bool  $open  para la página que se ve sin cuenta
      * @param  array<string, array{id: string, title: string, place: int, alone: bool}>  $waiting  los cursos llenos que espera
      * @param  bool  $web  lo de la página pública: solo los cursos que la institución marcó, tengan o no un precio
-     * @return array{data: list<array<string, mixed>>, bundles: list<array<string, mixed>>, areas: list<array{name: string, drawing: string|null}>}
+     * @return array{data: list<array<string, mixed>>, bundles: list<array<string, mixed>>, areas: list<array{name: string, drawing: string|null, parent: string|null}>}
      */
     public function catalog(array $inside, array $orders, array $tried = [], bool $open = false, array $waiting = [], bool $web = false): array
     {
@@ -89,10 +89,12 @@ final readonly class Offers
         return (object) ['price' => null, 'max_parts' => 1, 'free_sections' => 0, 'mode' => 'WHOLE'];
     }
 
-    /** @return list<string> los cursos de una categoría que se ofrecen hoy */
+    /** @return list<string> los cursos de una categoría, y de las que tiene dentro, que se ofrecen hoy */
     public function inCategory(string $category): array
     {
-        return array_column(array_filter($this->catalog([], [])['data'], fn (array $c): bool => $c['category'] === $category), 'id');
+        $names = $this->categories->within($category);
+
+        return array_column(array_filter($this->catalog([], [])['data'], fn (array $c): bool => in_array($c['category'], $names, true)), 'id');
     }
 
     /** Lo que se ofrece en el catálogo, con su precio. */
@@ -162,7 +164,7 @@ final readonly class Offers
         return [
             'data' => array_values(array_map(fn (array $c): array => ['id' => $c['id'], 'title' => $c['title'], 'price' => $offers->get($c['id'])?->price, 'parts' => $offers->get($c['id'])->max_parts ?? 1, 'listed' => (bool) $offers->get($c['id'])?->listed, ...$marks[$c['id']] ?? ['public' => false, 'featured' => false],
                 'free' => $offers->get($c['id'])->free_sections ?? 0, 'sections' => count($c['sections']), 'trying' => $trying[$c['id']] ?? 0, 'without_order' => $without[$c['id']] ?? 0, 'sells_to' => $offers->get($c['id'])->sells_to ?? 'ALL',
-                'modules' => $offers->get($c['id'])?->mode === 'MODULES' && ($plan = $this->modules->plan($c['id'])) !== null ? [...$this->told($plan), 'ready' => $this->modules->isReady($c['id'])] : null], $this->seats->brochure())),
+                'modules' => $offers->get($c['id'])?->mode === 'MODULES' && ($plan = $this->modules->plan($c['id'])) !== null ? [...$this->told($plan), 'by_date' => $plan->dueBy === 'DATE' ? null : $plan->calendar($this->calendar->today(), byDate: true), 'ready' => $this->modules->isReady($c['id'])] : null], $this->seats->brochure())),
             'bundles' => $this->bundles(),
             'categories' => $this->scopes->categories(),
             'instructions' => $settings?->instructions,
@@ -181,7 +183,7 @@ final readonly class Offers
             'free' => $row->free_sections ?? 0, 'sections' => count($this->seats->brochure([$courseId])[$courseId]['sections'] ?? []), 'trying' => $this->seats->trying()[$courseId] ?? 0,
             'mode' => $this->features->mayPause() ? $row->mode ?? 'WHOLE' : 'WHOLE', 'sells_to' => $row->sells_to ?? 'ALL', 'may_modules' => $this->features->mayPause(), 'modules' => $this->modules->show($courseId),
             // Una cuota por módulo, antes de configurarlo
-            'suggested' => $this->modules->suggested($courseId)];
+            'suggested' => $this->modules->suggested($courseId), 'count' => count($this->context->elevate(fn (): array => $this->seats->modules($courseId))['draft'])];
     }
 
     /** Las órdenes ya hechas conservan su monto. */
@@ -232,7 +234,7 @@ final readonly class Offers
         $today = $this->calendar->today();
 
         return ['initial' => Money::text($plan->amounts[0]), 'start' => Money::text($plan->toStart($today)), 'calendar' => $plan->calendar($today), 'total' => Money::text($plan->total()), 'full' => Money::text($plan->full()), 'full_discount' => $plan->fullDiscount,
-            'in_order' => $plan->inOrder, 'opens_unpaid' => $plan->opensUnpaid, 'paid_certificate' => $plan->paidCertificate, 'may_advance' => $plan->mayAdvance];
+            'in_order' => $plan->inOrder, 'opens_unpaid' => $plan->opensUnpaid, 'paid_certificate' => $plan->paidCertificate, 'may_advance' => $plan->mayAdvance, 'due_by' => $plan->dueBy];
     }
 
     public function instructions(): ?string

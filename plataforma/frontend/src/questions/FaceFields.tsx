@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 
-import { Select } from '../ui/Select';
 import { questions } from './api';
-import { type Face, type Layout, lookOf, type Style } from './presentation';
+import { type Face, lookOf } from './presentation';
+import { LayoutPicker, StylePicker } from './StylePicker';
 import { texts } from './texts';
 
 const t = texts.face;
@@ -26,25 +26,19 @@ export function FaceFields({
   const ids = picked.filter((q) => q.kind === 'single' || q.kind === 'multi').map((q) => q.id);
   const long = useLong(courseId, forced ? ids : []);
   return (
-    <div className="grid gap-2">
-      <div className="grid items-start gap-4 sm:grid-cols-2">
-        <Select
-          label={t.layout}
-          hint={t.layoutHints[value.layout]}
-          options={t.layouts}
-          value={value.layout}
-          onChange={(e) => onChange({ layout: e.target.value as Layout })}
-          error={errors.layout}
-        />
-        <Select
-          label={t.style}
-          hint={t.styleHints[value.style]}
-          options={t.styles}
-          value={value.style}
-          onChange={(e) => onChange({ style: e.target.value as Style })}
-          error={errors.style}
-        />
-      </div>
+    <div className="grid gap-4">
+      <StylePicker
+        value={value.style}
+        layout={value.layout}
+        onChange={(style) => onChange({ style })}
+        error={errors.style}
+      />
+      <LayoutPicker
+        value={value.layout}
+        style={value.style}
+        onChange={(layout) => onChange({ layout })}
+        error={errors.layout}
+      />
       <p role="status" className="text-warn font-semibold empty:hidden">
         {long > 0 && t.long(long)}
       </p>

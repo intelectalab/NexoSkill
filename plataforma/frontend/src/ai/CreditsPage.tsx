@@ -18,6 +18,7 @@ import { goBuy, useBuys } from './Short';
 import { ChatSwitch } from './chat/ChatSwitch';
 import { Tasks } from './Tasks';
 import { credits, many, texts as t } from './texts';
+import { Cut } from '../ui/Cut';
 
 const WEEK = 7 * 86_400_000;
 
@@ -207,6 +208,7 @@ function Shown({ now, onNow }: { now: Credits; onNow: (next: MaybeCredits) => vo
       </div>
       <section className="grid gap-3">
         <h2 className="text-2xl font-bold">{t.movements}</h2>
+        <Cut shown={now.movements.length} total={now.movements_total} last />
         {now.movements.length === 0 ? (
           <p className="text-muted">{t.noMovements}</p>
         ) : (

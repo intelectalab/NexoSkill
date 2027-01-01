@@ -20,6 +20,8 @@ import { ArtCredit, CourseArt } from '../CourseArt';
 import { texts as common } from '../texts';
 import { drawingOf, worldColors, worldOf } from '../world';
 import { CategoryField } from './CategoryField';
+import type { Code } from './code';
+import { CodeField } from './CodeField';
 import { Pair } from './controls';
 import { CoverEditor } from './CoverEditor';
 import { texts } from './texts';
@@ -31,8 +33,11 @@ const t = texts.basic;
 
 export function Basic({
   categories,
+  code,
   ...step
 }: StepProps & {
+  /** Con la sugerencia puesta, si el curso todavía no tiene. */
+  code: Code;
   /** Las de la institución. Null: todavía no llegan. */
   categories: string[] | null;
 }) {
@@ -49,13 +54,10 @@ export function Basic({
           onChange={(e) => set({ title: e.target.value })}
           error={fields.title}
         />
-        <Field
-          label={t.short}
-          hint={t.shortHint}
-          value={v.short_name}
-          maxLength={30}
-          autoComplete="off"
-          onChange={(e) => set({ short_name: e.target.value })}
+        <CodeField
+          code={code}
+          asks={!step.course.short_name && !code.own}
+          onWrite={(short_name) => set({ short_name })}
           error={fields.short_name}
         />
       </div>

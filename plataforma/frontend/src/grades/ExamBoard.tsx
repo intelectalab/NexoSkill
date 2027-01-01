@@ -211,6 +211,7 @@ function Row({
   onChoose: (on: boolean) => void;
   onOpen: (what: 'close' | 'log', attempt: string) => void;
 }) {
+  const say = useSay();
   const { last, exception: own } = person;
   const why = last?.reason ? t.reasons[last.reason] : undefined;
   const outs = last ? last.exits + last.cuts : 0;
@@ -248,7 +249,7 @@ function Row({
         </span>
         {last && (why ?? last.number > 1) && (
           <span className="text-muted block text-[0.9375rem]">
-            {[last.number > 1 && t.attempt(last.number), why].filter(Boolean).join(', ')}
+            {say([last.number > 1 && t.attempt(last.number), why].filter(Boolean).join(', '))}
           </span>
         )}
       </td>

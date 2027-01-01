@@ -17,7 +17,7 @@ final class AudioDialog implements Kind
 
     public function build(array $content, Ids $ids): Built
     {
-        $clean = self::check($content, [...self::AUDIO_RULES, ...self::QUESTION_RULES],
+        $clean = self::check($content, [...self::AUDIO_RULES, ...self::questionRules()],
             [...self::AUDIO_MESSAGES, ...self::QUESTION_MESSAGES]);
         [$questions, $answers, $feedback] = self::questions($clean, $ids);
 

@@ -22,35 +22,45 @@ final readonly class Announcements
 {
     public function __construct(private AuditTrail $audit, private TenantContext $context, private CurrentPerson $person, private CourseDirectory $courses, private CourseCategories $categories, private ChildClassrooms $classrooms, private Recipients $recipients, private StudentDirectory $people, private Notifier $notifier) {}
 
-    /**
-     * @param  string|null  $courseId  solo los de ese curso, para su pestaña
-     * @return list<array<string, mixed>> los más nuevos primero
-     */
+    /** @return list<array<string, mixed>> los que esperan que quien mira los confirme y, después, los más nuevos */
     public function list(?string $courseId = null): array
     {
+        return $this->page($courseId)['data'];
+    }
+
+    /**
+     * @param  string|null  $courseId  solo los de ese curso, para su pestaña
+     * @return array{data: list<array<string, mixed>>, total: int}
+     */
+    public function page(?string $courseId = null, int $page = 1, int $size = 50): array
+    {
         $me = $this->person->id();
-        $rows = DB::table('announcements as a')->leftJoin('courses as c', 'c.id', '=', 'a.course_id')->leftJoin('course_categories as k', 'k.id', '=', 'a.category_id')
+        $asked = $this->askedOf();
+        $found = DB::table('announcements as a')->leftJoin('courses as c', 'c.id', '=', 'a.course_id')->leftJoin('course_categories as k', 'k.id', '=', 'a.category_id')->leftJoin('course_categories as m', 'm.id', '=', 'k.parent_id')
             ->when($courseId !== null, fn (Builder $q) => $q->where('a.course_id', $courseId))
             // La base ya limita al alumno a lo suyo; a un docente le muestra todo, y aquí se queda con lo de sus cursos
             ->when($this->person->role() === 'TEACHER', fn (Builder $q) => $q->where(fn (Builder $w) => $w->where('a.author_id', $me)->orWhereIn('a.course_id', array_keys($this->courses->taught()))
-                ->orWhereIn('k.name', fn (Builder $x) => $x->from('courses')->whereIn('id', array_keys($this->courses->taught()))->whereNotNull('category')->select('category'))
+                ->orWhereIn('a.category_id', fn (Builder $x) => $x->from('course_categories as g')->join('courses as o', 'o.category', '=', 'g.name')->whereIn('o.id', array_keys($this->courses->taught()))->selectRaw('unnest(array[g.id, g.parent_id])'))
                 ->orWhere(fn (Builder $x) => $x->whereNull('a.course_id')->whereNull('a.category_id')->whereIn('a.audience', ['ALL', 'TEACHERS']))))
             // El que espera su hora solo lo ve quien puede retirarlo
             ->when(! $this->person->isAdministrator(), fn (Builder $q) => $q->where(fn (Builder $w) => $w->where('a.author_id', $me)->orWhereRaw('a.publish_at <= now()')))
             // Lo que se le lee a un niño no le abre el texto que era para su familia
             ->when($this->person->role() === 'STUDENT', fn (Builder $q) => $q->where('a.audience', '<>', 'PARENTS'))
             ->where(fn (Builder $w) => $w->whereNull('a.expires_at')->orWhere('a.expires_at', '>', now()))
-            ->orderByDesc('a.publish_at')->limit(50)->get(['a.id', 'a.title', 'a.body', 'a.audience', 'a.course_id', 'a.author_id', 'a.publish_at', 'a.expires_at', 'a.needs_ack', 'a.spoken', 'a.popup', 'a.category_id', 'a.goes_to', 'a.goes_text', 'c.title as course', 'k.name as category', DB::raw('a.publish_at > now() as waits')]);
+            ->when($asked !== [], fn (Builder $q) => $q->orderByRaw('(a.needs_ack and a.author_id <> ? and a.publish_at <= now() and a.audience in (?, ?)'.($this->person->role() === 'TEACHER' ? ' and a.course_id is null and a.category_id is null' : '').' and not exists (select 1 from announcement_acks y where y.announcement_id = a.id and y.user_id = ?)) desc', [$me, ...$asked, $me]))
+            ->orderByDesc('a.publish_at')->orderBy('a.id');
+        $total = $found->clone()->reorder()->count();
+        $rows = $found->forPage($page, $size)->get(['a.id', 'a.title', 'a.body', 'a.audience', 'a.course_id', 'a.author_id', 'a.publish_at', 'a.expires_at', 'a.needs_ack', 'a.spoken', 'a.popup', 'a.category_id', 'a.goes_to', 'a.goes_text', 'c.title as course', DB::raw("nullif(concat_ws(' › ', m.name, k.name), '') as category"), DB::raw('a.publish_at > now() as waits')]);
         $acked = DB::table('announcement_acks')->whereIn('announcement_id', $rows->where('needs_ack', true)->pluck('id')->all())->get(['announcement_id', 'user_id'])->groupBy('announcement_id');
-        $asked = [];
+        $counted = [];
         $names = $this->context->elevate(fn () => DB::table('users')->whereIn('id', $rows->pluck('author_id')->unique()->all())->selectRaw("id, first_name || ' ' || last_name as name")->pluck('name', 'id'));
 
-        return array_values($rows->map(function (stdClass $a) use ($me, $names, $acked, &$asked): array {
+        return ['total' => $total, 'data' => array_values($rows->map(function (stdClass $a) use ($me, $names, $acked, &$counted): array {
             $mine = $a->author_id === $me || $this->person->isAdministrator();
             $done = $acked->get($a->id)?->pluck('user_id')->all() ?? [];
             $counts = null;
             if ($a->needs_ack && $mine && ! $a->waits) {
-                $all = $asked["$a->audience|$a->course_id|$a->category_id|$a->author_id"] ??= $this->recipients->confirming($a->audience, $a->course_id, $a->category_id, $a->author_id);
+                $all = $counted["$a->audience|$a->course_id|$a->category_id|$a->author_id"] ??= $this->recipients->confirming($a->audience, $a->course_id, $a->category_id, $a->author_id);
                 $counts = ['done' => count(array_intersect($all, $done)), 'of' => count($all)];
             }
 
@@ -60,7 +70,7 @@ final readonly class Announcements
                 // Null: no es para quien mira, o no se le pide
                 'acked' => $this->isAsked($a) ? in_array($me, $done, true) : null,
             ];
-        })->all());
+        })->all())];
     }
 
     public function publish(string $title, string $body, string $audience, ?string $courseId, ?string $until, bool $email, bool $needsAck = false, ?string $spoken = null, bool $popup = false, ?string $categoryId = null, ?string $goesTo = null, ?string $goesText = null, ?string $from = null): void
@@ -148,6 +158,17 @@ final readonly class Announcements
     {
         /** @var array<string, string> */
         return DB::table('announcements')->whereNotNull('spoken')->orderByDesc('publish_at')->limit(5)->pluck('spoken', 'id')->all();
+    }
+
+    /** @return array{}|array{string, string} los públicos de los anuncios que quien mira puede tener por confirmar; vacío, ninguno */
+    private function askedOf(): array
+    {
+        return match ($this->person->role()) {
+            'PARENT' => ['ALL', 'PARENTS'],
+            'TEACHER' => ['ALL', 'TEACHERS'],
+            'STUDENT' => $this->classrooms->children([$this->person->id()]) === [] ? ['ALL', 'STUDENTS'] : [],
+            default => [],
+        };
     }
 
     /** ¿A quien mira se le pide confirmar este anuncio? Lo que es de otro curso ya lo esconde la base. */

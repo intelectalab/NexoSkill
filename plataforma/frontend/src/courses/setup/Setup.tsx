@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from 'react';
+import { Fragment, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 
 import { CertificateSettings } from '../../certificates/CourseCertificate';
 import { Weights } from '../../grades/Weights';
@@ -7,23 +7,24 @@ import { inputOf } from '../../sales/amounts';
 import { type CourseOffer, eachPart, money, sales } from '../../sales/api';
 import { texts as moduleTexts } from '../../sales/moduleTexts';
 import { useFeature, useSay } from '../../template';
+import { asApiError } from '../../http';
 import { levelOfStudents } from '../../theme/level';
 import { Check } from '../../ui/Check';
 import { Notice } from '../../ui/Notice';
-import { SaveState } from '../../ui/SaveState';
-import { type Autosave, mostUrgent, useAutosave } from '../../ui/useAutosave';
+import { SaveButton, SaveGuard } from '../../ui/SaveButton';
+import { SavePageContext, useSavePage, useSavePart } from '../../ui/saving';
 import { useLoad } from '../../ui/useLoad';
-import { useSubmit } from '../../ui/useSubmit';
 import { courses, type Draft } from '../api';
 import { BringDialog } from '../BringDialog';
 import { CourseCard } from '../CourseCard';
 import { factsOf } from '../facts';
 import { Basic } from './Basic';
+import { useCode } from './code';
 import { Dates } from './Dates';
 import { Entry } from './Entry';
 import { Missing } from './Missing';
 import { Part } from './Part';
-import { Sale } from './Sale';
+import { Sale, withDraft } from './Sale';
 import { Study } from './Study';
 import { sumOf } from './sums';
 import { lacks } from './checks';
@@ -32,6 +33,24 @@ import { toInput, type Values, valuesOf } from './values';
 
 type Step = keyof typeof texts.names;
 const placeOf = (step: Step) => `ajustes-${step}`;
+/** Las partes que guardan aparte de los datos del curso, y en cuál se cambian. */
+const PLACES: Record<string, Step> = {
+  sale: 'sale',
+  visible: 'basic',
+  teachers: 'study',
+  reminders: 'dates',
+  weights: 'grades',
+  paid: 'grades',
+};
+/** Dónde está cada dato del curso; los demás están en «Lo básico». */
+const FIELDS: Record<string, Step> = {
+  ...of('study', 'mode has_practice has_mocks has_ranking hours modules sequential openings gates'),
+  ...of('dates', 'starts_on ends_on enroll_from enroll_until access_days after_end after_days'),
+  ...of('entry', 'seats enroll_key self_enroll'),
+};
+function of(step: Step, names: string): Record<string, Step> {
+  return Object.fromEntries(names.split(' ').map((name) => [name, step]));
+}
 
 /** Los «Ajustes» de un curso, en una sola página: cada parte dice lo que tiene puesto y se abre para cambiarla. */
 export function Setup({ course, onSaved }: { course: Draft; onSaved: (next: Draft) => void }) {
@@ -44,16 +63,35 @@ export function Setup({ course, onSaved }: { course: Draft; onSaved: (next: Draf
     if (wanted) document.getElementById(placeOf(wanted))?.scrollIntoView({ block: 'start' });
   }, [wanted]);
   const [v, setV] = useState(() => valuesOf(course));
-  const auto = useAutosave<Values>(async (change) =>
-    onSaved(await courses.settings(course.id, toInput(change))),
-  );
-  /** «Venta y pagos» guarda por su lado: arriba se dice cómo van las dos. */
-  const [saleAuto, setSaleAuto] = useState<Autosave | null>(null);
+  // La clave de matrícula no se deja en el navegador
+  const page = useSavePage(`curso:${course.id}`, ['enroll_key']);
+  /** Un curso de antes sin código lo trae propuesto, hasta que alguien escriba otro. */
+  const [coded, setCoded] = useState(false);
+  const code = useCode(v.title, {
+    except: course.id,
+    written: course.short_name || coded ? v.short_name : null,
+  });
+  const main = useSavePart<Values>(page, 'course', async (change) => {
+    const input = toInput(change);
+    // Se guarda lo que se ve: también el código propuesto. Si justo lo tomó otro curso, lo demás se guarda igual
+    const proposed = !code.own && code.value !== '' ? { short_name: code.value } : null;
+    const saved = await courses
+      .settings(course.id, { ...proposed, ...input })
+      .catch((e: unknown) => {
+        if (proposed && asApiError(e).fields.short_name) return courses.settings(course.id, input);
+        throw e;
+      });
+    if (proposed) setV((now) => ({ ...now, short_name: saved.short_name ?? now.short_name }));
+    onSaved(saved);
+  });
+  /** Al recuperar lo que quedó sin guardar, cada parte se dibuja otra vez con eso. */
+  const [round, setRound] = useState(0);
   const [bringing, setBringing] = useState(false);
   const [brought, setBrought] = useState(false);
   const set = (change: Partial<Values>) => {
     setV({ ...v, ...change });
-    auto.change(change);
+    if ('short_name' in change) setCoded(true);
+    main.change(change, valuesOf(course));
   };
 
   const sells = useFeature('sales');
@@ -62,7 +100,19 @@ export function Setup({ course, onSaved }: { course: Draft; onSaved: (next: Draf
     (signal) => (prices ? sales.offer(course.id, signal) : Promise.resolve(null)),
     course.id,
   );
-  const byModules = offer?.mode === 'MODULES' && offer.listed;
+  /** Cómo quedaría la venta por módulos con lo que se está escribiendo. */
+  const [preview, setPreview] = useState<CourseOffer | null>(null);
+  const shown = preview ?? offer;
+  const byModules = shown?.mode === 'MODULES' && shown.listed;
+  /** Lo último que respondió el servidor, aunque la pantalla todavía no se dibuje con eso. */
+  const offerNow = useRef(offer);
+  useEffect(() => {
+    offerNow.current = offer;
+  });
+  const keepOffer = (next: CourseOffer) => {
+    offerNow.current = next;
+    setOffer(next);
+  };
   const [known] = useLoad((signal) => courses.cards('', signal), 'categorias');
   const weighs = useMay('grades.change');
   const certifies = useMay('certificates.manage');
@@ -79,14 +129,15 @@ export function Setup({ course, onSaved }: { course: Draft; onSaved: (next: Draf
     setSeen([...new Set([...seen, ...next])]);
   };
   const toggle = (key: Step) => {
-    void auto.flush();
     setWanted(null);
     show(open.includes(key) ? open.filter((k) => k !== key) : [...open, key]);
   };
   const whole = steps.every((key) => open.includes(key));
-  const props = { course, v, set, fields: auto.fields, onSaved };
+  const props = { course, v, set, fields: main.fields, onSaved };
   const pages: Record<Step, () => ReactNode> = {
-    basic: () => <Basic {...props} categories={known ? (known.categories ?? []) : null} />,
+    basic: () => (
+      <Basic {...props} code={code} categories={known ? (known.categories ?? []) : null} />
+    ),
     study: () => (
       <Study
         {...props}
@@ -104,21 +155,20 @@ export function Setup({ course, onSaved }: { course: Draft; onSaved: (next: Draf
           offer={offer}
           free={v.self_enroll}
           onFree={(self_enroll) => set({ self_enroll })}
-          onChange={setOffer}
-          onAuto={setSaleAuto}
+          onChange={keepOffer}
+          onPreview={setPreview}
           onModules={() => void courses.get(course.id).then(onSaved, () => undefined)}
         />
       ),
     entry: () => (
       <Entry
         {...props}
-        onSale={offer && offer.listed && offer.price !== null}
+        onSale={shown && shown.listed && shown.price !== null}
         byModules={byModules}
       />
     ),
     grades: () => (
       <>
-        <p className="text-muted">{texts.grades.note}</p>
         {weighs && !kids && (
           <section className="grid gap-3">
             <h3 className="text-xl font-bold">{texts.grades.weights}</h3>
@@ -131,7 +181,9 @@ export function Setup({ course, onSaved }: { course: Draft; onSaved: (next: Draf
         {certificates && (
           <section className="grid gap-3">
             <h3 className="text-xl font-bold">{texts.grades.certificate}</h3>
-            {offer && byModules && <PaidCertificate offer={offer} onChange={setOffer} />}
+            {offer && byModules && (
+              <PaidCertificate offer={offer} now={() => offerNow.current} onChange={keepOffer} />
+            )}
             <CertificateSettings courseId={course.id} />
           </section>
         )}
@@ -141,138 +193,178 @@ export function Setup({ course, onSaved }: { course: Draft; onSaved: (next: Draf
   };
   // Lo mismo que lista «Lo que falta», para decirlo ya en la barra
   const left = lacks(course, offer);
-  const onSale = offer?.listed ? offer.price : null;
+  const openAlso = (more: Step[]) =>
+    show([...new Set([...open, ...more.filter((key) => steps.includes(key))])]);
+  const onSale = shown?.listed ? shown.price : null;
   return (
-    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_17rem]">
-      <div className="grid min-w-0 gap-3">
-        <div className="bg-page sticky top-15 z-10 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 py-1">
-          <SaveState auto={saleAuto ? mostUrgent(auto, saleAuto) : auto} idle={texts.autosave} />
-          <button
-            type="button"
-            onClick={() => show(whole ? [] : steps)}
-            className="text-brand-ink min-h-11 font-semibold"
-          >
-            {whole ? texts.closeAll : texts.openAll}
-          </button>
-          {/* Solo ayuda: no impide nada */}
-          {left.length > 0 && (
+    <SavePageContext value={page}>
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_17rem]">
+        <div className="grid min-w-0 gap-3">
+          <SaveGuard
+            page={page}
+            onRecover={(parts) => {
+              setV({ ...v, ...parts.course });
+              if (parts.course && 'short_name' in parts.course) setCoded(true);
+              if (offer && parts.sale) setOffer(withDraft(offer, parts.sale));
+              setRound(round + 1);
+              openAlso(
+                Object.entries(parts).flatMap(([name, values]) =>
+                  name === 'course'
+                    ? Object.keys(values).map((field) => FIELDS[field] ?? 'basic')
+                    : [PLACES[name] ?? 'grades'],
+                ),
+              );
+            }}
+          />
+          <div className="bg-page sticky top-15 z-10 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 py-1">
+            <SaveButton
+              page={page}
+              onWrong={() =>
+                openAlso([
+                  ...Object.keys(page.fields('course')).map(
+                    (field) => FIELDS[field.split('.')[0] ?? ''] ?? 'basic',
+                  ),
+                  ...page
+                    .wrongParts()
+                    .flatMap((name) =>
+                      name === 'course' ? [] : [PLACES[name] ?? ('grades' as const)],
+                    ),
+                ])
+              }
+            />
             <button
               type="button"
-              title={left.join(', ')}
-              onClick={() => {
-                show([...new Set<Step>([...open, 'missing'])]);
-                document.getElementById(placeOf('missing'))?.scrollIntoView({ block: 'start' });
-              }}
+              onClick={() => show(whole ? [] : steps)}
               className="text-brand-ink min-h-11 font-semibold"
             >
-              {texts.leftToDo(left.length)}
+              {whole ? texts.closeAll : texts.openAll}
             </button>
-          )}
-        </div>
-        <div className="border-line bg-surface divide-line divide-y overflow-clip rounded-2xl border">
-          {steps.map((key) => (
-            <Part
-              key={key}
-              id={placeOf(key)}
-              name={texts.names[key]}
-              sum={say(sumOf[key]({ course, v, offer, weighs: weighs && !kids, certificates }))}
-              open={open.includes(key)}
-              onToggle={() => toggle(key)}
-            >
-              {/* Lo que ya se abrió sigue montado: lo que tiene su propio botón no se pierde al cerrarlo */}
-              {seen.includes(key) && pages[key]()}
-            </Part>
-          ))}
-          {/* El que es solo de simulacros no tiene módulos */}
-          {v.mode !== 'MOCKS' && (
-            <section className="hover:bg-soft relative grid min-h-14 items-center gap-x-6 px-5 py-2.5 sm:grid-cols-[14rem_minmax(0,1fr)]">
-              <h2 className="text-lg font-bold">
-                <button
-                  type="button"
-                  aria-haspopup="dialog"
-                  onClick={() => {
-                    setBrought(false);
-                    setBringing(true);
-                  }}
-                  className="text-left after:absolute after:inset-0"
-                >
-                  {say(texts.bring.name)}
-                </button>
-              </h2>
-              <p
-                role="status"
-                className={`text-[0.9375rem] ${brought ? 'text-ok font-semibold' : 'text-muted'}`}
+            {/* Solo ayuda: no impide nada */}
+            {left.length > 0 && (
+              <button
+                type="button"
+                title={left.join(', ')}
+                onClick={() => {
+                  show([...new Set<Step>([...open, 'missing'])]);
+                  document.getElementById(placeOf('missing'))?.scrollIntoView({ block: 'start' });
+                }}
+                className="text-brand-ink min-h-11 font-semibold"
               >
-                {brought ? texts.bring.done : texts.bring.about}
-              </p>
-            </section>
+                {texts.leftToDo(left.length)}
+              </button>
+            )}
+          </div>
+          <div className="border-line bg-surface divide-line divide-y overflow-clip rounded-2xl border">
+            {steps.map((key) => (
+              <Part
+                key={key}
+                id={placeOf(key)}
+                name={texts.names[key]}
+                sum={say(
+                  sumOf[key]({ course, v, offer: shown, weighs: weighs && !kids, certificates }),
+                )}
+                open={open.includes(key)}
+                onToggle={() => toggle(key)}
+              >
+                {/* Lo que ya se abrió sigue montado: lo que tiene su propio botón no se pierde al cerrarlo */}
+                {seen.includes(key) && <Fragment key={round}>{pages[key]()}</Fragment>}
+              </Part>
+            ))}
+            {/* El que es solo de simulacros no tiene módulos */}
+            {v.mode !== 'MOCKS' && (
+              <section className="hover:bg-soft relative grid min-h-14 items-center gap-x-6 px-5 py-2.5 sm:grid-cols-[14rem_minmax(0,1fr)]">
+                <h2 className="text-lg font-bold">
+                  <button
+                    type="button"
+                    aria-haspopup="dialog"
+                    onClick={() => {
+                      setBrought(false);
+                      setBringing(true);
+                    }}
+                    className="text-left after:absolute after:inset-0"
+                  >
+                    {say(texts.bring.name)}
+                  </button>
+                </h2>
+                <p
+                  role="status"
+                  className={`text-[0.9375rem] ${brought ? 'text-ok font-semibold' : 'text-muted'}`}
+                >
+                  {brought ? texts.bring.done : texts.bring.about}
+                </p>
+              </section>
+            )}
+          </div>
+          {bringing && (
+            <BringDialog
+              course={course}
+              section={null}
+              level={course.level ?? levelOfStudents()}
+              onBrought={(next) => {
+                onSaved(next);
+                setBringing(false);
+                setBrought(true);
+              }}
+              onClose={() => setBringing(false)}
+            />
           )}
         </div>
-        {bringing && (
-          <BringDialog
-            course={course}
-            section={null}
-            level={course.level ?? levelOfStudents()}
-            onBrought={(next) => {
-              onSaved(next);
-              setBringing(false);
-              setBrought(true);
-            }}
-            onClose={() => setBringing(false)}
-          />
-        )}
-      </div>
-      <aside
-        aria-label={texts.preview}
-        className="grid max-w-xs gap-3 xl:sticky xl:top-19 xl:max-w-none"
-      >
-        <h2 className="text-lg font-bold">{texts.preview}</h2>
-        <CourseCard
-          to={null}
-          course={{
-            id: course.id,
-            title: v.title,
-            category: v.category,
-            cover: course.cover,
-            drawing: v.drawing,
-            world: v.world,
-          }}
+        <aside
+          aria-label={texts.preview}
+          className="grid max-w-xs gap-3 xl:sticky xl:top-19 xl:max-w-none"
         >
-          <span className="text-[0.9375rem]">
-            {say(
-              factsOf({
-                sections: course.sections.length,
-                hours: Number(v.hours),
-                mode: v.mode,
-                starts_on: v.starts_on,
-              }),
-            )}
-          </span>
-        </CourseCard>
-        {onSale && (
-          <p>
-            <b>
-              {byModules && offer.modules
-                ? moduleTexts.from(money(startOf(offer.modules)))
-                : money(onSale)}
-            </b>
-            {byModules && (
-              <span className="text-muted block text-[0.9375rem]">{moduleTexts.toStart}</span>
-            )}
-            {!byModules && (offer?.parts ?? 1) > 1 && (
-              <span className="text-muted block text-[0.9375rem]">
-                {texts.sale.each(offer?.parts ?? 1, money(eachPart(onSale, offer?.parts ?? 1)[0]))}
-              </span>
-            )}
-          </p>
-        )}
-      </aside>
-    </div>
+          <h2 className="text-lg font-bold">{texts.preview}</h2>
+          <CourseCard
+            to={null}
+            course={{
+              id: course.id,
+              title: v.title,
+              category: v.category,
+              cover: course.cover,
+              drawing: v.drawing,
+              world: v.world,
+            }}
+          >
+            <span className="text-[0.9375rem]">
+              {say(
+                factsOf({
+                  sections: course.sections.length,
+                  hours: Number(v.hours),
+                  mode: v.mode,
+                  starts_on: v.starts_on,
+                }),
+              )}
+            </span>
+          </CourseCard>
+          {onSale && (
+            <p>
+              <b>
+                {byModules && shown.modules
+                  ? moduleTexts.from(money(startOf(shown.modules)))
+                  : money(onSale)}
+              </b>
+              {byModules && (
+                <span className="text-muted block text-[0.9375rem]">{moduleTexts.toStart}</span>
+              )}
+              {!byModules && (shown?.parts ?? 1) > 1 && (
+                <span className="text-muted block text-[0.9375rem]">
+                  {texts.sale.each(
+                    shown?.parts ?? 1,
+                    money(eachPart(onSale, shown?.parts ?? 1)[0]),
+                  )}
+                </span>
+              )}
+            </p>
+          )}
+        </aside>
+      </div>
+    </SavePageContext>
   );
 }
 
 /** Lo que se paga el primer día. */
-const startOf = ({ calendar }: NonNullable<CourseOffer['modules']>) =>
+const startOf = ({ calendar, start }: NonNullable<CourseOffer['modules']>) =>
+  start ??
   calendar
     .filter((p) => p.due_on === calendar[0]?.due_on)
     .reduce((sum, p) => sum + Number(p.amount), 0)
@@ -281,23 +373,32 @@ const startOf = ({ calendar }: NonNullable<CourseOffer['modules']>) =>
 /** Con la venta por módulos, el certificado puede esperar a que se completen los pagos. */
 function PaidCertificate({
   offer,
+  now,
   onChange,
 }: {
   offer: CourseOffer;
+  /** Con lo que se acaba de guardar en «Venta y pagos». */
+  now: () => CourseOffer | null;
   onChange: (offer: CourseOffer) => void;
 }) {
   const t = moduleTexts.setup;
-  const [on, setOn] = useState(offer.modules?.paid_certificate ?? false);
-  const save = useSubmit(async () => {
-    const terms = inputOf(offer);
-    if (terms) onChange(await sales.modules(offer.id, { ...terms, paid_certificate: !on }));
-    setOn(!on);
-  });
+  const saved = offer.modules?.paid_certificate ?? false;
+  const part = useSavePart<{ on: boolean }>(
+    useContext(SavePageContext),
+    'paid',
+    async ({ on = false }) => {
+      const terms = inputOf(now() ?? offer);
+      if (terms) onChange(await sales.modules(offer.id, { ...terms, paid_certificate: on }));
+    },
+    { together: true, last: true },
+  );
   return (
     <div className="grid gap-1">
-      {save.message && <Notice>{save.message}</Notice>}
-      {save.fields.opens && <Notice>{save.fields.opens}</Notice>}
-      <Check checked={on} disabled={save.busy} onChange={save.run}>
+      {part.fields.opens && <Notice>{part.fields.opens}</Notice>}
+      <Check
+        checked={part.pending.on ?? saved}
+        onChange={(e) => part.change({ on: e.target.checked }, { on: saved })}
+      >
         {t.certificate}
       </Check>
       <p className="text-muted">{t.certificateHint}</p>

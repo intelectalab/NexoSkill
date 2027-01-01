@@ -1,3 +1,4 @@
+import type { Picks } from '../live/api';
 import type { FileInfo } from '../files';
 import { request } from '../http';
 import type { ActivityQuestion, Result } from '../questions/api';
@@ -149,8 +150,14 @@ export interface SharedSettings {
     recording_url: string | null;
     cancelled: boolean;
   };
-  /** Las preguntas se eligen al abrirla. */
-  GAME: { text: string };
+  /** En clase, las preguntas se eligen al abrirla. Programada, aquí: `add` es lo que se está eligiendo. */
+  GAME: {
+    text: string;
+    mode?: 'CLASS' | 'SCHEDULED';
+    seconds?: number;
+    questions?: { id: string; kind: string; stem: string }[];
+    add?: Picks;
+  };
 }
 export type AnySettings = SharedSettings[SharedType];
 
@@ -208,6 +215,8 @@ export interface TopicState extends Post {
   staff: boolean;
   open: boolean;
   replies: Post[];
+  /** Cuántas hay, aunque lleguen las últimas. */
+  replies_total?: number;
 }
 export interface WallPost {
   id: string;
@@ -242,6 +251,8 @@ export interface GlossaryState {
   staff: boolean;
   can_add: boolean;
   categories?: string[];
+  /** Cuántas palabras hay, aunque lleguen las primeras. */
+  total?: number;
   entries: {
     id: string;
     term: string;
@@ -308,6 +319,8 @@ export interface SurveyState {
 }
 export interface CommentsState {
   open: boolean;
+  /** Cuántos hay, aunque lleguen los últimos. */
+  total?: number;
   comments: { id: string; body: string; at: string; author: Author | null; can_delete: boolean }[];
 }
 export interface ClassState {

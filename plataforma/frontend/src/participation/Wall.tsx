@@ -40,6 +40,7 @@ import {
   Tag,
 } from './common';
 import { texts } from './texts';
+import { useSay } from '../template';
 
 const t = texts.wall;
 const MOVING = 'application/x-muro';
@@ -56,6 +57,7 @@ export function Wall({
   itemId: string;
   sample?: WallState;
 }) {
+  const say = useSay();
   const room = roomOf('wall', courseId, itemId);
   const guest = useGuest();
   const [loaded, error, setShown] = useLoad(
@@ -172,7 +174,7 @@ export function Wall({
                     <By author={p.author} at={p.at} />
                     {p.pending && (
                       <p>
-                        <Tag warn>{texts.pending}</Tag>
+                        <Tag warn>{say(texts.pending)}</Tag>
                       </p>
                     )}
                     {p.body && <PlainText text={p.body} />}
@@ -280,6 +282,7 @@ function NewPost({
   review: boolean;
   onDone: () => Promise<void>;
 }) {
+  const say = useSay();
   // La misma en cada reintento: si la red falla, no se publica dos veces
   const [key, setKey] = useState(() => crypto.randomUUID());
   const [body, setBody] = useState('');
@@ -332,7 +335,7 @@ function NewPost({
           onlyPhotos={accepts === 'PHOTOS'}
         />
       )}
-      {review && <p className="text-muted">{texts.reviewNote}</p>}
+      {review && <p className="text-muted">{say(texts.reviewNote)}</p>}
       <Button
         type="submit"
         className="justify-self-start"

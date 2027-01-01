@@ -11,7 +11,9 @@ use App\Modules\Questions\Domain\FormulaError;
 use App\Modules\Questions\Domain\Game;
 use App\Modules\Questions\Domain\InvalidResponse;
 use App\Modules\Questions\Domain\KindCatalog;
+use App\Modules\Questions\Domain\Pieces;
 use App\Modules\Questions\Domain\Salvages;
+use App\Shared\Text\Marks;
 use Illuminate\Validation\ValidationException;
 use Random\Engine\Mt19937;
 use Random\Randomizer;
@@ -105,7 +107,7 @@ final readonly class Judge
 
             // No se comprobó: una grabación inventada chocaría con la de otra respuesta y dejaría el intento sin corregir
             return ['response' => array_diff_key($raw, ['recording' => true, 'url' => true]), 'fraction' => 0.0, 'closed' => true, 'result' => [
-                'state' => 'WRONG', 'fraction' => 0.0, 'feedback' => [str_replace(' No gastaste el intento.', '', $e->getMessage())], 'solution' => $kind->solution($version['secret']), 'explanation' => $version['explanation'],
+                'state' => 'WRONG', 'fraction' => 0.0, 'feedback' => [str_replace(' No gastaste el intento.', '', $e->getMessage())], 'solution' => $kind->solution($version['secret']), 'explanation' => $version['explanation'], ...self::owed($version),
             ]];
         }
     }
@@ -118,7 +120,7 @@ final readonly class Judge
      */
     public function blank(array $version): array
     {
-        return ['state' => 'WRONG', 'fraction' => 0.0, 'feedback' => [], 'solution' => KindCatalog::get($version['kind'])->solution($version['secret']), 'explanation' => $version['explanation']];
+        return ['state' => 'WRONG', 'fraction' => 0.0, 'feedback' => [], 'solution' => KindCatalog::get($version['kind'])->solution($version['secret']), 'explanation' => $version['explanation'], ...self::owed($version)];
     }
 
     /**
@@ -132,7 +134,10 @@ final readonly class Judge
     {
         $kind = KindCatalog::get($version['kind']);
         $fraction = $kind->grade($version['prompt'], $version['secret'], $response);
-        $said = array_intersect_key($version['feedback'], array_flip($kind->mistakes($version['secret'], $response)));
+        $said = array_intersect_key($version['feedback'], array_flip($kind instanceof Pieces ? $kind->missed($version['prompt'], $version['secret'], $response) : $kind->mistakes($version['secret'], $response)));
+        if ($kind instanceof Pieces) {
+            $said = array_combine(array_keys($said), array_map(fn (string $id): string => self::about($kind->nameOf($version['prompt'], $id), $said[$id]), array_keys($said)));
+        }
         // El mensaje de un error típico espera a que la pregunta se cierre; el de una etapa o un inciso se muestra en su sitio
         $late = array_filter($said, ErrorKey::waits(...), ARRAY_FILTER_USE_KEY);
         $notes = array_filter($late, fn (string $key): bool => ErrorKey::part($key) !== null, ARRAY_FILTER_USE_KEY);
@@ -161,8 +166,52 @@ final readonly class Judge
             'feedback' => [...array_values(array_filter($late, fn (string $key): bool => ErrorKey::part($key) === null, ARRAY_FILTER_USE_KEY)), ...$feedback],
             ...($notes === [] ? [] : ['notes' => $notes]),
             'solution' => $kind->solution($version['secret']),
-            'explanation' => $version['explanation'],
+            'explanation' => $version['explanation'], ...self::owed($version),
         ]];
+    }
+
+    /**
+     * Cómo quedó una sola pieza, sin comprobar la pregunta. Solo donde queda otra oportunidad: con una, decirlo sería dar la
+     * respuesta antes de tiempo.
+     *
+     * @param  Version  $version
+     * @param  int  $missed  cuántas ya se le dijo que no iban
+     * @return array{right: bool, feedback: string, hint: string}|null null si aquí no se dice
+     */
+    public function piece(array $version, string $piece, string $target, int $missed = 0): ?array
+    {
+        $kind = KindCatalog::get($version['kind']);
+        if (! $kind instanceof Pieces || $kind->tries($version['prompt']) < 2) {
+            return null;
+        }
+        // Con uno o dos lugares, fallar ya dice dónde va: después del primer fallo no se dice más. Con más lugares, uno menos que ellos
+        if ($missed >= max(1, $kind->places($version['prompt']) - 1)) {
+            return null;
+        }
+        $right = $kind->fits($version['prompt'], $version['secret'], $piece, $target);
+
+        return $right === null ? null : ['right' => $right, 'feedback' => $right ? '' : ($version['feedback'][$piece] ?? ''), 'hint' => $right ? '' : $version['hint']];
+    }
+
+    /**
+     * A quién se deben las imágenes de las pistas, completo: antes de cerrar, la dirección podría decir la respuesta.
+     *
+     * @param  Version  $version
+     * @return array{owed?: list<array{image: array{id: string, ratio: float}}>}
+     */
+    private static function owed(array $version): array
+    {
+        $owed = QuestionImages::owed([$version['prompt'], $version['secret']]);
+
+        return $owed === [] ? [] : ['owed' => $owed];
+    }
+
+    /** De cuál se habla: con varias mal puestas, un audio solo no lo dice. */
+    private static function about(string $name, string $said): string
+    {
+        $name = trim(str_replace(['*', '`', "\n"], ' ', $name));
+
+        return $name === '' ? $said : "**$name:**".(Marks::embeds(strtok($said, "\n") ?: '') === [] ? ' ' : "\n\n").$said;
     }
 
     /**

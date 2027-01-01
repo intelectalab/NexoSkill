@@ -17,6 +17,8 @@ import { useSubmit } from '../ui/useSubmit';
 import { act, type GlossaryState, read, type Room, roomOf } from './api';
 import { Attach, card, PlainText, PostFiles, Quiet, Tag } from './common';
 import { texts } from './texts';
+import { Cut } from '../ui/Cut';
+import { useSay } from '../template';
 
 const t = texts.glossary;
 
@@ -36,6 +38,7 @@ export function Glossary({
   itemId: string;
   sample?: GlossaryState;
 }) {
+  const say = useSay();
   const room = roomOf('glossary', courseId, itemId);
   const guest = useGuest();
   const [loaded, error, setShown] = useLoad(
@@ -89,6 +92,7 @@ export function Glossary({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
+          <Cut shown={shown.entries.length} total={shown.total} />
           {categories.length > 0 && (
             <div role="group" aria-label={t.category} className="flex flex-wrap gap-2">
               {['', ...categories].map((c) => (
@@ -111,7 +115,7 @@ export function Glossary({
                 <dt className="flex flex-wrap items-center gap-2 text-xl font-bold break-words">
                   {e.term}
                   {e.category && <Tag>{e.category}</Tag>}
-                  {e.pending && <Tag warn>{texts.pending}</Tag>}
+                  {e.pending && <Tag warn>{say(texts.pending)}</Tag>}
                 </dt>
                 <dd className="grid gap-2">
                   <PlainText text={e.meaning} />
@@ -178,6 +182,7 @@ function NewEntry({
   onDone: () => Promise<void>;
   onClose: () => void;
 }) {
+  const say = useSay();
   const [key] = useState(() => crypto.randomUUID());
   const [term, setTerm] = useState('');
   const [meaning, setMeaning] = useState('');
@@ -237,7 +242,7 @@ function NewEntry({
         onlyPhotos
         label={t.image}
       />
-      {review && <p className="text-muted">{texts.reviewNote}</p>}
+      {review && <p className="text-muted">{say(texts.reviewNote)}</p>}
       <div className="flex flex-wrap gap-3">
         <Button
           type="submit"

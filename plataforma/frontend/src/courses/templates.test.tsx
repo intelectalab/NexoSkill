@@ -67,6 +67,7 @@ beforeEach(() => {
   saved = {
     id: 'c1',
     title: 'Costura',
+    short_name: 'COS',
     summary: null,
     sequential: false,
     level: null,
@@ -124,68 +125,77 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   history.replaceState(null, '', '/');
   vi.unstubAllGlobals();
 });
 
-it('sin patrones, «Empezar desde» busca entre todos: dice cuántos hay y se elige con el teclado', async () => {
+const templates = () => screen.getByRole('combobox', { name: 'Seleccione plantilla' });
+
+it('la plantilla se busca dentro del campo por nombre o código, y se elige con el teclado', async () => {
   routes['POST /courses/k399/copy'] = () => json({ data: { id: 'n1' } }, 201);
   render(<NewCourse id={null} />);
   await userEvent.type(screen.getByLabelText('Nombre del curso'), 'Nuevo');
-  const field = await screen.findByRole('combobox', { name: 'Empezar desde' });
-  expect(await screen.findByText('412 cursos en total')).toBeVisible();
+  expect(templates()).toHaveValue('Ninguna · empezar en blanco');
+  // Qué se copia y qué no, sin abrir la lista
+  expect(screen.getByText(/^Se copia todo lo armado.*No se copian alumnos/)).toBeVisible();
   expect(screen.queryByRole('listbox')).toBeNull();
 
-  await userEvent.type(field, 'c-399');
-  expect(await screen.findByText('1 curso encontrado')).toBeInTheDocument();
-  expect(screen.getByRole('option', { name: /Curso 399.*C-399/ })).toHaveAttribute(
+  await userEvent.click(templates());
+  expect(
+    await screen.findByText(/^Se muestran 30 de 412 cursos\. Escribe el nombre o el código/),
+  ).toBeVisible();
+  await userEvent.type(templates(), 'c-399');
+  expect(await screen.findByRole('option', { name: 'Curso 399 · C-399' })).toHaveAttribute(
     'aria-selected',
     'true',
   );
+  await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(1));
   await userEvent.keyboard('{Enter}');
   // Enter elige: no crea el curso
   expect(sent('POST /courses/k399/copy')).toHaveLength(0);
-  expect(screen.getByRole('group', { name: 'Empezar desde' })).toHaveTextContent('Curso 399');
-  expect(screen.getByRole('button', { name: 'Cambiar' })).toHaveFocus();
+  expect(templates()).toHaveValue('Curso 399 · C-399');
   await userEvent.click(screen.getByRole('button', { name: 'Crear curso' }));
   await waitFor(() => expect(sent('POST /courses/k399/copy')).toHaveLength(1));
 });
 
-it('con patrones se listan solo ellos, y debajo se puede buscar entre todos', async () => {
-  rows = [...many, card('p', 'Matemática base', { short_name: 'MAT-0', is_template: true })];
+it('los cursos patrón van primero, cada uno con su categoría, y se puede volver a «Ninguna»', async () => {
+  rows = [
+    card('p', 'Geometría', { short_name: 'GEO234', category: 'Ciencias', is_template: true }),
+    ...many.slice(0, 2),
+  ];
   render(<NewCourse id={null} />);
-  const pick = await screen.findByLabelText('Empezar desde');
-  expect(
-    within(pick)
-      .getAllByRole('option')
-      .map((o) => o.textContent),
-  ).toEqual(['Un curso en blanco', 'Matemática base · MAT-0']);
-  await userEvent.selectOptions(pick, 'p');
-  expect(screen.getByText(/^Se copia todo lo armado/)).toBeVisible();
-  await userEvent.click(screen.getByRole('button', { name: 'Buscar entre todos los cursos' }));
-  expect(screen.queryByText(/^Se copia todo lo armado/)).toBeNull();
-  expect(
-    await screen.findByText('Se muestran 30 de 413 cursos. Escribe para encontrar el tuyo.'),
-  ).toBeVisible();
-  await userEvent.type(screen.getByRole('combobox', { name: 'Empezar desde' }), 'curso 400');
-  await userEvent.click(await screen.findByRole('option', { name: /Curso 400/ }));
-  expect(screen.getByText(/^Se copia todo lo armado/)).toBeVisible();
-  await userEvent.click(screen.getByRole('button', { name: 'Ver solo los cursos patrón' }));
-  expect(screen.getByLabelText('Empezar desde')).toHaveValue('');
+  await userEvent.click(templates());
+  await screen.findByRole('option', { name: 'Geometría · GEO234 · Ciencias' });
+  expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+    'Ninguna · empezar en blanco',
+    'Geometría · GEO234 · Ciencias',
+    'Curso 0 · C-0',
+    'Curso 1 · C-1',
+  ]);
+  expect(screen.getByText('Plantillas')).toBeVisible();
+  expect(screen.getByText('Otros cursos')).toBeVisible();
+  expect(sent('GET /courses').at(-1)?.query.get('templates_first')).toBe('1');
+  await userEvent.keyboard('{ArrowDown}{Enter}');
+  expect(templates()).toHaveValue('Geometría · GEO234');
+  expect(screen.queryByLabelText('Categoría')).toBeNull();
+
+  await userEvent.click(templates());
+  await userEvent.click(screen.getByRole('option', { name: 'Ninguna · empezar en blanco' }));
+  expect(templates()).toHaveValue('Ninguna · empezar en blanco');
+  await userEvent.type(templates(), 'nada así');
+  expect(await screen.findByText(/^Ningún curso coincide/)).toBeVisible();
+  await userEvent.keyboard('{Escape}');
+  expect(templates()).toHaveValue('Ninguna · empezar en blanco');
 });
 
-it('sin ningún curso todavía, no se ofrece empezar desde otro', async () => {
-  rows = [];
-  render(<NewCourse id={null} />);
-  await waitFor(() => expect(sent('GET /courses')).toHaveLength(2));
-  await waitFor(() => expect(screen.queryByLabelText('Empezar desde')).toBeNull());
-});
-
-it('la lista de cursos marca los patrones, los filtra y dice si no caben todos', async () => {
+it('la lista de cursos marca los patrones, los filtra y se pasa de página', async () => {
   rows = [card('p', 'Matemática base', { is_template: true }), ...many];
   routes['PUT /courses/k0'] = () => json({ data: saved });
   render(<CourseList admin />);
-  expect(await screen.findByText(/^Se muestran 200 de 413 cursos/)).toBeVisible();
+  expect(await screen.findByText('413 cursos')).toBeVisible();
+  expect(screen.getByText('Página 1 de 18')).toBeVisible();
+  expect(sent('GET /courses').at(-1)?.query.get('state')).toBe('OPEN');
   expect(screen.getAllByText('Patrón')).toHaveLength(1);
   await userEvent.click(screen.getByRole('button', { name: 'Acciones de Curso 0' }));
   await userEvent.click(screen.getByRole('menuitem', { name: 'Convertir en patrón' }));
@@ -213,6 +223,7 @@ it('en Ajustes se marca como patrón y se trae contenido, cada módulo a donde s
   routes['POST /courses/c1/bring'] = () => json({ data: saved }, 201);
   render(<Settings />);
   await userEvent.click(screen.getByRole('switch', { name: 'Es un curso patrón' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
   await waitFor(() => expect(sent('PUT /courses/c1')[0]?.body).toEqual({ is_template: true }), {
     timeout: 2000,
   });
@@ -256,34 +267,6 @@ it('los tres modos se ofrecen siempre; con los simulacros apagados en la institu
   await userEvent.click(screen.getByRole('button', { name: /^Solo simulacros/ }));
   expect(screen.getByText(/^Los simulacros están apagados en tu institución/)).toBeVisible();
 });
-
-it('«Guardado» se nota y termina en «Todo guardado»; un fallo dice por qué y deja reintentar', async () => {
-  render(<Settings />);
-  const said = () => screen.getAllByRole('status')[0];
-  expect(said()).toHaveTextContent('Se guarda solo.');
-  await userEvent.selectOptions(screen.getByLabelText('Nivel'), 'BASIC');
-  await waitFor(() => expect(said()).toHaveTextContent(/^Guardado$/), { timeout: 2000 });
-  expect(said()).not.toHaveClass('text-muted');
-  expect(said()?.querySelector('svg')).not.toBeNull();
-  await waitFor(() => expect(said()).toHaveTextContent(/^Todo guardado$/), { timeout: 6000 });
-
-  const works = routes['PUT /courses/c1'];
-  routes['PUT /courses/c1'] = () => json({ message: 'Sin conexión por ahora.' }, 503);
-  await userEvent.selectOptions(screen.getByLabelText('Nivel'), 'MIDDLE');
-  await waitFor(() => expect(said()).toHaveTextContent('No se guardó: '), { timeout: 2000 });
-  if (works) routes['PUT /courses/c1'] = works;
-  await userEvent.click(screen.getByRole('button', { name: 'Volver a intentar' }));
-  await waitFor(() => expect(said()).toHaveTextContent(/^Guardado$/));
-  expect(saved.difficulty).toBe('MIDDLE');
-
-  // Un dato que no se aceptó no está guardado, aunque ya no haya nada en camino
-  routes['PUT /courses/c1'] = () =>
-    json({ message: 'x', errors: { short_name: ['Otro curso ya usa ese nombre corto.'] } }, 422);
-  await userEvent.type(screen.getByLabelText('Nombre corto (opcional)'), 'M');
-  await waitFor(() => expect(said()).toHaveTextContent(/^Corrige lo marcado en rojo/), {
-    timeout: 2000,
-  });
-}, 20_000);
 
 it('con la pestaña «Simulacros» apagada, el aviso la enciende ahí mismo', async () => {
   history.replaceState(null, '', '/cursos/c1/evaluaciones/simulacros');

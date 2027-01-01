@@ -1,4 +1,4 @@
-import { Brain, Layers, Timer } from 'lucide-react';
+import { Brain, Layers, Timer, Volume2 } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { Button } from '../../ui/Button';
@@ -6,7 +6,11 @@ import { Check } from '../../ui/Check';
 import { Field } from '../../ui/Field';
 import { Select } from '../../ui/Select';
 import type { Image } from '../images';
-import { Credit, Picture } from '../Picture';
+import { type Media, isEmpty } from '../media/clue';
+import { MediaField, mediaErrorOf } from '../media/ClueField';
+import { ClipButtons, Owed } from '../media/ClueView';
+import { clueTexts } from '../media/clueTexts';
+import { Picture } from '../Picture';
 import { texts } from '../texts';
 import { defineGame, numberOrEmpty, removeAt, replaceAt } from './define';
 import { type Face, faceLabel, FaceEditor, FaceText, FaceView } from './faces';
@@ -21,6 +25,8 @@ interface Sides {
   b: string;
   /** Solo si alguno de los dos lados lleva una. */
   pictures?: { a?: { image: Image }; b?: { image: Image } };
+  /** Lo que suena o se mueve, por lado. */
+  media?: { a?: Media; b?: Media };
 }
 const noSides: Sides = { a: '', b: '' };
 
@@ -37,7 +43,15 @@ function withFace(row: Sides, side: 'a' | 'b', face: Face): Sides {
     b: row.b,
     [side]: face.text,
     ...(Object.keys(pictures).length > 0 ? { pictures } : {}),
+    ...(row.media && { media: row.media }),
   };
+}
+function withClip(row: Sides, side: 'a' | 'b', next: Media | undefined): Sides {
+  const { media, ...rest } = row;
+  const kept = Object.fromEntries(
+    Object.entries({ ...media, [side]: next }).filter(([, m]) => !isEmpty(m)),
+  );
+  return Object.keys(kept).length > 0 ? { ...rest, media: kept } : rest;
 }
 const faceOf = (row: Sides, side: 'a' | 'b'): Face => ({
   text: row[side],
@@ -84,14 +98,22 @@ function SidesForm({
               const at = `${field}.${String(i)}`;
               const name = names[s] ?? side;
               return (
-                <FaceEditor
-                  key={side}
-                  label={labels[side](i + 1)}
-                  value={faceOf(row, side)}
-                  maxLength={maxLength}
-                  onChange={(face) => onChange(replaceAt(value, i, withFace(row, side, face)))}
-                  error={errors[`${at}.${name}`] ?? errors[`${at}.pictures.${name}.image`]}
-                />
+                <div key={side} className="grid content-start gap-1">
+                  <FaceEditor
+                    label={labels[side](i + 1)}
+                    value={faceOf(row, side)}
+                    maxLength={maxLength}
+                    onChange={(face) => onChange(replaceAt(value, i, withFace(row, side, face)))}
+                    error={errors[`${at}.${name}`] ?? errors[`${at}.pictures.${name}.image`]}
+                  />
+                  <MediaField
+                    label={labels[side](i + 1)}
+                    image={false}
+                    value={row.media?.[side]}
+                    onChange={(next) => onChange(replaceAt(value, i, withClip(row, side, next)))}
+                    error={mediaErrorOf(errors, `${at}.media.${name}`)}
+                  />
+                </div>
               );
             })}
           </div>
@@ -107,10 +129,12 @@ function PairList({ rows }: { rows: Sides[] }) {
       {rows.map((row, i) => (
         <li key={i} className="flex flex-wrap items-center gap-x-2">
           <FaceText face={faceOf(row, 'a')} />
+          <ClipButtons media={row.media?.a} label={row.a || clueTexts.soundOf(2 * i + 1)} />
           <span>→</span>
           <strong>
             <FaceText face={faceOf(row, 'b')} />
           </strong>
+          <ClipButtons media={row.media?.b} label={row.b || clueTexts.soundOf(2 * i + 2)} />
         </li>
       ))}
     </ul>
@@ -127,23 +151,6 @@ const Stop = ({ onStop, children }: { onStop: () => void; children: ReactNode })
   </button>
 );
 
-/** Las que son de otro llevan a la vista a quién se deben. */
-function Owed({ images }: { images: Image[] }) {
-  const owed = images.filter((x, i) => {
-    const first = images.findIndex((y) => y.id === x.id) === i;
-    return first && x.author && x.license !== 'OWN';
-  });
-  if (owed.length === 0) return null;
-  return (
-    <div className="text-muted grid gap-1">
-      <p>{m.sources}</p>
-      {owed.map((image) => (
-        <Credit key={image.id} image={image} />
-      ))}
-    </div>
-  );
-}
-
 export const memoryPairs = defineGame<
   { pairs: Sides[] },
   { total: number; pictures?: true },
@@ -152,7 +159,7 @@ export const memoryPairs = defineGame<
     tries: number;
     found: number;
     /** Tapada, solo llega que está tapada. */
-    cards: { found: boolean; text: string | null; image?: Image }[];
+    cards: { found: boolean; text: string | null; image?: Image; media?: Media }[];
   }
 >({
   name: 'Memoria',
@@ -202,7 +209,7 @@ export const memoryPairs = defineGame<
               type="button"
               // Sin «disabled»: quien usa teclado perdería el lugar al voltearla
               aria-disabled={closed || card.text !== null}
-              aria-label={`${m.card(i + 1, card.text === null ? null : faceLabel(card.text, card.image))}${card.found ? `, ${m.found}` : ''}`}
+              aria-label={`${m.card(i + 1, card.text === null ? null : faceLabel(card.text, card.image) || clueTexts.soundOf(i + 1))}${card.found ? `, ${m.found}` : ''}`}
               onClick={() => {
                 if (!closed && card.text === null) onMove({ card: i });
               }}
@@ -223,7 +230,7 @@ export const memoryPairs = defineGame<
               ) : prompt.pictures ? (
                 <FaceView text={card.text} image={card.image} />
               ) : (
-                card.text
+                card.text || <Volume2 aria-hidden="true" className="size-9" />
               )}
             </button>
           </li>
@@ -232,6 +239,23 @@ export const memoryPairs = defineGame<
       <p role="status" className="font-semibold">
         {m.progress(board.found, prompt.total, board.tries)}
       </p>
+      {/* Lo que suena va aparte: la carta ya es un botón */}
+      {board.cards.some((card) => card.media) && (
+        <div className="bg-soft grid gap-2 rounded-xl p-3">
+          <p className="font-semibold">{clueTexts.onOpenCards}</p>
+          <ul className="flex flex-wrap gap-3">
+            {board.cards.map(
+              (card, i) =>
+                card.media && (
+                  <li key={i} className="flex items-center gap-2">
+                    <span className="text-muted">{m.place(i + 1)}</span>
+                    <ClipButtons media={card.media} label={m.place(i + 1)} />
+                  </li>
+                ),
+            )}
+          </ul>
+        </div>
+      )}
       <Owed images={board.cards.flatMap((card) => card.image ?? [])} />
       {!closed && <Stop onStop={() => onMove({ stop: true })}>{m.stop}</Stop>}
     </div>
@@ -243,19 +267,22 @@ interface Card {
   front: string;
   back: string;
   pictures?: { front?: { image: Image }; back?: { image: Image } };
+  media?: { front?: Media; back?: Media };
 }
 const noCard: Card = { front: '', back: '' };
-const asSides = ({ front, back, pictures: p }: Card): Sides => ({
+const asSides = ({ front, back, pictures: p, media: x }: Card): Sides => ({
   a: front,
   b: back,
   ...(p && {
     pictures: { ...(p.front && { a: p.front }), ...(p.back && { b: p.back }) },
   }),
+  ...(x && { media: { ...(x.front && { a: x.front }), ...(x.back && { b: x.back }) } }),
 });
-const asCard = ({ a: front, b: back, pictures: p }: Sides): Card => ({
+const asCard = ({ a: front, b: back, pictures: p, media: x }: Sides): Card => ({
   front,
   back,
   ...(p && { pictures: { ...(p.a && { front: p.a }), ...(p.b && { back: p.b }) } }),
+  ...(x && { media: { ...(x.a && { front: x.a }), ...(x.b && { back: x.b }) } }),
 });
 
 /** La imagen de un lado: entera, y baja para que las dos quepan en un teléfono. */
@@ -276,6 +303,7 @@ export const recallCards = defineGame<
     front: string | null;
     back: string | null;
     pictures?: Card['pictures'];
+    media?: Card['media'];
   }
 >({
   name: 'Tarjetas',
@@ -332,10 +360,16 @@ export const recallCards = defineGame<
             >
               <CardSide image={board.pictures?.front?.image} />
               {board.front !== '' && <p className="text-3xl font-bold">{board.front}</p>}
+              <ClipButtons
+                key={`f${String(board.turn)}`}
+                media={board.media?.front}
+                label={c.sideFront}
+              />
               {board.back !== null && (
                 <div className="border-line grid w-full justify-items-center gap-4 border-t-2 pt-4">
                   <CardSide image={board.pictures?.back?.image} />
                   {board.back !== '' && <p className="text-2xl">{board.back}</p>}
+                  <ClipButtons media={board.media?.back} label={c.sideBack} />
                 </div>
               )}
             </div>

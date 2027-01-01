@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Questions\Domain\Kinds;
 
 use App\Modules\Questions\Domain\Ids;
+use App\Modules\Questions\Domain\Said;
 use Random\Randomizer;
 
 /** Las opciones de «opción múltiple» y «varias respuestas», que se escriben y se muestran igual. */
@@ -23,11 +24,11 @@ trait Options
             'options.*.text' => ['required', 'string', 'max:500'],
             'options.*.correct' => ['boolean'],
             'options.*.last' => ['nullable', 'boolean'],
-            'options.*.feedback' => ['nullable', 'string', 'max:500'],
+            'options.*.feedback' => ['nullable', 'string', Said::upTo()],
         ], [
             'options.*' => "Escribe de 2 a $max opciones.",
             'options.*.text.*' => 'Escribe esta opción, de hasta 500 letras.',
-            'options.*.feedback.*' => 'La explicación admite hasta 500 letras.',
+            'options.*.feedback.*' => 'La retroalimentación admite hasta 500 letras.',
         ]);
 
         $options = $correct = $feedback = [];

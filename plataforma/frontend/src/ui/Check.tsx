@@ -1,5 +1,7 @@
 import { type InputHTMLAttributes, type ReactNode, useId } from 'react';
 
+import { useSay } from '../template';
+
 export function Check({
   error,
   hint,
@@ -11,6 +13,7 @@ export function Check({
   hint?: string | undefined;
   children: ReactNode;
 }) {
+  const say = useSay();
   const id = useId();
   return (
     <div className="grid gap-1">
@@ -24,11 +27,11 @@ export function Check({
           className="accent-brand mt-0.5 size-6 shrink-0"
           {...props}
         />
-        <span>{children}</span>
+        <span>{typeof children === 'string' ? say(children) : children}</span>
       </label>
       {hint && (
         <p id={`${id}-hint`} className="text-muted -mt-2 pl-9">
-          {hint}
+          {say(hint)}
         </p>
       )}
       {error && (

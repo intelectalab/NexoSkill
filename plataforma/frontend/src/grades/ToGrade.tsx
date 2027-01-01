@@ -29,6 +29,7 @@ import { Marks } from './Rubric';
 import { proposed, total } from './scoring';
 import { FileLine } from './Task';
 import { texts } from './texts';
+import { Cut } from '../ui/Cut';
 
 const q = texts.queue;
 const t = texts.work;
@@ -49,9 +50,13 @@ const goOn = async (done: string, item?: string) => {
   navigate(next ? pathOf(next) : '/por-calificar');
 };
 
+/** Cuántos se dibujan de una vez. */
+const STEP = 100;
+
 export function ToGrade() {
   const [list, error] = useLoad((signal) => grading.queue(signal), 'queue');
   const [course, setCourse] = useState('');
+  const [most, setMost] = useState(STEP);
   const named = Object.fromEntries((list ?? []).map((p) => [p.course.id, p.course.title]));
   const shown = (list ?? []).filter((p) => course === '' || p.course.id === course);
 
@@ -78,7 +83,7 @@ export function ToGrade() {
             )}
           </div>
           <ul className="sheet divide-line divide-y">
-            {shown.map((p) => {
+            {shown.slice(0, most).map((p) => {
               return (
                 <li key={p.id}>
                   <Link
@@ -104,6 +109,14 @@ export function ToGrade() {
               );
             })}
           </ul>
+          {shown.length > most && (
+            <div className="grid justify-items-start gap-2">
+              <Cut shown={most} total={shown.length} />
+              <Button look="plain" onClick={() => setMost(most + STEP)}>
+                {q.more}
+              </Button>
+            </div>
+          )}
         </>
       )}
     </section>
@@ -306,8 +319,9 @@ function GradeForm({ work, onReturned }: { work: Work; onReturned: (next: Work) 
         <p className="text-warn font-semibold">{t.penalty(work.late_days, work.penalty)}</p>
       )}
       <TextEditor
+        media
         label={say(t.feedback)}
-        hint={t.giveBackHint}
+        hint={`${t.feedbackHint} ${t.giveBackHint}`}
         rows={5}
         maxLength={4000}
         value={feedback}
@@ -455,7 +469,9 @@ function AnswersForm({ review }: { review: AnswerReview }) {
                 error={save.fields[`answers.${String(i)}.points`] ?? save.fields[`points.${a.id}`]}
               />
               <TextEditor
+                media
                 label={say(t.feedback)}
+                hint={t.feedbackHint}
                 rows={3}
                 maxLength={2000}
                 value={row.comment}

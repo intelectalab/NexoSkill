@@ -14,6 +14,8 @@ export interface ThreadLine extends Thread {
   last_mine: boolean;
 }
 export interface OpenThread extends Thread {
+  /** Cuántos mensajes hay: llegan los últimos. */
+  total?: number;
   can_write: boolean;
   messages: { id: string; mine: boolean; author: string; body: string; at: string }[];
 }
@@ -32,12 +34,21 @@ const data = <T>({ data: value }: Data<T>) => value;
 export const messages = {
   list: (signal: AbortSignal) =>
     request<Data<ThreadLine[]>>('GET', '/messages', { signal }).then(data),
+  page: (page: number, signal: AbortSignal) =>
+    request<Data<ThreadLine[]> & { total?: number }>('GET', `/messages?page=${String(page)}`, {
+      signal,
+    }),
   contacts: (q: string, signal: AbortSignal) =>
     request<Data<Contact[]>>('GET', `/messages/contacts?${new URLSearchParams({ q }).toString()}`, {
       signal,
     }).then(data),
-  open: (id: string, signal: AbortSignal) =>
-    request<Data<OpenThread>>('GET', `/messages/${id}`, { signal }).then(data),
+  /** `times`: cuántas veces se pidió ver los anteriores, contando la primera. */
+  open: (id: string, times: number, signal: AbortSignal) =>
+    request<Data<OpenThread>>(
+      'GET',
+      `/messages/${id}${times > 1 ? `?times=${String(times)}` : ''}`,
+      { signal },
+    ).then(data),
   start: (to: Contact, body: string) =>
     request<Data<OpenThread>>('POST', '/messages', {
       body: { student_id: to.student_id, person_id: to.person_id, body },

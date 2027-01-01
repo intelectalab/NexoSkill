@@ -182,6 +182,15 @@ function Watch({
     control.current?.play();
   };
 
+  /** Otra vez lo que se acaba de ver, y al llegar se detiene de nuevo. */
+  const back = (p: Pause, second: number) => {
+    passed.current.delete(p.id);
+    go(second);
+  };
+  /** Desde dónde se vuelve a ver: lo que eligió el docente o, si no, la pausa de antes. */
+  const startOf = (p: Pause) =>
+    p.rewind ?? Math.max(0, ...pauses.filter((x) => x.at < p.at).map((x) => x.at + 1));
+
   return (
     <div className="grid gap-5">
       {initial.text && <RichText text={initial.text} />}
@@ -261,6 +270,8 @@ function Watch({
                   );
               }}
               onGo={go}
+              from={startOf(current)}
+              onBack={(second) => back(current, second)}
             />
           )}
         </section>
@@ -310,12 +321,16 @@ function Question({
   open,
   onResult,
   onGo,
+  from,
+  onBack,
 }: {
   room: Room;
   pause: Pause;
   open: boolean;
   onResult: (result: Result, response: unknown, done: boolean) => void;
   onGo: (second: number | null) => void;
+  from: number;
+  onBack: (second: number) => void;
 }) {
   // Si la red falla, el reintento lleva la misma clave: la respuesta no cuenta dos veces
   const pending = useRef<{ body: string; key: string } | null>(null);
@@ -342,8 +357,6 @@ function Question({
     onResult(result, response, done);
     return result;
   };
-  const retry = question.result?.state === 'RETRY';
-
   return (
     <>
       <StageContext value={stage}>
@@ -362,9 +375,10 @@ function Question({
       </StageContext>
       {!isClosed(pause) && (
         <div className="flex flex-wrap gap-3 empty:hidden">
-          {retry && pause.rewind !== null && (
-            <Button look="plain" onClick={() => onGo(pause.rewind)}>
-              {t.again(clock(pause.rewind))}
+          {/* También antes de responder: se trata de entenderlo, no de atraparlo */}
+          {from < pause.at && (
+            <Button look="plain" onClick={() => onBack(from)}>
+              {t.again(clock(from))}
             </Button>
           )}
           {(!pause.required || !open) && (

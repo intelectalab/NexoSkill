@@ -1,6 +1,7 @@
 import { useContext, useRef, useState } from 'react';
 
 import { type Level, levelOfStudents } from '../theme/level';
+import { useSay } from '../template';
 import { levelNames } from '../theme/levelNames';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
@@ -11,6 +12,8 @@ import { type Board, type Prompt, type QuestionInput, questions } from './api';
 import { Player } from './Player';
 import { FaceContext, PlainContext, type Style } from './presentation';
 import { SAMPLE_FILE, StageContext } from './stage';
+import { useDrawn, useOwnStyles } from './styles';
+import { styleNames } from './StylePicker';
 import { texts } from './texts';
 
 export const newSeed = () => 1 + Math.floor(Math.random() * 1_999_999_999);
@@ -37,18 +40,27 @@ export function Preview({
   visitor?: boolean;
   onClose: () => void;
 }) {
+  const say = useSay();
   const [round, setRound] = useState(0);
   const [level, setLevel] = useState<Level>(levelOfStudents);
   // Empieza como lo tiene el cuestionario desde el que se abre
   const face = useContext(FaceContext);
   const [style, setStyle] = useState<Style>(face.style);
   const kept = !visitor && level === 'KINDER';
+  const { box } = useDrawn(kept ? 'PLAIN' : style);
+  const own = useOwnStyles(!visitor);
   const tries = useRef(0);
+  /** De cada pieza se dice una vez, como al alumno. */
+  const told = useRef(new Set<string>());
+  const checked = useRef(false);
+  /** Después de algunos fallos ya no se dice más: la misma regla del servidor (Judge::piece). */
+  const missed = useRef(0);
+  const places = ((prompt.targets ?? prompt.points) as unknown[] | undefined)?.length ?? 0;
   // Un juego se vuelve a jugar entero en cada petición: aquí tampoco se guarda nada
   const moves = useRef<{ move: object; at: number }[]>([]);
   const { transcript, text } = input.content as { transcript?: string; text?: string };
   return (
-    <Dialog title={title} onClose={onClose} wide>
+    <Dialog title={say(title)} onClose={onClose} wide>
       <div className="grid gap-6">
         {!visitor && (
           <div className="grid items-start gap-4 sm:grid-cols-2">
@@ -56,17 +68,17 @@ export function Preview({
               <Select
                 label={texts.player.seenStyle}
                 hint={texts.player.seenStyleHint}
-                options={texts.face.styles}
+                options={styleNames(own)}
                 value={style}
                 onChange={(e) => {
-                  setStyle(e.target.value as Style);
+                  setStyle(e.target.value);
                 }}
               />
             )}
             <Levels value={level} onChange={setLevel} />
           </div>
         )}
-        <Sheet data-level={visitor ? undefined : level} data-face={kept ? 'PLAIN' : style}>
+        <Sheet data-level={visitor ? undefined : level} {...box}>
           <PlainContext value={kept}>
             <FaceContext value={{ ...face, style }}>
               <StageContext
@@ -74,6 +86,18 @@ export function Preview({
                   record: () => Promise.resolve(SAMPLE_FILE),
                   renewAudio: null,
                   voice: transcript ?? text ?? '',
+                  piece: async (id, to) => {
+                    if (checked.current || told.current.has(id)) return null;
+                    if (missed.current >= Math.max(1, places - 1)) return null;
+                    const { piece = null } = await ask(input, seed, { piece: { id, to } });
+                    if (piece) told.current.add(id);
+                    // Una que no iba fue su primera oportunidad
+                    if (piece?.right === false) {
+                      tries.current = Math.max(1, tries.current);
+                      missed.current += 1;
+                    }
+                    return piece;
+                  },
                 }}
               >
                 <Player
@@ -97,6 +121,7 @@ export function Preview({
                     });
                     // Solo cuenta lo que se corrigió: un número mal escrito no gasta el intento
                     tries.current += 1;
+                    checked.current = true;
                     if (result === null) throw new Error('Sin resultado');
                     return result;
                   }}
@@ -106,6 +131,9 @@ export function Preview({
                     className="justify-self-start"
                     onClick={() => {
                       tries.current = 0;
+                      told.current.clear();
+                      checked.current = false;
+                      missed.current = 0;
                       moves.current = [];
                       setRound(round + 1);
                     }}

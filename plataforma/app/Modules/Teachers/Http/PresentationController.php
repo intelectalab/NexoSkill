@@ -20,7 +20,7 @@ final readonly class PresentationController
 
     public function index(): JsonResponse
     {
-        return new JsonResponse(['data' => ['courses' => $this->presentations->ready(), 'least' => Presentations::LEAST_ANSWERS, 'days' => Presentations::DAYS, 'sent' => $this->presentations->all()]]);
+        return new JsonResponse(['data' => ['courses' => $this->presentations->ready(), 'least' => Presentations::LEAST_ANSWERS, 'days' => Presentations::DAYS, 'sent' => $this->presentations->all(), 'total' => $this->presentations->count()]]);
     }
 
     public function preview(string $course): JsonResponse

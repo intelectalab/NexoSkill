@@ -7,6 +7,7 @@ namespace App\Modules\Questions\Application;
 use App\Modules\Questions\Application\Contracts\RemoteQuestions;
 use App\Modules\Questions\Domain\KindCatalog;
 use App\Modules\Questions\Domain\Variants;
+use App\Shared\Text\Marks;
 use Closure;
 use Illuminate\Support\Facades\DB;
 
@@ -47,8 +48,24 @@ final readonly class AnsweredElsewhere implements RemoteQuestions
     {
         $this->math->refuseIfTired();
         $checked = $this->judge->last($this->version($versionId, $seed), $response);
+        /** @var list<array<string, mixed>> $owed */
+        $owed = $checked['result']['owed'] ?? [];
 
-        return ['fraction' => min(1.0, max(0.0, $checked['fraction'] ?? abort(422, 'Esta pregunta la califica un docente.'))), 'result' => $checked['result']];
+        return ['fraction' => min(1.0, max(0.0, $checked['fraction'] ?? abort(422, 'Esta pregunta la califica un docente.'))), 'result' => [...SaidMedia::each($checked['result'], self::outside(...)), ...($owed === [] ? [] : ['owed' => $this->images->linked($owed, null)])]];
+    }
+
+    /** En Moodle no hay sesión de aquí: de un archivo subido queda su nombre, y de un sitio, su enlace. Lo demás se ve igual. */
+    private static function outside(string $text): string
+    {
+        foreach (Marks::embeds($text) as $line) {
+            $text = match (true) {
+                Marks::files($line) !== [] => str_replace($line, trim(Marks::plain($line).' (se ve en NexoSkill)'), $text),
+                str_starts_with($line, '[[sitio:') => str_replace($line, Marks::plain($line), $text),
+                default => $text,
+            };
+        }
+
+        return $text;
     }
 
     /** @return Version */
@@ -69,7 +86,7 @@ final readonly class AnsweredElsewhere implements RemoteQuestions
     {
         foreach ($data as $key => $value) {
             if (is_array($value)) {
-                $data[$key] = $key === 'image' && is_string($value['id'] ?? null) && ($value['url'] ?? null) !== null ? [...$value, 'url' => $link($value['id'])] : self::links($value, $link);
+                $data[$key] = in_array($key, ['image', 'audio', 'video'], true) && is_string($value['id'] ?? null) && ($value['url'] ?? null) !== null ? [...$value, 'url' => $link($value['id'])] : self::links($value, $link);
             }
         }
 

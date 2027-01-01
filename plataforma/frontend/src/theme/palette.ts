@@ -73,6 +73,52 @@ export const palette = {
   },
   /** El fondo del estilo «Vivo intenso». Encima van los colores de noche y las opciones, con los de los forros. */
   show: '#2a1a66',
+  /** Los demás estilos de pregunta: solo valores. Se dibujan y se comprueban en questions/styles.ts. */
+  faces: {
+    INTENSE: { accent: '#b9a7ff' },
+    /** Para proyectar con la luz apagada. */
+    NEON: {
+      background: '#0b0d17',
+      options: ['#22d3ff', '#ff6fd8', '#b8f53d', '#ffc92e'],
+      option_ink: '#0b0d17',
+      accent: '#3dffb5',
+      ink: '#f5f7ff',
+      radius: 16,
+      weight: 700,
+    },
+    /** Para primaria y jardín. */
+    PASTEL: {
+      background: '#fff8e8',
+      options: ['#bfe2ff', '#ffd0dd', '#d2f0c4', '#ffe199'],
+      option_ink: '#2b2340',
+      accent: '#6b3fb3',
+      ink: '#2b2340',
+      radius: 24,
+      weight: 600,
+    },
+    GRADIENT: {
+      background: '#4c1d95',
+      background2: '#a21370',
+      card: '#ffffff',
+      options: ['#1d5fc4', '#7a3fc0', '#0b6e82', '#9a5b00'],
+      option_ink: '#14181d',
+      accent: '#ffe08a',
+      ink: '#ffffff',
+      radius: 20,
+      weight: 600,
+    },
+    /** Para baja visión, proyectores desteñidos e impresión: todo a 7 a 1. */
+    CONTRAST: {
+      background: '#ffffff',
+      card: '#ffffff',
+      options: ['#000000', '#000000', '#000000', '#000000'],
+      option_ink: '#000000',
+      accent: '#00308f',
+      ink: '#000000',
+      radius: 6,
+      weight: 700,
+    },
+  },
   /** Los forros de los cursos, con letra blanca encima. No los toca la marca. */
   worlds: ['#b8283d', '#1b57ad', '#965200', '#1f7347', '#6b3fb3'],
   /** La etiqueta pegada en cada forro: blanca, con tinta azul, en los dos temas. */

@@ -52,6 +52,7 @@ import { Payments } from '../sales/MyMonths';
 import { HomeGames } from './HomeGames';
 import { HomePhotos } from './HomePhotos';
 import { texts } from './texts';
+import { Cut } from '../ui/Cut';
 
 const list = 'border-line bg-surface divide-line divide-y rounded-2xl border';
 const row = 'flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-4';
@@ -246,7 +247,10 @@ function WithOverview({
               <Courses courses={o.courses} />
             </>
           ) : page === '/agenda' ? (
-            <Days days={o.kinder?.days ?? []} />
+            <>
+              <Cut shown={o.kinder?.days.length ?? 0} total={o.kinder?.days_total} last />
+              <Days days={o.kinder?.days ?? []} />
+            </>
           ) : page === '/tareas' ? (
             <>
               {o.kinder && <HomeGames child={child} />}

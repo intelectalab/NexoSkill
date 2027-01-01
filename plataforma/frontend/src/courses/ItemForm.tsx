@@ -338,6 +338,7 @@ function Begin({
   label: string;
   onPick: (starter: Starter) => void;
 }) {
+  const say = useSay();
   if (big)
     return (
       <section
@@ -354,8 +355,8 @@ function Begin({
               onClick={() => onPick(s)}
               className={`min-h-16 rounded-xl border px-4 py-3 text-left ${used === s.name ? 'border-brand-ink bg-brand-tint' : 'border-line hover:border-brand-ink'}`}
             >
-              <span className="block font-semibold">{s.name}</span>
-              <span className="text-muted text-[0.9375rem]">{s.detail ?? t.blankDetail}</span>
+              <span className="block font-semibold">{say(s.name)}</span>
+              <span className="text-muted text-[0.9375rem]">{say(s.detail ?? t.blankDetail)}</span>
             </button>
           ))}
         </div>
@@ -373,7 +374,7 @@ function Begin({
           aria-pressed={used === s.name}
           onClick={() => onPick(s)}
         >
-          {s.name}
+          {say(s.name)}
         </Button>
       ))}
     </div>

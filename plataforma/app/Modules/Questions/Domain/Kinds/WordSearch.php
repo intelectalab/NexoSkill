@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Questions\Domain\Kinds;
 
 use App\Modules\Questions\Domain\Built;
+use App\Modules\Questions\Domain\Clued;
 use App\Modules\Questions\Domain\Ids;
 use App\Modules\Questions\Domain\InvalidResponse;
 use App\Modules\Questions\Domain\Kind;
@@ -12,9 +13,9 @@ use App\Modules\Questions\Domain\Letters;
 use Random\Randomizer;
 
 /** Sopa de letras. Con pista, el alumno deduce la palabra; sin pista, la ve y la busca. */
-final class WordSearch implements Kind
+final class WordSearch implements Clued, Kind
 {
-    use Common;
+    use Clues, Common;
 
     /** Más casillas por lado no se pueden tocar bien en un teléfono. */
     private const int MAX_SIDE = 12;
@@ -30,6 +31,7 @@ final class WordSearch implements Kind
             'words' => ['required', 'array', 'list', 'min:2', 'max:8'],
             'words.*.word' => ['required', 'string', Letters::rule(3, 10)],
             'words.*.clue' => ['nullable', 'string', 'max:200'],
+            'words.*.media' => ['nullable', 'array'],
         ], [
             'words.*' => 'Escribe de 2 a 8 palabras.',
             'words.*.word.*' => 'Una sola palabra, de 3 a 10 letras y sin espacios.',
@@ -50,8 +52,10 @@ final class WordSearch implements Kind
         foreach ($clean['words'] as $i => $row) {
             $id = $ids->next();
             $clue = self::text($row['clue'] ?? null);
+            $media = self::media($row['media'] ?? null, "words.$i.media");
             // Sin pista, la palabra misma es lo que se muestra
-            $clues[] = ['id' => $id, 'text' => $clue === '' ? self::text($row['word']) : $clue, 'length' => mb_strlen($words[$i]), 'shown' => $clue === ''];
+            $shown = $clue === '' && $media === [];
+            $clues[] = ['id' => $id, 'text' => $shown ? self::text($row['word']) : $clue, 'length' => mb_strlen($words[$i]), 'shown' => $shown, ...($media === [] ? [] : ['media' => $media])];
             $secret[$id] = $words[$i];
             $written[$id] = ['word' => self::text($row['word']), 'line' => $lines[$i]];
         }
@@ -61,12 +65,17 @@ final class WordSearch implements Kind
 
     public function form(array $prompt, array $secret, array $feedback): array
     {
-        return ['words' => array_map(fn (array $c): array => ['word' => $secret['written'][$c['id']]['word'], 'clue' => $c['shown'] ? '' : $c['text']], $prompt['clues'])];
+        return ['words' => array_map(fn (array $c): array => ['word' => $secret['written'][$c['id']]['word'], 'clue' => $c['shown'] ? '' : $c['text'], ...(isset($c['media']) ? ['media' => $c['media']] : [])], $prompt['clues'])];
     }
 
     public function present(array $prompt, array $secret, Randomizer $random): array
     {
-        return ['grid' => $prompt['grid'], 'clues' => array_map(fn (array $c): array => ['id' => $c['id'], 'text' => $c['text'], 'length' => $c['length'], 'shown' => $c['shown']], $prompt['clues'])];
+        return ['grid' => $prompt['grid'], 'clues' => array_map(fn (array $c): array => ['id' => $c['id'], 'text' => $c['text'], 'length' => $c['length'], 'shown' => $c['shown'], ...self::shownMedia($c)], $prompt['clues'])];
+    }
+
+    public function answers(array $prompt, array $secret): array
+    {
+        return $secret['words'];
     }
 
     public function read(array $prompt, array $response): ?array

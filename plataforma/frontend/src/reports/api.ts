@@ -1,3 +1,4 @@
+import type { Area } from '../courses/areas';
 import type { ItemType } from '../courses/api';
 import { request } from '../http';
 import type { Trend, Visit } from '../panel/api';
@@ -190,7 +191,13 @@ export const reports = {
     ).then(data),
   courses: (scope: { from: string; to: string }, signal: AbortSignal) =>
     request<
-      Data<{ courses: ComparedCourse[]; teachers: Record<string, string>; categories: string[] }>
+      Data<{
+        courses: ComparedCourse[];
+        teachers: Record<string, string>;
+        categories: string[];
+        /** Las de la institución, con la que contiene a cada una. */
+        areas?: Area[];
+      }>
     >('GET', `/reports/courses${query(scope)}`, { signal }).then(data),
   followUp: (
     course: string,

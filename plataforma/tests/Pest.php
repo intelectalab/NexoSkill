@@ -103,6 +103,8 @@ function sampleContent(string $kind): array
         'memory_pairs' => ['pairs' => [['a' => 'RESERVADO a1', 'b' => 'RESERVADO b1'], ['a' => 'RESERVADO a2', 'b' => 'RESERVADO b2'], ['a' => 'RESERVADO a3', 'b' => 'RESERVADO b3']]],
         'recall_cards' => ['cards' => [['front' => 'Uno', 'back' => 'RESERVADO one'], ['front' => 'Dos', 'back' => 'RESERVADO two'], ['front' => 'Tres', 'back' => 'RESERVADO three']]],
         'time_attack' => ['operations' => ['add', 'multiply'], 'level' => 1, 'seconds' => 60, 'goal' => 4],
+        'word_wheel' => ['words' => [['word' => 'Órgano', 'has' => '', 'clue' => 'RESERVADO: parte del cuerpo'], ['word' => 'riñón', 'has' => 'Ñ', 'clue' => 'RESERVADO: filtra la sangre'], ['word' => 'célula', 'has' => '', 'clue' => 'RESERVADO: unidad de la vida'], ['word' => 'nervio', 'has' => '', 'clue' => 'RESERVADO: lleva señales']], 'seconds' => 60],
+        'puzzle' => ['image' => $image, 'size' => 3, 'show' => false, 'seconds' => null],
         'hotspot' => ['image' => $image, 'spots' => $spots],
         'find_image' => ['image' => $image, 'spots' => array_map(fn (array $s): array => [...$s, 'name' => "RESERVADO {$s['name']}"], $spots)],
         'compare_slider' => ['before' => ['image' => $image, 'label' => '1990'], 'after' => ['image' => $image, 'label' => '2020'],

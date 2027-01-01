@@ -100,6 +100,7 @@ export function TaskFields({
       )}
       <Field
         label={t.due}
+        hint={t.dueHint}
         type="datetime-local"
         value={toLocal(value.due_at)}
         onChange={(e) => onChange({ ...value, due_at: fromLocal(e.target.value) })}

@@ -1,5 +1,5 @@
 import { Crosshair, Search } from 'lucide-react';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { Field } from '../../ui/Field';
 import { ImageField } from '../ImageField';
@@ -14,6 +14,8 @@ const t = texts.spots;
 
 interface Spot extends Zone {
   name: string;
+  /** Solo en «Rotular un diagrama». */
+  feedback?: string;
 }
 export interface Spots {
   image: Image | null;
@@ -27,12 +29,15 @@ export function SpotsForm({
   onChange,
   errors,
   sized = true,
+  below,
 }: {
   value: Spots;
   onChange: (next: Spots) => void;
   errors: Record<string, string>;
   /** Sin esto son solo puntos: no hay una zona que tocar. */
   sized?: boolean;
+  /** Lo demás que lleva cada punto. */
+  below?: (row: Spot, set: (change: Partial<Spot>) => void, i: number) => ReactNode;
 }) {
   const { image, spots } = value;
   const [moving, setMoving] = useState<number | null>(null);
@@ -126,6 +131,7 @@ export function SpotsForm({
                     {t.moveShort}
                   </button>
                 </div>
+                {below && <div className="sm:col-span-2">{below(row, set, i)}</div>}
               </div>
             );
           }}

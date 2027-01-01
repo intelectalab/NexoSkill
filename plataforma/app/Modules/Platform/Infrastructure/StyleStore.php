@@ -77,7 +77,7 @@ final class StyleStore
     /** @return list<array<string, mixed>> */
     public function saved(): array
     {
-        return array_values($this->db()->table('platform_styles')->orderByRaw('lower(name)')->limit(200)->get()->map(fn (object $s): array => [
+        return array_values($this->db()->table('platform_styles')->orderByRaw('lower(name)')->get()->map(fn (object $s): array => [
             'id' => $s->id, 'name' => $s->name, 'brand_color' => $s->brand_color, 'style' => $s->style, 'look' => Look::of($s->look_json), 'shared' => $s->shared,
         ])->all());
     }

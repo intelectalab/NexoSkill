@@ -36,7 +36,7 @@ import { stopsOf, isWorld } from './games/worlds';
 import { KidWall } from './KidWall';
 import { Picture, SayButton } from './parts';
 import { say, useSay } from './say';
-import { sounds } from './sound';
+import { sounds } from '../ui/sound';
 import { texts } from './texts';
 import { useIdle, useKidTime } from './useKidTime';
 

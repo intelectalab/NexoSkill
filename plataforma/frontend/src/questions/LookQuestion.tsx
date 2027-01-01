@@ -14,6 +14,7 @@ import type { AnyKind } from './kinds/define';
 import { Player } from './Player';
 import { FaceContext, PlainContext } from './presentation';
 import { SAMPLE_FILE, StageContext } from './stage';
+import { useDrawn } from './styles';
 import { texts } from './texts';
 
 const t = texts.look;
@@ -100,6 +101,7 @@ function Looked({ question: q, onOther }: { question: LookedQuestion; onOther: (
   const view = kinds[q.kind] as AnyKind | undefined;
   const [level] = useState(levelOfStudents);
   const { style } = useContext(FaceContext);
+  const { box } = useDrawn(level === 'KINDER' ? 'PLAIN' : style);
   if (view === undefined) return null;
   const { text } = (q.solution ?? {}) as { text?: string };
   // Una respuesta abierta solo la tiene si el docente escribió un ejemplo
@@ -121,7 +123,7 @@ function Looked({ question: q, onOther }: { question: LookedQuestion; onOther: (
           </Button>
         </div>
       )}
-      <Sheet data-level={level} data-face={level === 'KINDER' ? 'PLAIN' : style} inert>
+      <Sheet data-level={level} {...box} inert>
         <PlainContext value={level === 'KINDER'}>
           <StageContext
             value={{ record: () => Promise.resolve(SAMPLE_FILE), renewAudio: null, voice: '' }}

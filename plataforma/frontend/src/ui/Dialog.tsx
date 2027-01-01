@@ -31,7 +31,7 @@ export function Dialog({
   title: string;
   wide?: boolean;
   size?: keyof typeof widths;
-  /** Lo de dentro se guarda solo: no hay nada que perder al cerrar. */
+  /** Lo de dentro no se pierde al cerrar: sigue en la pantalla de atrás, o ya quedó guardado. */
   autosaved?: boolean;
   onClose: () => void;
   children: ReactNode;

@@ -9,6 +9,7 @@ use App\Modules\Files\Application\Contracts\FileCatalog;
 use App\Modules\Files\Application\Contracts\ImageStore;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Questions\Application\Contracts\ImageUse;
+use App\Modules\Questions\Domain\PlainText;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +21,8 @@ use stdClass;
 /**
  * La biblioteca de imágenes de la institución: la usa todo su personal, y ninguna entra sin autor, licencia y fuente.
  *
- * En una pregunta, una imagen es siempre la clave «image» con su «id» y su «ratio», esté donde esté.
+ * En una pregunta, una imagen es siempre la clave «image» con su «id» y su «ratio», esté donde esté. Dentro de «media», lo que
+ * suena o se mueve recibe su enlace aquí mismo.
  */
 final readonly class QuestionImages
 {
@@ -29,6 +31,12 @@ final readonly class QuestionImages
 
     /** Las que permiten usar la imagen en una plataforma de pago: ni «NC» ni «ND». */
     public const array LICENSES = ['OWN', 'PERMISSION', 'PUBLIC', 'CC0', 'CC_BY', 'CC_BY_SA'];
+
+    /** Lo que se dice de una imagen cuando su descripción diría la respuesta. */
+    public const string HUSHED = 'Imagen de la pista. Su descripción diría la respuesta.';
+
+    /** En lugar del autor, si su nombre diría la respuesta. */
+    public const string LATER = 'autor al terminar';
 
     private const int PAGE = 24;
 
@@ -255,6 +263,87 @@ final readonly class QuestionImages
     }
 
     /**
+     * Las mismas pistas, sin que la descripción de una imagen diga su respuesta: quien usa un lector de pantalla no juega con
+     * ventaja, y nadie la lee mirando la página. El docente puede escribir otra descripción para esa pista. De dónde salió
+     * tampoco se dice hasta cerrar la pregunta: la dirección suele llevar el nombre de lo que se ve, a veces en otro idioma.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  array<string, string>  $answers  por el identificador de cada pista
+     * @return array<string, mixed>
+     */
+    public function quiet(array $data, array $answers): array
+    {
+        $ids = array_unique(array_filter(self::find($data, ''), Str::isUuid(...)));
+        $authors = $ids === [] ? [] : DB::table('file_annotations')->whereIn('file_id', $ids)->pluck('author', 'file_id')->all();
+
+        return self::hushed($data, $answers, $this->alts($data), $authors);
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $data
+     * @param  array<string, string>  $answers
+     * @param  array<string, string>  $alts
+     * @param  array<string, string>  $authors
+     * @return ($data is array<string, mixed> ? array<string, mixed> : array<array-key, mixed>)
+     */
+    private static function hushed(array $data, array $answers, array $alts, array $authors): array
+    {
+        $answer = is_string($data['id'] ?? null) ? $answers[$data['id']] ?? null : null;
+        $image = $data['media']['image'] ?? null;
+        if ($answer !== null && is_array($image)) {
+            $image = [...$image, 'quiet' => self::tells($authors[$image['id']] ?? '', $answer) ? 'AUTHOR' : 'SOURCE',
+                ...(self::tells($image['say'] ?? $alts[$image['id']] ?? '', $answer) ? ['say' => self::HUSHED] : [])];
+
+            return array_replace($data, ['media' => [...$data['media'], 'image' => $image]]);
+        }
+
+        return array_map(fn (mixed $value): mixed => is_array($value) ? self::hushed($value, $answers, $alts, $authors) : $value, $data);
+    }
+
+    /**
+     * Las imágenes de las que se calló algo, para decir a quién se deben al cerrar la pregunta.
+     *
+     * @param  array<array-key, mixed>  $data
+     * @return list<array{image: array{id: string, ratio: float}}>
+     */
+    public static function owed(array $data): array
+    {
+        $out = [];
+        foreach ($data as $key => $value) {
+            if ($key === 'image' && isset($value['quiet'])) {
+                $out[$value['id']] = ['image' => ['id' => $value['id'], 'ratio' => $value['ratio']]];
+            } elseif (is_array($value)) {
+                foreach (self::owed($value) as $one) {
+                    $out[$one['image']['id']] = $one;
+                }
+            }
+        }
+
+        return array_values($out);
+    }
+
+    /**
+     * Para quien enseña: con todo lo que se le calla al alumno.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public static function whole(array $data): array
+    {
+        unset($data['quiet']);
+
+        return array_map(fn (mixed $value): mixed => is_array($value) ? self::whole($value) : $value, $data);
+    }
+
+    private static function tells(string $say, string $answer): bool
+    {
+        [$say, $answer] = [PlainText::fold($say, false, false), PlainText::fold($answer, false, false)];
+
+        // «pumas» también dice «puma»; de una muy corta, solo la palabra entera
+        return $answer !== '' && preg_match('/(?<![\p{L}\p{N}])'.preg_quote($answer, '/').(mb_strlen($answer) > 3 ? '' : '(?![\p{L}\p{N}])').'/u', $say) === 1;
+    }
+
+    /**
      * La huella de cada imagen guardada, como la que lleva la figura que vino en un archivo.
      *
      * @param  list<string>  $ids
@@ -289,14 +378,23 @@ final readonly class QuestionImages
      * @param  array<string, stdClass>  $known
      * @return array<K, mixed>
      */
-    private function fill(array $data, array $known, ?string $personId): array
+    private function fill(array $data, array $known, ?string $personId, bool $media = false): array
     {
         foreach ($data as $key => $value) {
             if ($key === 'image' && is_string($value['id'] ?? null)) {
                 $row = $known[$value['id']] ?? null;
-                $data[$key] = $row === null ? [...$value, 'url' => null] : $this->shown($row, $personId, ($value['small'] ?? false) === true);
+                $say = $value['say'] ?? null;
+                $data[$key] = $row === null ? [...$value, 'url' => null] : [...$this->shown($row, $personId, ($value['small'] ?? false) === true), ...(is_string($say) && $row->withdrawn_at === null ? ['alt' => $say, 'say' => $say] : []),
+                    ...(isset($value['quiet']) ? ['source' => '', ...($value['quiet'] === 'AUTHOR' ? ['author' => self::LATER] : [])] : [])];
+            } elseif ($media && ($key === 'audio' || $key === 'video') && is_string($value['id'] ?? null)) {
+                // Lo que suena en una pista se vuelve a oír durante toda la actividad: su enlace dura lo que el de una imagen
+                $data[$key] = [...$value, 'url' => match (true) {
+                    $value['id'] === QuestionAudio::SAMPLE => null,
+                    $personId === null => "/api/v1/web/pictures/{$value['id']}",
+                    default => $this->files->pictureLink($value['id'], $personId),
+                }];
             } elseif (is_array($value)) {
-                $data[$key] = $this->fill($value, $known, $personId);
+                $data[$key] = $this->fill($value, $known, $personId, $media || $key === 'media');
             }
         }
 

@@ -9,11 +9,12 @@ import { PLAIN, TemplateContext } from '../template';
 import { CourseList } from './CourseList';
 import { MyCourses } from './Learn';
 import type { Draft } from './api';
+import { codeOf } from './setup/code';
 import { NewCourse } from './setup/NewCourse';
 import { Setup } from './setup/Setup';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
-let routes: Record<string, (body: unknown) => Response>;
+let routes: Record<string, (body: unknown, query: URLSearchParams) => Response>;
 const calls: { key: string; body: unknown }[] = [];
 const sent = (key: string) => calls.filter((c) => c.key === key).map((c) => c.body);
 
@@ -36,6 +37,13 @@ const card = (over: object) => ({
   ...over,
 });
 
+const save = () => userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+const pickCategory = async (name: string) => {
+  await userEvent.click(await screen.findByRole('combobox', { name: 'Categoría' }));
+  await userEvent.click(await screen.findByRole('option', { name: new RegExp(`^${name}`) }));
+};
+
 /** Los «Ajustes» del curso guardado. */
 function Settings() {
   const [course, setCourse] = useState(
@@ -50,6 +58,7 @@ beforeEach(() => {
   saved = {
     id: 'c1',
     title: 'Costura',
+    short_name: 'COS',
     summary: null,
     sequential: false,
     level: null,
@@ -74,7 +83,15 @@ beforeEach(() => {
       saved = { ...saved, ...(body as object) };
       return json({ data: saved });
     },
+    'GET /course-code': () => json({ data: { taken: false, free: null } }),
     'GET /schedule': () => json({ data: [] }),
+    'GET /course-categories': () =>
+      json({ data: [{ id: 'k1', name: 'Moda', drawing: null, courses: 2 }] }),
+    'POST /course-categories': (body) =>
+      json({
+        data: [{ id: 'k2', name: (body as { name: string }).name, drawing: null, courses: 0 }],
+        name: (body as { name: string }).name,
+      }),
   };
   vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
     const key = `${init.method ?? 'GET'} ${url.replace('/api/v1', '').split('?')[0] ?? ''}`;
@@ -82,27 +99,32 @@ beforeEach(() => {
     calls.push({ key, body });
     const route = routes[key];
     return route
-      ? Promise.resolve(route(body))
+      ? Promise.resolve(route(body, new URLSearchParams(url.split('?')[1])))
       : Promise.reject(new Error(`Sin respuesta: ${key}`));
   });
 });
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   history.replaceState(null, '', '/');
   vi.unstubAllGlobals();
 });
 
 it('la tarjeta entera es el enlace, y sus acciones van aparte en un menú con teclado', async () => {
-  routes['GET /courses'] = () =>
-    json({
-      data: [
-        card({}),
-        card({ id: 'b', title: 'Bordado', category: 'Arte', state: 'DRAFT', published: false }),
-        card({ id: 'z', title: 'Tejido', state: 'OVER', archived: true }),
-      ],
-      categories: ['Arte', 'Moda'],
-    });
+  const rows = [
+    card({}),
+    card({ id: 'b', title: 'Bordado', category: 'Arte', state: 'DRAFT', published: false }),
+    card({ id: 'z', title: 'Tejido', state: 'OVER', archived: true }),
+  ];
+  // Quien filtra es el servidor
+  routes['GET /courses'] = (_body, query) => {
+    const [state, category] = [query.get('state'), query.get('category')];
+    const data = rows.filter(
+      (c) => (c.state === 'OVER') === (state === 'OVER') && (!category || c.category === category),
+    );
+    return json({ data, total: data.length, any: true, categories: ['Arte', 'Moda'] });
+  };
   routes['PUT /courses/a/archived'] = () => new Response(null, { status: 204 });
   render(<CourseList admin={false} />);
   expect(await screen.findByRole('link', { name: 'Costura' })).toHaveAttribute('href', '/cursos/a');
@@ -114,12 +136,12 @@ it('la tarjeta entera es el enlace, y sus acciones van aparte en un menú con te
   expect(screen.queryByText('Tejido')).toBeNull();
 
   await userEvent.selectOptions(screen.getByLabelText('Estado'), 'OVER');
-  expect(screen.getByRole('link', { name: 'Tejido' })).toBeInTheDocument();
+  expect(await screen.findByRole('link', { name: 'Tejido' })).toBeInTheDocument();
   await userEvent.selectOptions(screen.getByLabelText('Estado'), '');
   await userEvent.selectOptions(screen.getByLabelText('Categoría'), 'Moda');
-  expect(screen.queryByText('Bordado')).toBeNull();
+  await waitFor(() => expect(screen.queryByText('Bordado')).toBeNull());
 
-  const button = screen.getByRole('button', { name: 'Acciones de Costura' });
+  const button = await screen.findByRole('button', { name: 'Acciones de Costura' });
   button.focus();
   await userEvent.keyboard('{Enter}');
   expect(screen.getByRole('menuitem', { name: 'Editar' })).toHaveFocus();
@@ -154,7 +176,7 @@ it('duplicar pide el nombre y, si el original tenía fecha, la nueva', async () 
   );
   await waitFor(() => expect(location.pathname).toBe('/cursos/n1'));
   expect(sent('POST /courses/a/copy')).toEqual([
-    { title: 'Costura (copia)', starts_on: '2027-05-01' },
+    { title: 'Costura (copia)', starts_on: '2027-05-01', short_name: 'COS-COP' },
   ]);
 });
 
@@ -164,25 +186,85 @@ it('con solo el nombre ya hay curso, y se abre para ponerle contenido', async ()
   await userEvent.type(screen.getByLabelText('Nombre del curso'), 'Costura{Enter}');
   await waitFor(() => expect(location.pathname).toBe('/cursos/c1'));
   expect(sent('POST /courses')).toEqual([
-    { title: 'Costura', short_name: null, category: null, visible: true },
+    { title: 'Costura', short_name: 'COS', category: null, visible: true },
   ]);
   expect(history.state).toEqual({ open: 'edit' });
 });
 
-it('al crear se pone el nombre corto y se puede dejar oculto; repetido, lo dice en su campo', async () => {
-  const why = 'Otro curso ya usa ese nombre corto. Elige otro.';
-  routes['POST /courses'] = () => json({ message: why, errors: { short_name: [why] } }, 422);
+it('el código se propone con el nombre, se corrige encima y dice al escribirlo si ya existe', async () => {
+  const taken = ['MAT-3A', 'BMA 03'];
+  const asked: string[] = [];
+  const real = fetch;
+  vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
+    const code = new URLSearchParams(url.split('?')[1]).get('code');
+    if (!url.includes('/course-code') || code === null) return real(url, init);
+    asked.push(code);
+    const free = taken.includes(code) ? `${code}-2` : null;
+    return Promise.resolve(json({ data: { taken: free !== null, free } }));
+  });
+  routes['POST /courses'] = () => json({ data: saved }, 201);
   render(<NewCourse id={null} />);
-  await userEvent.type(screen.getByLabelText('Nombre del curso'), 'Matemática');
-  await userEvent.type(screen.getByLabelText('Nombre corto (opcional)'), 'BMA 03');
+  const code = () => screen.getByRole('textbox', { name: 'Código del curso' });
+  expect(screen.getByRole('button', { name: 'Crear curso' })).toBeDisabled();
+  await userEvent.type(screen.getByLabelText('Nombre del curso'), 'Matemática 3');
+  expect(code()).toHaveValue('MAT-3');
+  await userEvent.type(screen.getByLabelText('Nombre del curso'), 'A');
+  // Ya lo tiene otro: el propuesto cambia solo
+  await waitFor(() => expect(code()).toHaveValue('MAT-3A-2'));
+
+  await userEvent.clear(code());
+  expect(screen.getByRole('button', { name: 'Crear curso' })).toBeDisabled();
+  expect(screen.getByText('Falta el código del curso.')).toBeVisible();
+  await userEvent.type(code(), 'BMA 03');
+  expect(await screen.findByText('Otro curso ya usa este código.')).toBeVisible();
+  expect(sent('POST /courses')).toEqual([]);
+  await userEvent.click(screen.getByRole('button', { name: 'Usar BMA 03-2' }));
+  // Lo escrito a mano ya no lo cambia el nombre
+  await userEvent.type(screen.getByLabelText('Nombre del curso'), ' tarde');
+  expect(code()).toHaveValue('BMA 03-2');
   const visible = screen.getByRole('switch', { name: 'Visible para los alumnos' });
   expect(visible).toBeChecked();
   await userEvent.click(visible);
   await userEvent.click(screen.getByRole('button', { name: 'Crear curso' }));
-  expect(await screen.findByText(why)).toBeInTheDocument();
-  expect(sent('POST /courses')).toEqual([
-    { title: 'Matemática', short_name: 'BMA 03', category: null, visible: false },
-  ]);
+  await waitFor(() =>
+    expect(sent('POST /courses')).toEqual([
+      { title: 'Matemática 3A tarde', short_name: 'BMA 03-2', category: null, visible: false },
+    ]),
+  );
+});
+
+it('el código sale de las palabras que dicen algo y de los números', () => {
+  for (const [title, code] of [
+    ['Matemática 3A', 'MAT-3A'],
+    ['Matemática 3.º A', 'MAT-3A'],
+    ['Historia del Perú', 'HIS-PER'],
+    ['Física II', 'FIS-II'],
+    ['Excel básico para contadores 2027', 'EXC-BAS-2027'],
+    ['«¿?»', ''],
+  ] as const)
+    expect(codeOf(title)).toBe(code);
+});
+
+it('un curso de antes trae el código propuesto; se confirma, o va con lo demás que se guarde', async () => {
+  saved = { ...saved, short_name: null };
+  render(<Settings />);
+  expect(screen.getByLabelText('Código del curso')).toHaveValue('COS');
+  expect(screen.getByText(/^Este curso todavía no tiene código/)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeDisabled();
+  await userEvent.click(screen.getByRole('button', { name: 'Usar este código' }));
+  await save();
+  await waitFor(() => expect(sent('PUT /courses/c1')).toEqual([{ short_name: 'COS' }]));
+  expect(screen.queryByRole('button', { name: 'Usar este código' })).toBeNull();
+  cleanup();
+
+  calls.length = 0;
+  saved = { ...saved, short_name: null };
+  render(<Settings />);
+  await userEvent.selectOptions(screen.getByLabelText('Nivel'), 'BASIC');
+  await save();
+  await waitFor(() =>
+    expect(sent('PUT /courses/c1')).toEqual([{ short_name: 'COS', difficulty: 'BASIC' }]),
+  );
 });
 
 it('la copia de otro curso nace oculta si no se dice otra cosa', async () => {
@@ -190,12 +272,13 @@ it('la copia de otro curso nace oculta si no se dice otra cosa', async () => {
   routes['POST /courses/a/copy'] = () => json({ data: { ...saved, id: 'n1' } }, 201);
   render(<NewCourse id={null} />);
   await userEvent.type(screen.getByLabelText('Nombre del curso'), 'Costura 2');
-  await userEvent.selectOptions(await screen.findByLabelText('Empezar desde'), 'a');
+  await userEvent.click(screen.getByRole('combobox', { name: 'Seleccione plantilla' }));
+  await userEvent.click(await screen.findByRole('option', { name: 'Costura · Moda' }));
   expect(screen.getByRole('switch', { name: 'Visible para los alumnos' })).not.toBeChecked();
   await userEvent.click(screen.getByRole('button', { name: 'Crear curso' }));
   await waitFor(() =>
     expect(sent('POST /courses/a/copy')).toEqual([
-      { title: 'Costura 2', starts_on: null, short_name: null, visible: false },
+      { title: 'Costura 2', starts_on: null, short_name: 'COS-2', visible: false },
     ]),
   );
 });
@@ -203,8 +286,7 @@ it('la copia de otro curso nace oculta si no se dice otra cosa', async () => {
 it('la categoría se elige de la lista o se escribe ahí mismo', async () => {
   routes['POST /courses'] = () => json({ data: saved }, 201);
   render(<NewCourse id={null} />);
-  await screen.findByRole('option', { name: 'Moda' });
-  await userEvent.selectOptions(screen.getByLabelText('Categoría'), '+ Nueva categoría');
+  await pickCategory('Crear categoría');
   expect(screen.getByLabelText('Nueva categoría')).toHaveFocus();
   await userEvent.type(screen.getByLabelText('Nueva categoría'), 'Arte');
   await userEvent.type(screen.getByLabelText('Nombre del curso'), 'Bordado');
@@ -216,6 +298,7 @@ it('la categoría se elige de la lista o se escribe ahí mismo', async () => {
 
 it('sin categorías todavía, la primera se escribe directamente', async () => {
   routes['GET /courses'] = () => json({ data: [], categories: [] });
+  routes['GET /course-categories'] = () => json({ data: [] });
   routes['POST /courses'] = () => json({ data: saved }, 201);
   render(<NewCourse id={null} />);
   await userEvent.type(await screen.findByLabelText('Categoría (opcional)'), 'Arte');
@@ -230,18 +313,16 @@ it('la dirección de los pasos de antes lleva a los ajustes', () => {
   expect(location.pathname).toBe('/cursos/c1/ajustes');
 });
 
-it('en los ajustes, una categoría nueva se guarda al terminar de escribirla', async () => {
+it('en los ajustes, una categoría nueva se guarda con el botón', async () => {
   render(<Settings />);
-  await screen.findByRole('option', { name: 'Moda' });
-  await userEvent.selectOptions(screen.getByLabelText('Categoría'), '+ Nueva categoría');
-  await userEvent.type(screen.getByLabelText('Nueva categoría'), 'Art');
-  await new Promise((done) => setTimeout(done, 900));
+  await pickCategory('Crear categoría');
+  await userEvent.type(screen.getByLabelText('Nueva categoría'), 'Arte{Enter}');
+  await waitFor(() =>
+    expect(screen.getByRole('combobox', { name: 'Categoría' })).toHaveValue('Arte'),
+  );
   expect(sent('PUT /courses/c1')).toEqual([]);
-  await userEvent.type(screen.getByLabelText('Nueva categoría'), 'e{Enter}');
-  await waitFor(() => expect(sent('PUT /courses/c1')).toEqual([{ category: 'Arte' }]), {
-    timeout: 2000,
-  });
-  expect(screen.getByLabelText('Categoría')).toHaveValue('Arte');
+  await save();
+  await waitFor(() => expect(sent('PUT /courses/c1')).toEqual([{ category: 'Arte' }]));
 });
 
 it('cada parte dice lo que tiene puesto, y se abren varias a la vez', async () => {
@@ -262,20 +343,22 @@ it('cada parte dice lo que tiene puesto, y se abren varias a la vez', async () =
   expect(dates).toHaveAttribute('aria-expanded', 'false');
 });
 
-it('guarda solo, junta lo que se escribió y se abre cualquier parte en cualquier orden', async () => {
+it('guarda junto lo que se escribió y se abre cualquier parte en cualquier orden', async () => {
   render(<Settings />);
-  await screen.findByRole('option', { name: 'Moda' });
-  await userEvent.selectOptions(screen.getByLabelText('Categoría'), 'Moda');
+  await pickCategory('Moda');
   await userEvent.selectOptions(screen.getByLabelText('Nivel'), 'BASIC');
   await userEvent.click(screen.getByRole('button', { name: 'Fechas' }));
+  expect(sent('PUT /courses/c1')).toEqual([]);
+  await save();
   await waitFor(() =>
     expect(sent('PUT /courses/c1')).toEqual([{ category: 'Moda', difficulty: 'BASIC' }]),
   );
   await userEvent.click(screen.getByLabelText(/^Sin fecha de fin/));
   expect(screen.queryByLabelText('Termina')).toBeNull();
-  await waitFor(() => expect(sent('PUT /courses/c1')).toHaveLength(2), { timeout: 2000 });
-  expect(sent('PUT /courses/c1')[1]).toEqual({ access_days: 90, ends_on: null });
-  expect(screen.getByText('Guardado')).toBeInTheDocument();
+  await save();
+  await waitFor(() => expect(sent('PUT /courses/c1')).toHaveLength(2));
+  expect(sent('PUT /courses/c1')[1]).toEqual({ access_days: 90 });
+  expect(await screen.findByText('Guardado')).toBeInTheDocument();
 });
 
 it('un dato mal escrito no detiene a los demás', async () => {
@@ -291,6 +374,7 @@ it('un dato mal escrito no detiene a los demás', async () => {
   await userEvent.click(screen.getByLabelText('Con una clave de matrícula'));
   await userEvent.type(screen.getByLabelText('Clave'), 'hilo');
   await userEvent.type(screen.getByLabelText('Cupos (opcional)'), '20');
+  await save();
   expect(
     await screen.findByText('Otro curso ya usa esa clave. Elige otra.', {}, { timeout: 2000 }),
   ).toBeInTheDocument();
@@ -304,7 +388,7 @@ it('escribir el número de módulos no quita ninguno a medio escribir', async ()
   await userEvent.clear(field);
   await userEvent.type(field, '12');
   expect(sent('PUT /courses/c1')).toEqual([]);
-  await userEvent.tab();
+  await save();
   await waitFor(() => expect(sent('PUT /courses/c1')).toEqual([{ modules: 12 }]), {
     timeout: 2000,
   });
@@ -329,8 +413,16 @@ it('dice qué falta sin abrirlo, y no impide mostrar el curso', async () => {
   const visible = screen.getByRole('switch', { name: 'Visible para los alumnos' });
   expect(visible).not.toBeChecked();
   await userEvent.click(visible);
-  await waitFor(() => expect(visible).toBeChecked());
+  expect(visible).toBeChecked();
+  // Volver a dejarlo como estaba apaga el botón
   await userEvent.click(visible);
+  expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeDisabled();
+  await userEvent.click(visible);
+  expect(sent('PUT /courses/c1/visible')).toEqual([]);
+  await save();
+  await waitFor(() => expect(sent('PUT /courses/c1/visible')).toHaveLength(1));
+  await userEvent.click(visible);
+  await save();
   await waitFor(() => expect(visible).not.toBeChecked());
   expect(sent('PUT /courses/c1/visible')).toEqual([{ visible: true }, { visible: false }]);
 });
@@ -372,6 +464,7 @@ it('la parte de venta solo está donde se vende, y guarda el precio con sus cuot
   await userEvent.click(await screen.findByRole('button', { name: 'Venta y pagos' }));
   await userEvent.click(await screen.findByRole('button', { name: /En cuotas/ }));
   await userEvent.type(screen.getByLabelText('Precio total, en soles'), '120,50');
+  await save();
   await waitFor(
     () =>
       expect(sent('PUT /sales/offers/c1')).toEqual([
@@ -470,6 +563,7 @@ it('cada módulo se abre a su manera, y el porcentaje se pide donde sirve', asyn
   const percent = screen.getByLabelText('«Uno» se aprueba con (%)');
   await userEvent.clear(percent);
   await userEvent.type(percent, '75');
+  await save();
   await waitFor(
     () =>
       expect(sent('PUT /courses/c1').at(-1)).toMatchObject({

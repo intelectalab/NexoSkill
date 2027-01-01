@@ -16,6 +16,7 @@ import { useSubmit } from '../ui/useSubmit';
 import { type Moodle, moodle } from './api';
 import { Plugin } from './Plugin';
 import { texts as t } from './texts';
+import { Cut } from '../ui/Cut';
 
 /** La administración conecta el Moodle que ya usa. */
 export function MoodlePage() {
@@ -205,30 +206,33 @@ function Scores({ of, onClose }: { of: Moodle; onClose: () => void }) {
             all.length === 0 ? (
               <Empty>{t.sent.none}</Empty>
             ) : (
-              <ul className="divide-line divide-y">
-                {all.map((s) => (
-                  <li key={s.id} className="grid gap-1 py-3">
-                    <p className="flex flex-wrap items-baseline justify-between gap-x-4">
-                      <span className="font-semibold">{s.person}</span>
-                      <span className={s.state === 'STOPPED' ? 'text-bad font-semibold' : ''}>
-                        {s.state === 'DONE' && s.grade !== null
-                          ? t.sent.outOf(s.grade)
-                          : s.state === 'REVIEW'
-                            ? t.sent.review
-                            : s.state === 'STOPPED'
-                              ? t.sent.stopped
-                              : t.sent.waiting}
-                      </span>
-                    </p>
-                    <p className="text-muted">
-                      {[s.activity ?? t.sent.unknown, s.at && when(s.at)]
-                        .filter(Boolean)
-                        .join(', ')}
-                    </p>
-                    {s.problem && <p className="text-muted break-words">{s.problem}</p>}
-                  </li>
-                ))}
-              </ul>
+              <>
+                <Cut shown={all.length} total={all.total} last />
+                <ul className="divide-line divide-y">
+                  {all.map((s) => (
+                    <li key={s.id} className="grid gap-1 py-3">
+                      <p className="flex flex-wrap items-baseline justify-between gap-x-4">
+                        <span className="font-semibold">{s.person}</span>
+                        <span className={s.state === 'STOPPED' ? 'text-bad font-semibold' : ''}>
+                          {s.state === 'DONE' && s.grade !== null
+                            ? t.sent.outOf(s.grade)
+                            : s.state === 'REVIEW'
+                              ? t.sent.review
+                              : s.state === 'STOPPED'
+                                ? t.sent.stopped
+                                : t.sent.waiting}
+                        </span>
+                      </p>
+                      <p className="text-muted">
+                        {[s.activity ?? t.sent.unknown, s.at && when(s.at)]
+                          .filter(Boolean)
+                          .join(', ')}
+                      </p>
+                      {s.problem && <p className="text-muted break-words">{s.problem}</p>}
+                    </li>
+                  ))}
+                </ul>
+              </>
             )
           }
         </Loaded>

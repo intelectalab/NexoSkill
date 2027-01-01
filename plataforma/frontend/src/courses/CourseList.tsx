@@ -9,6 +9,7 @@ import { useMay } from '../permissions';
 import { navigate } from '../router';
 import { teacher } from '../teachers/api';
 import { texts as teacherTexts } from '../teachers/texts';
+import { Pager } from '../support/Tabs';
 import { TemplateContext, useSay } from '../template';
 import { levelOfStudents } from '../theme/level';
 import { Bar } from '../ui/Bar';
@@ -17,22 +18,31 @@ import { Confirm } from '../ui/Confirm';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
 import { Link } from '../ui/Link';
+import { ListBar } from '../ui/ListBar';
+import { texts as listTexts } from '../ui/listTexts';
 import { Menu } from '../ui/Menu';
 import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
 import { Status } from '../ui/Status';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
+import { wantedOf } from '../ui/wantedOf';
+import { LinkedNote } from '../questions/media/LinkedNote';
 import { type CourseSummary, courses } from './api';
+import { type Area, areaOptions } from './areas';
 import { Categories } from './Categories';
 import { CourseCard } from './CourseCard';
 import { cardGrid, factsOf } from './facts';
 import { texts as pathTexts } from './pathTexts';
+import { useCode } from './setup/code';
+import { CodeField } from './setup/CodeField';
 import { texts } from './texts';
 
 const t = texts.list;
 
 type State = keyof typeof t.states;
+/** Tarjetas por página: filas completas de dos, de tres o de cuatro. */
+const SHOWN = 24;
 
 export function CourseList({
   admin,
@@ -45,7 +55,10 @@ export function CourseList({
   const [query, setQuery] = useState('');
   const [list, setList] = useState<CourseSummary[] | null>(null);
   const [total, setTotal] = useState(0);
-  const [categories, setCategories] = useState<string[]>([]);
+  /** Tiene alguno, aunque el filtro no muestre ninguno. */
+  const [any, setAny] = useState(false);
+  const [page, setPage] = useState(1);
+  const [areas, setAreas] = useState<Area[]>([]);
   const [category, setCategory] = useState('');
   const [state, setState] = useState<State>('');
   const [error, setError] = useState<string | null>(null);
@@ -66,16 +79,20 @@ export function CourseList({
   );
   const reload = () => setAttempt((n) => n + 1);
   const templates = state === 'TEMPLATE';
+  const only = { state: templates ? '' : state || 'OPEN', category };
 
   useEffect(() => {
     const controller = new AbortController();
     const timer = setTimeout(
       () => {
-        courses.cards(query, controller.signal, { templates }).then(
+        courses.cards(query, controller.signal, { templates, ...only, page, limit: SHOWN }).then(
           (next) => {
+            // Se archivó o eliminó el último de esta página: no se queda en una vacía
+            if (next.data.length === 0 && page > 1) return setPage(page - 1);
             setList(next.data);
             setTotal(next.total ?? next.data.length);
-            setCategories(next.categories ?? []);
+            setAny(next.any ?? next.data.length > 0);
+            setAreas(next.areas ?? (next.categories ?? []).map((name) => ({ name })));
             setError(null);
           },
           (e: unknown) => {
@@ -89,29 +106,20 @@ export function CourseList({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, attempt, templates]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `only` sale de estos dos
+  }, [query, attempt, templates, state, category, page]);
 
-  const shown = list?.filter(
-    (c) =>
-      (templates
-        ? c.is_template === true
-        : state === 'WEB'
-          ? onWeb(c)
-          : state === ''
-            ? c.state !== 'OVER'
-            : c.state === state) &&
-      (category === '' || c.category === category),
-  );
+  const narrowed = query !== '' || category !== '' || state !== '';
   const nothing =
-    list?.length === 0
-      ? query
-        ? t.noResults
-        : templates
-          ? t.noTemplates
+    query !== ''
+      ? t.noResults
+      : templates && category === ''
+        ? t.noTemplates
+        : narrowed || any
+          ? t.noFilter
           : admin
             ? t.empty
-            : t.emptyTeacher
-      : t.noFilter;
+            : t.emptyTeacher;
 
   return (
     <section className="grid gap-6">
@@ -162,22 +170,31 @@ export function CourseList({
           label={say(t.search)}
           type="search"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setPage(1);
+          }}
         />
         <Select
           label={t.category}
           options={{
             '': t.allCategories,
-            ...Object.fromEntries(categories.map((name) => [name, name])),
+            ...areaOptions(areas),
           }}
           value={category}
-          onChange={(e) => setCategory(e.target.value)}
+          onChange={(e) => {
+            setCategory(e.target.value);
+            setPage(1);
+          }}
         />
         <Select
           label={t.state}
           options={t.states}
           value={state}
-          onChange={(e) => setState(e.target.value as State)}
+          onChange={(e) => {
+            setState(e.target.value as State);
+            setPage(1);
+          }}
         />
       </div>
       {error && (
@@ -188,15 +205,27 @@ export function CourseList({
           </Button>
         </div>
       )}
-      <p role="status" className={!shown || shown.length === 0 ? 'text-muted' : 'sr-only'}>
-        {!shown ? !error && texts.loading : shown.length === 0 && say(nothing)}
-      </p>
-      {list && total > list.length && (
-        <p className="text-muted">{say(t.some(list.length, total))}</p>
-      )}
-      {shown && shown.length > 0 && (
+      <ListBar
+        narrowed={narrowed}
+        onClear={() => {
+          setQuery('');
+          setCategory('');
+          setState('');
+          setPage(1);
+        }}
+        excel={
+          total > 0 ? `/api/v1/courses/export?${wantedOf({ q: query, templates, ...only })}` : null
+        }
+      >
+        {list === null
+          ? !error && texts.loading
+          : total === 0
+            ? say(nothing)
+            : say(listTexts.count(total, t.one, t.many))}
+      </ListBar>
+      {list && list.length > 0 && (
         <ul className={cardGrid}>
-          {shown.map((course) => (
+          {list.map((course) => (
             <li key={course.id}>
               <StaffCard
                 course={course}
@@ -244,6 +273,7 @@ export function CourseList({
           ))}
         </ul>
       )}
+      <Pager page={page} pages={Math.ceil(total / SHOWN)} onChange={setPage} />
       {grouping && (
         <Categories
           onClose={() => {
@@ -345,15 +375,19 @@ function CopyCourse({ course, onClose }: { course: CourseSummary; onClose: () =>
   const say = useSay();
   const c = texts.copy;
   const [title, setTitle] = useState(c.suggested(course.title));
+  const code = useCode(title);
   const [starts, setStarts] = useState('');
   const form = useSubmit(async () => {
-    const { id } = await courses.copy(course.id, title, starts || null);
+    const { id } = await courses.copy(course.id, title, starts || null, {
+      short_name: code.value.trim(),
+    });
     navigate(`/cursos/${id}`, { open: 'edit' });
   });
   return (
     <Dialog title={c.title(course.title)} onClose={onClose}>
       <form onSubmit={form.onSubmit} className="grid gap-5" noValidate>
         <p className="text-muted">{say(c.detail)}</p>
+        <LinkedNote course={course.id} />
         {form.message && <Notice>{form.message}</Notice>}
         <Field
           label={say(c.name)}
@@ -362,6 +396,7 @@ function CopyCourse({ course, onClose }: { course: CourseSummary; onClose: () =>
           onChange={(e) => setTitle(e.target.value)}
           error={form.fields.title}
         />
+        <CodeField code={code} error={form.fields.short_name} />
         {course.starts_on && (
           <Field
             label={c.starts}

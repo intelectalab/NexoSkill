@@ -313,7 +313,7 @@ final readonly class TicketDesk
         $like = '%'.addcslashes(trim($text), '%_\\').'%';
         $number = preg_match('/^(?:tk-?)?0*(\d{1,8})$/i', trim($text), $found) === 1 ? (int) $found[1] : null;
 
-        return $query->where(fn (Builder $q) => $q->where('t.subject', 'ilike', $like)->orWhereIn('t.author_id', $this->side->named(trim($text)))
+        return $query->where(fn (Builder $q) => $q->where('t.subject', 'ilike', $like)->orWhere(fn (Builder $w) => $this->side->named($w, trim($text)))
             ->orWhereExists(fn (Builder $m) => $m->selectRaw('1')->from('support_messages as m')->whereColumn('m.ticket_id', 't.id')->where('m.body', 'ilike', $like))
             ->when($number !== null, fn (Builder $w) => $w->orWhere('t.number', $number)));
     }

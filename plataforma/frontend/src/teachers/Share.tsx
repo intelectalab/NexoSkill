@@ -13,6 +13,7 @@ import { useSubmit } from '../ui/useSubmit';
 import { type GuestLink, guestLinks, type OpenGuestLink } from './api';
 import { CopyLink } from './CopyLink';
 import { texts } from './texts';
+import { Cut } from '../ui/Cut';
 
 const t = texts.share;
 const inDays = (n: number) => dayOf(new Date(Date.now() + n * 86_400_000));
@@ -50,6 +51,7 @@ export function Share({ courseId, published }: { courseId: string; published: bo
               {closed.length > 0 && (
                 <section className="grid gap-2">
                   <h3 className="text-xl font-bold">{t.before}</h3>
+                  <Cut shown={all.length} total={all.total} last />
                   <ul className="sheet divide-line divide-y">
                     {closed.map((l) => (
                       <Closed key={l.id} link={l} />

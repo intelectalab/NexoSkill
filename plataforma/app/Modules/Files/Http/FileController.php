@@ -42,6 +42,7 @@ final readonly class FileController
         assert($file instanceof UploadedFile);
         $purpose = match (true) {
             $kind === FileKind::Audio && $request->boolean('for_question') => StoreAudio::QUESTION,
+            $kind === FileKind::Video && $request->boolean('for_question') => StoreAudio::QUESTION_VIDEO,
             // Las guías de una tarea no son material: el alumno las recibe cuando se le abre
             $kind === FileKind::Document && $request->boolean('for_task') => 'task_guide',
             default => 'course_resource',

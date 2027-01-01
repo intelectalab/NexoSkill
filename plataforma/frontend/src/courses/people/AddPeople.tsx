@@ -50,14 +50,21 @@ export function AddPeople({
   const dates = { starts_on: period.starts_on || null, ends_on: period.ends_on || null };
   // Por módulos se elige aquí mismo; en cuotas, se avisa
   const [ask, asking] = useByHand(inParts === 'MODULES' ? null : inParts, courseId);
-  const [paying, payFields] = usePaying(inParts);
+  const [paying, payFields, receipt] = usePaying(inParts, courseId);
   const paste = useSubmit(async () => {
     setErrors({});
     onAdded(await courses.enroll(courseId, { list, ...dates, ...paying }));
     onClose();
   });
   const wrong = { ...errors, ...paste.fields };
-  const problem = wrong.problem ?? wrong.seats ?? wrong.order ?? wrong.method ?? paste.message;
+  const problem =
+    wrong.problem ??
+    wrong.seats ??
+    wrong.order ??
+    wrong.method ??
+    wrong.paid ??
+    wrong.receipt ??
+    paste.message;
   return (
     <Dialog title={t.add} onClose={onClose}>
       <div className="grid gap-5">
@@ -83,6 +90,10 @@ export function AddPeople({
           action={t.addOne}
           onPick={(p) => {
             setErrors({});
+            if (receipt.sending) {
+              setErrors({ problem: t.paying.receiptWait });
+              return;
+            }
             const add = () =>
               (role === 'STUDENT'
                 ? courses.enroll(courseId, { student_ids: [p.id], ...dates, ...paying })
@@ -92,6 +103,7 @@ export function AddPeople({
               ).then(
                 (result) => {
                   setAdded((now) => [...now, p.id]);
+                  receipt.clear();
                   onAdded(result);
                 },
                 (e: unknown) => {
@@ -121,7 +133,7 @@ export function AddPeople({
             <Button
               look="plain"
               className="justify-self-start"
-              disabled={paste.busy || list.trim() === ''}
+              disabled={paste.busy || receipt.sending || list.trim() === ''}
               onClick={() => ask(paste.run)}
             >
               {texts.people.addList}

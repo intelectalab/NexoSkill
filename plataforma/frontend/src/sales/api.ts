@@ -51,6 +51,10 @@ export interface Order {
 }
 export type SaleOrder = Order & {
   who: string;
+  /** Lo que cuenta en la lista: lo avisado junto va en un solo renglón. */
+  amount?: string;
+  /** Quién la registró o confirmó su pago. Nulo: lo hizo quien compra. */
+  by?: string | null;
   /** Con qué cuenta se cobró en línea, si se cobró así. */
   gateway?: 'CULQI' | 'MERCADOPAGO' | null;
 };
@@ -100,10 +104,12 @@ export interface Connection {
 /** Un pago por módulo: cuándo, cuánto y qué abre. El 0 es el pago inicial. */
 export interface PlanPart {
   part: number;
-  /** AAAA-MM-DD */
-  due_on: string;
+  /** AAAA-MM-DD. Null: se paga por avance, sin fechas. */
+  due_on: string | null;
   amount: string;
   opens: string[];
+  /** Esta cuota también toca al terminar ese módulo. */
+  after?: string | null;
 }
 /** Cómo se paga un curso que se vende por módulos. */
 export interface ModulePlan {
@@ -120,6 +126,7 @@ export interface ModulePlan {
   paid_certificate: boolean;
   /** Pagar antes abre antes. */
   may_advance?: boolean;
+  due_by?: DueBy;
 }
 
 interface ForSale {
@@ -173,7 +180,7 @@ export interface PlanOffer {
 }
 export interface Catalog {
   /** Las categorías de la institución, en su orden. */
-  areas?: { name: string; drawing: string | null }[];
+  areas?: { name: string; drawing: string | null; parent?: string | null }[];
   data: CatalogCourse[];
   bundles: CatalogBundle[];
   /** El dato con que el alumno dice qué quiere estudiar. Null: la institución no lo pide. */
@@ -233,9 +240,15 @@ export interface Quote {
 export type Buyers = 'ALL' | 'PEOPLE' | 'COMPANIES';
 /** Las cuotas vencen cada tantos días, semanas o meses. */
 export type Every = 'DAY' | 'WEEK' | 'MONTH';
+/** Qué habilita la siguiente cuota: su fecha, terminar el módulo anterior, o lo que ocurra primero. */
+export type DueBy = 'DATE' | 'DONE' | 'FIRST';
 export type FirstPart = 'SAME_DAY' | 'NEXT_MONTH' | 'DATE';
 /** Lo que decide la institución al vender por módulos. */
 export interface ModuleTerms extends Omit<ModulePlan, 'start'> {
+  /** Lo que se paga el primer día. */
+  start?: string;
+  /** Cuándo el curso da un módulo por terminado: al completarlo, o además aprobándolo. */
+  finish?: 'DONE' | 'PASS';
   /** Lo que cuesta cada cuota. */
   parts: string[];
   first_part: FirstPart;
@@ -251,7 +264,16 @@ export interface ModuleTerms extends Omit<ModulePlan, 'start'> {
 }
 export interface ModuleInput extends Omit<
   ModuleTerms,
-  'initial' | 'parts' | 'auto' | 'modules' | 'calendar' | 'total' | 'full' | 'full_discount'
+  | 'initial'
+  | 'parts'
+  | 'auto'
+  | 'modules'
+  | 'calendar'
+  | 'total'
+  | 'full'
+  | 'full_discount'
+  | 'start'
+  | 'finish'
 > {
   initial: string;
   amounts: string[];
@@ -282,7 +304,7 @@ export interface Offer {
   without_order?: number;
   sells_to?: Buyers;
   /** ready: todo lo publicado se abre con algún pago. */
-  modules?: (ModulePlan & { ready: boolean }) | null;
+  modules?: (ModulePlan & { ready: boolean; by_date?: PlanPart[] | null }) | null;
 }
 /** El de un solo curso, con lo que se configura. */
 export interface CourseOffer extends Omit<Offer, 'modules'> {
@@ -293,6 +315,8 @@ export interface CourseOffer extends Omit<Offer, 'modules'> {
   modules: ModuleTerms | null;
   /** Cuántas cuotas proponer: una por módulo. */
   suggested: number;
+  /** Cuántos módulos tiene el curso. */
+  count?: number;
 }
 export interface Bundle {
   id: string;
@@ -507,6 +531,8 @@ export interface Who {
 export interface SalesPage {
   data: SaleOrder[];
   waiting: number;
+  /** Lo que suma todo lo filtrado, no solo esta página. */
+  sum?: { total: string; count: number };
   month: { total: string; count: number };
   /** Cuotas vencidas, y cuántas personas las deben. */
   late: { total: string; count: number };
@@ -526,7 +552,8 @@ export interface Due {
   part: number;
   parts: number;
   total: string;
-  due_on: string;
+  /** Null: toca cuando termine el módulo anterior. */
+  due_on: string | null;
   status: 'PENDING' | 'REVIEW' | 'PAID';
   late_days: number;
   paid_at: string | null;
@@ -536,6 +563,8 @@ export interface Due {
 }
 export interface DuesPage {
   data: Due[];
+  /** Lo que suma todo lo filtrado, no solo esta página. */
+  sum?: { total: string; count: number };
   numbers: { late: string; due: string; owing: number };
   rule: Overdue;
   meta: SalesPage['meta'];
@@ -704,12 +733,13 @@ export interface Takings {
 export const sales = {
   summary: (days: number, signal: AbortSignal) =>
     request<Data<Takings>>('GET', `/sales/summary?days=${String(days)}`, { signal }).then(data),
-  list: (status: Filter, q: string, page: number, signal: AbortSignal) =>
-    request<SalesPage>(
-      'GET',
-      `/sales?${new URLSearchParams({ status, q, page: String(page) }).toString()}`,
-      { signal },
-    ),
+  /** Entre qué se puede filtrar. */
+  filters: (signal: AbortSignal) =>
+    request<
+      Data<{ courses: { id: string; title: string }[]; people: { id: string; name: string }[] }>
+    >('GET', '/sales/filters', { signal }).then(data),
+  list: (wanted: string, signal: AbortSignal) =>
+    request<SalesPage>('GET', `/sales?${wanted}`, { signal }),
   register: (body: {
     student_id: string;
     product_id: string;
@@ -729,6 +759,12 @@ export const sales = {
   annul: (id: string, reason: string) =>
     request<Data<SaleOrder>>('POST', `/sales/${id}/annul`, { body: { reason } }).then(data),
   offers: (signal: AbortSignal) => request<Offers>('GET', '/sales/offers', { signal }),
+  /** El comprobante que adjunta quien matricula o registra un pago. */
+  receipt: (file: File) => {
+    const body = new FormData();
+    body.append('file', file);
+    return request<Data<{ id: string }>>('POST', '/sales/receipts', { body }).then(data);
+  },
   offer: (courseId: string, signal: AbortSignal) =>
     request<Data<CourseOffer>>('GET', `/sales/offers/${courseId}`, { signal }).then(data),
   modules: (courseId: string, body: ModuleInput) =>
@@ -740,12 +776,14 @@ export const sales = {
       `/sales/offers/${courseId}/modules`,
       { body },
     ),
-  dues: (show: DueFilter, q: string, page: number, signal: AbortSignal) =>
-    request<DuesPage>(
-      'GET',
-      `/sales/receivables?${new URLSearchParams({ show, q, page: String(page) }).toString()}`,
-      { signal },
-    ),
+  /** Cómo quedaría, sin guardar nada. Los módulos de `created` todavía no existen. */
+  preview: (courseId: string, body: ModuleInput & { create?: boolean }, signal: AbortSignal) =>
+    request<{ data: CourseOffer; created?: string[] }>('PUT', `/sales/offers/${courseId}/modules`, {
+      body: { ...body, preview: true },
+      signal,
+    }),
+  dues: (wanted: string, signal: AbortSignal) =>
+    request<DuesPage>('GET', `/sales/receivables?${wanted}`, { signal }),
   collect: (due: string, body: { method: string; reference: string }) =>
     request<null>('POST', `/sales/receivables/${due}/pay`, { body }),
   remind: (due: string) => request<null>('POST', `/sales/receivables/${due}/remind`),

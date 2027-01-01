@@ -15,6 +15,7 @@ use App\Modules\Lti\Application\Contracts\ExternalItems;
 use App\Modules\Participation\Application\Contracts\SharedItems;
 use App\Modules\Questions\Application\Contracts\PracticeBank;
 use App\Modules\Questions\Application\Contracts\QuestionCatalog;
+use App\Modules\Questions\Application\Contracts\QuestionStyles;
 use App\Modules\Questions\Application\Contracts\Scenes;
 use App\Modules\Scorm\Application\Contracts\ScormItems;
 use Illuminate\Database\Query\Builder;
@@ -34,7 +35,7 @@ final readonly class CourseDraft
     /** Cómo se abre un enlace: dentro del curso, en una ventana sobre él o en otra pestaña. SAME: sale del curso; solo lo conservan los de antes. */
     private const array SHOWN = ['PAGE', 'WINDOW', 'TAB', 'SAME'];
 
-    public function __construct(private FileCatalog $files, private QuestionCatalog $questions, private GradedItems $graded, private SharedItems $shared, private Scenes $scenes, private PracticeBank $practice, private ScormItems $scorm, private ExternalItems $external, private TextFiles $texts, private CourseSales $sales) {}
+    public function __construct(private FileCatalog $files, private QuestionCatalog $questions, private GradedItems $graded, private SharedItems $shared, private Scenes $scenes, private PracticeBank $practice, private ScormItems $scorm, private ExternalItems $external, private TextFiles $texts, private CourseSales $sales, private QuestionStyles $styles) {}
 
     /** @return array<string, mixed> el borrador, con enlaces a las fotos para quien lo pide */
     public function show(string $courseId): array
@@ -48,6 +49,7 @@ final readonly class CourseDraft
         $draft['cover'] = $linked['cover'] ?: null;
         // Quien arma el contenido no ve la venta: se le dice qué cuotas esperan un módulo
         $draft['empty_parts'] = $this->sales->emptyParts($courseId);
+        $draft['keys'] = $this->sales->keys($courseId);
         foreach ($draft['sections'] as $s => $section) {
             foreach ($section['items'] as $i => $item) {
                 $draft['sections'][$s]['items'][$i]['slides'] = $linked['slides'][$item['id']] ?? [];
@@ -184,6 +186,7 @@ final readonly class CourseDraft
             'id' => $id, 'tenant_id' => $this->tenant($courseId), 'course_id' => $courseId, 'title' => $title,
             'position' => (int) DB::table('course_sections')->where('course_id', $courseId)->max('position') + 1,
         ]);
+        $this->sales->adopt($courseId, $id);
         $this->touch($courseId);
 
         return $id;
@@ -215,8 +218,12 @@ final readonly class CourseDraft
     /** Oculta, no llega a los alumnos nada de lo que lleva. */
     public function hideSection(string $sectionId, bool $hidden): void
     {
+        $courseId = $this->courseOfSection($sectionId);
+        // Ocultar o mostrar uno no corre los pagos de los demás
+        $this->sales->keep($courseId);
         DB::table('course_sections')->where('id', $sectionId)->update(['is_hidden' => $hidden]);
-        $this->touch($this->courseOfSection($sectionId));
+        $hidden || $this->sales->adopt($courseId, $sectionId);
+        $this->touch($courseId);
     }
 
     public function deleteSection(string $sectionId): void
@@ -231,6 +238,7 @@ final readonly class CourseDraft
     public function moveSection(string $sectionId, int $direction): void
     {
         $courseId = $this->courseOfSection($sectionId);
+        $this->sales->keep($courseId);
         foreach (self::swapped(DB::table('course_sections')->where('course_id', $courseId), $sectionId, $direction) as $position => $id) {
             DB::table('course_sections')->where('id', $id)->update(['position' => $position]);
         }
@@ -241,6 +249,7 @@ final readonly class CourseDraft
     public function placeSection(string $sectionId, int $position): void
     {
         $courseId = $this->courseOfSection($sectionId);
+        $this->sales->keep($courseId);
         /** @var list<string> $ids */
         $ids = DB::table('course_sections')->where('course_id', $courseId)->where('id', '<>', $sectionId)->orderBy('position')->orderBy('id')->pluck('id')->all();
         array_splice($ids, $position, 0, [$sectionId]);
@@ -489,7 +498,7 @@ final readonly class CourseDraft
             'question_ids' => [$type === ItemType::Activity ? 'required' : 'nullable', 'array', 'max:20'],
             'question_ids.*' => ['uuid', 'distinct'],
             'layout' => ['nullable', 'in:AUTO,TILES,GRID,LIST'],
-            'style' => ['nullable', 'in:PLAIN,VIVID,INTENSE'],
+            'style' => ['nullable', 'string'],
             'topic_id' => [$type === ItemType::Practice ? 'required' : 'nullable', 'uuid'],
             'level' => [$type === ItemType::Practice ? 'required' : 'nullable', 'integer', 'between:1,5'],
             'rule' => ['array'],
@@ -584,7 +593,7 @@ final readonly class CourseDraft
             'show' => (string) ($clean['show'] ?? 'PAGE'),
             'certificate_id' => $clean['certificate_id'] ?? null,
             'layout' => $clean['layout'] ?? 'AUTO',
-            'style' => $clean['style'] ?? 'PLAIN',
+            'style' => $this->styles->settle($clean['style'] ?? 'PLAIN'),
             'download' => (bool) ($clean['download'] ?? true),
             // La imagen es de esta institución; en la copia de otra no viene
             'preview' => isset($clean['preview']) ? ['title' => trim($clean['preview']['title']), 'image' => isset($clean['preview']['image']) && $this->texts->has($clean['preview']['image']) ? (string) $clean['preview']['image'] : null, 'frames' => $clean['preview']['frames'] ?? null] : null,

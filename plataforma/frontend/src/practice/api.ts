@@ -1,5 +1,5 @@
 import { request } from '../http';
-import type { ActivityQuestion, Level, Result } from '../questions/api';
+import type { ActivityQuestion, Level, PieceTold, Result } from '../questions/api';
 
 export type State = 'NONE' | 'STARTED' | 'REVIEW' | 'MASTERED';
 
@@ -118,6 +118,8 @@ export const practice = {
     send<TopicStep>('POST', `/level/${id}/questions/${question}`, { key, response }),
   drill: (course: string | null) => send<PracticeSession>('POST', `/errors/sessions${of(course)}`),
   open: (id: string, signal?: AbortSignal) => get<PracticeSession>(`/sessions/${id}`, signal),
+  piece: (id: string, question: string, piece: string, to: string) =>
+    send<PieceTold>('POST', `/sessions/${id}/questions/${question}/pieces`, { piece, to }),
   answer: (id: string, question: string, key: string, response: unknown) =>
     send<PracticeOutcome>('POST', `/sessions/${id}/questions/${question}`, { key, response }),
   history: (signal?: AbortSignal) => get<PastPractice[]>('/history', signal),

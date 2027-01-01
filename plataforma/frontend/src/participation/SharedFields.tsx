@@ -4,6 +4,8 @@ import { Weight } from '../grades/Weight';
 import { Drop, FileRow, Upload } from '../courses/form/Uploads';
 import { fromLocal, toLocal } from '../dates';
 import { asApiError } from '../http';
+import { GameFields } from '../live/GameFields';
+import { toAdd } from '../live/Questions';
 import { numberOrEmpty, removeAt, replaceAt } from '../questions/kinds/define';
 import { moved, Rows } from '../questions/kinds/rows';
 import { QuestionPicker } from '../questions/QuestionPicker';
@@ -86,6 +88,18 @@ export function toSend(type: SharedType, settings: AnySettings): AnySettings {
     const forum = settings as SharedSettings['FORUM'];
     return { ...forum, weight: forum.weight === '' ? null : (forum.weight ?? null) };
   }
+  if (type === 'GAME') {
+    const {
+      text,
+      mode = 'CLASS',
+      seconds,
+      questions = [],
+      add,
+    } = settings as SharedSettings['GAME'];
+    if (mode === 'CLASS') return { text, mode };
+    const sent = { text, mode, seconds: seconds ?? 20, questions: questions.map((q) => q.id) };
+    return { ...sent, ...(add && { add: toAdd(add) }) } as unknown as AnySettings;
+  }
   if (type === 'CHOICE') {
     const choice = settings as SharedSettings['CHOICE'];
     return {
@@ -152,7 +166,7 @@ export function SharedFields({
     case 'LIVE':
       return <LiveFields {...(props as Props<'LIVE'>)} />;
     case 'GAME':
-      return <GameFields {...(props as Props<'GAME'>)} />;
+      return <Game {...(props as Props<'GAME'>)} courseId={courseId} />;
   }
 }
 
@@ -459,6 +473,7 @@ function GlossaryFields({
 }
 
 function ChoiceFields({ value, onChange, errors }: Props<'CHOICE'>) {
+  const say = useSay();
   const c = t.choice;
   const set = (i: number, next: Partial<SharedSettings['CHOICE']['options'][number]>) =>
     onChange({
@@ -509,7 +524,7 @@ function ChoiceFields({ value, onChange, errors }: Props<'CHOICE'>) {
       </Rows>
       <Select
         label={c.results}
-        options={c.resultsAre}
+        options={{ ...c.resultsAre, NEVER: say(c.resultsAre.NEVER) }}
         value={value.results}
         onChange={(e) =>
           onChange({ ...value, results: e.target.value as 'AFTER' | 'CLOSED' | 'NEVER' })
@@ -638,6 +653,8 @@ function VideoFields({ value, onChange, errors, courseId }: Props<'VIDEO'> & { c
           player.current?.pause();
           onChange({
             ...value,
+            // Con preguntas, lo normal es ver antes de responder. Se apaga abajo
+            no_skip: value.no_skip || !value.pauses.some((p) => p.kind === 'QUESTION'),
             pauses: [
               ...value.pauses,
               {
@@ -757,16 +774,15 @@ function VideoFields({ value, onChange, errors, courseId }: Props<'VIDEO'> & { c
   );
 }
 
-function GameFields({ value, onChange, errors }: Props<'GAME'>) {
-  const say = useSay();
+function Game({ value, onChange, errors, courseId }: Props<'GAME'> & { courseId: string }) {
   return (
     <>
       <Instructions
         value={value.text}
-        onChange={(text) => onChange({ text })}
+        onChange={(text) => onChange({ ...value, text })}
         error={errors['shared.text']}
       />
-      <p className="text-muted">{say(t.gameNote)}</p>
+      <GameFields courseId={courseId} value={value} onChange={onChange} errors={errors} />
     </>
   );
 }

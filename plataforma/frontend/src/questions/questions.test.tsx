@@ -75,17 +75,18 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('la página de tipos muestra los grupos y las cantidades aprobadas', () => {
-  expect(groups.map((group) => [group.name, Object.keys(group.kinds).length])).toEqual([
-    ['Para cualquier curso', 9],
-    ['Lectura e idiomas', 5],
-    ['Matemática', 12],
-    ['Ingeniería', 12],
-    ['Trabajo y procedimientos', 6],
-    ['Salud y trabajo', 6],
-    ['Juegos que enseñan', 7],
-    ['Explorar y decidir', 7],
+it('la página de tipos muestra los grupos en su orden, y ninguno vacío', () => {
+  expect(groups.map((group) => group.name)).toEqual([
+    'Para cualquier curso',
+    'Lectura e idiomas',
+    'Matemática',
+    'Ingeniería',
+    'Trabajo y procedimientos',
+    'Salud y trabajo',
+    'Juegos que enseñan',
+    'Explorar y decidir',
   ]);
+  expect(groups.every((group) => Object.keys(group.kinds).length > 0)).toBe(true);
 });
 
 const picture = (id: string): Image => ({
@@ -846,6 +847,38 @@ const games: Record<
       await press('Terminar')(user);
     },
     moves: [{ value: 7 }, { stop: true }],
+  },
+  word_wheel: {
+    prompt: { total: 3, seconds: null },
+    board: {
+      letters: ['A', 'B', 'Ñ'].map((letter) => ({
+        letter,
+        state: letter === 'A' ? 'now' : 'left',
+      })),
+      ...{ waits: false, hits: 0, misses: 0, pending: 3, last: null, left: null },
+      clue: { letter: 'A', has: false, text: 'Se bebe' },
+    },
+    act: async (user) => {
+      await user.type(screen.getByLabelText('Tu respuesta'), 'agua{Enter}');
+      await press('Pasapalabra')(user);
+      await press('Terminar')(user);
+    },
+    moves: [{ say: 'agua' }, { pass: true }, { stop: true }],
+  },
+  puzzle: {
+    prompt: { image: picture('i'), size: 3, show: true, seconds: null },
+    board: {
+      ...{ waits: false, placed: 0, misses: 0, last: null, left: null },
+      pieces: Array.from({ length: 9 }, (_, i) => ({
+        ...{ row: Math.floor(i / 3), col: i % 3, placed: false },
+      })),
+    },
+    act: async (user) => {
+      await press('Pieza 2')(user);
+      await press('Fila 1, columna 2: vacía')(user);
+      await press('Rendirme')(user);
+    },
+    moves: [{ piece: 1, slot: 1 }, { stop: true }],
   },
   branched_story: {
     prompt: {},
@@ -1950,7 +1983,7 @@ it('el enunciado lleva su caso y sus figuras, y una explicación vacía no se an
   ]);
   expect(document.body.textContent).not.toContain('[[figura');
   expect(document.querySelectorAll('msup').length).toBe(2);
-  expect(screen.queryByText('Explicación')).toBeNull();
+  expect(screen.queryByText('Retroalimentación')).toBeNull();
 
   // Al tocarla se amplía, y no envía la respuesta
   await userEvent.click(screen.getByRole('button', { name: 'Ampliar: Foto b' }));

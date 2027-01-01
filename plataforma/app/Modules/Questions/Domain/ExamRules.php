@@ -21,7 +21,7 @@ final readonly class ExamRules
      * @param  float  $wrongPenalty  % del puntaje de la pregunta que resta fallarla
      * @param  bool  $partial  si vale lo que acertó a medias
      * @param  string  $layout  AUTO, TILES, GRID o LIST: solo cambia cómo se ve
-     * @param  string  $style  PLAIN, VIVID o INTENSE
+     * @param  string  $style  uno de QuestionStyles::BUILT_IN, o el id de uno propio
      * @param  int|null  $questionSeconds  cuánto hay para cada pregunta. Solo si va de una en una y sin volver
      */
     public function __construct(

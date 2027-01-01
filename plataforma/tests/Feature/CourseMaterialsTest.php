@@ -42,8 +42,10 @@ it('las categorías se crean al escribirlas, y cambiarles el nombre lo cambia en
     $this->school->call('POST', "/courses/$course/participants", ['student_ids' => [$this->ana]])->assertOk();
     $this->school->call('POST', "/courses/$course/publish")->assertOk();
     $this->school->call('GET', '/courses')->assertJsonPath('categories', ['Moda']);
-    // Las administra la institución
-    $this->school->call('GET', '/course-categories')->assertForbidden();
+    // El docente las elige; las administra la institución
+    $moda = $this->school->call('GET', '/course-categories')->assertOk()->json('data.0.id');
+    $this->school->call('PUT', "/course-categories/$moda", ['name' => 'Mía'])->assertForbidden();
+    $this->school->call('DELETE', "/course-categories/$moda")->assertForbidden();
 
     ($this->as)('admin');
     [$moda] = $this->school->call('GET', '/course-categories')->assertJsonPath('data.0.courses', 2)->json('data');
@@ -59,8 +61,10 @@ it('las categorías se crean al escribirlas, y cambiarles el nombre lo cambia en
     $this->school->call('GET', '/course-categories')->assertForbidden();
 
     ($this->as)('admin');
+    // La que tiene cursos se une con otra o se vacía primero
+    $this->school->call('DELETE', "/course-categories/{$moda['id']}")->assertJsonValidationErrorFor('name');
+    School::asSystem(fn ($db) => $db->table('courses')->where('tenant_id', $this->school->tenant)->update(['category' => null]));
     $this->school->call('DELETE', "/course-categories/{$moda['id']}")->assertOk()->assertJsonCount(1, 'data');
-    $this->school->call('GET', "/courses/$course")->assertOk()->assertJsonPath('data.category', null);
     // Las de otra institución no existen aquí
     $other = new School($this);
     $other->person('COORDINATOR', 'admin@ejemplo.test');

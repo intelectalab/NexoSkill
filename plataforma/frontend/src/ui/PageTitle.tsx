@@ -1,6 +1,7 @@
 import { createContext, type ReactNode, useContext, useState } from 'react';
 import { createPortal } from 'react-dom';
 
+import { useSay } from '../template';
 import { HeadContext } from './head';
 
 /** El dibujo de la pantalla abierta, el mismo que lleva en el menú. Null: en un espacio de niños no va. */
@@ -58,7 +59,8 @@ export function PageTitle({
 /** Para qué sirve la pantalla, en una línea bajo su título. */
 export function PageNote({ children }: { children: ReactNode }) {
   const place = useContext(HeadContext)?.note;
-  const text = <p>{children}</p>;
+  const say = useSay();
+  const text = <p>{typeof children === 'string' ? say(children) : children}</p>;
   return place ? createPortal(text, place) : <div className="text-muted">{text}</div>;
 }
 

@@ -92,11 +92,13 @@ final readonly class DayBook implements ChildDays
         if ($kinder === []) {
             return null;
         }
-        $days = DB::table('day_notes as n')->join('day_sheets as s', fn ($j) => $j->on('s.course_id', '=', 'n.course_id')->on('s.day', '=', 'n.day'))->where('n.student_id', $studentId)->whereIn('n.course_id', $kinder)
-            ->whereNotNull('s.sent_at')->orderByDesc('n.day')->limit(self::SHOWN)->get(['n.course_id', 'n.day', 'n.ate', 'n.rested', 'n.mood', 'n.note']);
+        $found = DB::table('day_notes as n')->join('day_sheets as s', fn ($j) => $j->on('s.course_id', '=', 'n.course_id')->on('s.day', '=', 'n.day'))->where('n.student_id', $studentId)->whereIn('n.course_id', $kinder)
+            ->whereNotNull('s.sent_at');
+        $days = $found->clone()->orderByDesc('n.day')->limit(self::SHOWN)->get(['n.course_id', 'n.day', 'n.ate', 'n.rested', 'n.mood', 'n.note']);
         $areas = DB::table('area_progress')->where('student_id', $studentId)->whereIn('course_id', $kinder)->get(['course_id', 'levels', 'comment', 'updated_at']);
 
         return [
+            'days_total' => $found->count(),
             'days' => array_values($days->map(fn (stdClass $n): array => ['course' => $courses[$n->course_id], 'day' => $n->day, 'ate' => $n->ate, 'rested' => $n->rested, 'mood' => $n->mood, 'note' => $n->note])->all()),
             'areas' => array_values($areas->map(fn (stdClass $a): array => ['course_id' => $a->course_id, 'course' => $courses[$a->course_id], 'levels' => self::levels($a), 'comment' => $a->comment, 'at' => $a->updated_at])->all()),
         ];

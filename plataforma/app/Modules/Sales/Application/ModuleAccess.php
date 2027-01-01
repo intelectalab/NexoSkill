@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Sales\Application;
 
+use App\Modules\Courses\Application\Contracts\ChildClassrooms;
 use App\Modules\Courses\Application\Contracts\PaidModules;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Database\Query\Builder;
@@ -14,10 +15,12 @@ use stdClass;
 /**
  * Qué módulos abren los pagos de cada persona, los suyos y los de su empresa. Sale de lo que compró, no de la oferta
  * de hoy: cambiar la oferta no le cambia nada.
+ *
+ * @phpstan-import-type Gate from PaidModules
  */
 final readonly class ModuleAccess implements PaidModules
 {
-    public function __construct(private TenantContext $context, private ModuleOffers $offers, private Calendar $calendar) {}
+    public function __construct(private TenantContext $context, private ModuleOffers $offers, private Calendar $calendar, private Readiness $readiness) {}
 
     public function of(string $studentId): array
     {
@@ -44,7 +47,9 @@ final readonly class ModuleAccess implements PaidModules
             // Un módulo de muestra se abre sin pago, a quien entró antes y a quien entre después
             $samples = $gates === [] ? [] : $this->offers->free(array_keys($gates));
 
-            return array_map(fn (array $g): array => [...$g, 'open' => array_values(array_unique([...$g['open'], ...$samples])), 'waits' => array_diff_key($g['waits'], array_flip($samples))], array_filter($gates));
+            $gates = array_map(fn (array $g): array => [...$g, 'open' => array_values(array_unique([...$g['open'], ...$samples])), 'waits' => array_diff_key($g['waits'], array_flip($samples))], array_filter($gates));
+
+            return $this->payable($studentId, $gates);
         });
     }
 
@@ -91,7 +96,7 @@ final readonly class ModuleAccess implements PaidModules
             ->where(fn (Builder $w) => $w->where('f.status', 'PAID')->orWhere(fn (Builder $h) => $h->where('f.by_hand', true)->whereIn('f.status', ['PENDING', 'REVIEW'])));
     }
 
-    /** @return array<string, array{open: list<string>, waits: array<string, array{on: string, company: bool, part: int|null, paid: bool}>, rest: bool, in_order: bool}> lo que compró por su cuenta */
+    /** @return array<string, Gate> lo que compró por su cuenta */
     private function own(string $studentId): array
     {
         $rows = DB::table('sales_orders as o')->join('sales_order_items as i', 'i.order_id', '=', 'o.id')->where('o.student_id', $studentId)->whereNotNull('i.course_id')
@@ -99,14 +104,14 @@ final readonly class ModuleAccess implements PaidModules
             ->where(fn (Builder $q) => $q->where(fn (Builder $w) => $w->where('o.kind', '<>', 'NORMAL')->whereExists(self::started(...)))->orWhere(fn (Builder $w) => $w->where('o.kind', 'NORMAL')->where('o.in_order', true)->where('o.status', 'PAID'))
                 // Lo pidió entero, falta confirmar su pago y lo matricularon a mano: el curso espera ese pago
                 ->orWhere(fn (Builder $w) => $w->where('o.kind', 'NORMAL')->where('o.by_hand', true)->where('i.enrolled', true)->whereIn('o.status', ['PENDING', 'REVIEW'])))
-            ->orderBy('o.part')->get(['o.id', 'i.course_id', 'o.status', 'o.due_on', 'o.in_order', 'o.opens_unpaid', 'o.may_advance', 'o.part']);
+            ->orderBy('o.part')->get(['o.id', 'i.course_id', 'o.status', 'o.due_on', 'o.in_order', 'o.opens_unpaid', 'o.may_advance', 'o.part', 'o.kind', 'o.total', 'o.due_by']);
         $modules = DB::table('sales_order_modules')->whereIn('order_id', $rows->pluck('id'))->get(['order_id as id', 'section_id'])->groupBy('id');
 
         // Con la compra viva, una cuota anulada es una que la institución ya no cobra: su módulo se abre
-        return $this->gates(array_values($rows->all()), $modules->all(), fn (stdClass $o): bool => in_array($o->status, ['PAID', 'CANCELLED'], true), false);
+        return $this->gates(array_values($rows->all()), $modules->all(), fn (stdClass $o): bool => in_array($o->status, ['PAID', 'CANCELLED'], true), $studentId);
     }
 
-    /** @return array<string, array{open: list<string>, waits: array<string, array{on: string, company: bool, part: int|null, paid: bool}>, rest: bool, in_order: bool}> lo que le paga su empresa */
+    /** @return array<string, Gate> lo que le paga su empresa */
     private function company(string $studentId): array
     {
         $rows = DB::table('sales_company_seats as s')->join('sales_company_deals as d', 'd.id', '=', 's.deal_id')->join('sales_company_charges as c', 'c.deal_id', '=', 'd.id')
@@ -116,47 +121,95 @@ final readonly class ModuleAccess implements PaidModules
         $modules = DB::table('sales_company_charge_modules')->whereIn('charge_id', $rows->pluck('id'))->get(['charge_id as id', 'section_id'])->groupBy('id');
 
         // Quien dejó la empresa conserva lo que ya abrió; a quien se pone al día le falta que se pague su parte
-        return $this->gates(array_values($rows->all()), $modules->all(), fn (stdClass $c): bool => $c->is_in && in_array($c->status, ['PAID', 'CANCELLED'], true), true);
+        return $this->gates(array_values($rows->all()), $modules->all(), fn (stdClass $c): bool => $c->is_in && in_array($c->status, ['PAID', 'CANCELLED'], true), null);
     }
 
     /**
      * @param  list<stdClass>  $rows  los pagos, en su orden
      * @param  array<array-key, Collection<int, stdClass>>  $modules  lo que abre cada uno
      * @param  callable(stdClass): bool  $isPaid
-     * @return array<string, array{open: list<string>, waits: array<string, array{on: string, company: bool, part: int|null, paid: bool}>, rest: bool, in_order: bool}>
+     * @param  string|null  $studentId  de quién son; null: los paga su empresa, siempre por fecha
+     * @return array<string, Gate>
      */
-    private function gates(array $rows, array $modules, callable $isPaid, bool $company): array
+    private function gates(array $rows, array $modules, callable $isPaid, ?string $studentId): array
     {
         $today = $this->calendar->today();
+        $opens = array_map(fn (Collection $own): array => array_map(strval(...), array_values($own->pluck('section_id')->all())), $modules);
+        $byCourse = [];
+        foreach ($rows as $row) {
+            if ($studentId !== null && $row->due_by !== 'DATE') {
+                $byCourse[(string) $row->course_id][] = $row;
+            }
+        }
+        $ready = $reached = [];
         $gates = [];
         foreach ($rows as $row) {
             $gate = $gates[$row->course_id] ?? ['open' => [], 'waits' => [], 'rest' => true, 'in_order' => (bool) $row->in_order];
-            $sections = array_map(strval(...), ($modules[$row->id] ?? collect())->pluck('section_id')->all());
+            $sections = $opens[$row->id] ?? [];
             $left = ($row->left_on ?? null) !== null;
-            // Pagó antes en un curso que lleva su propio ritmo: espera a su fecha. Lo que ya no se cobra no espera
-            $early = $row->status === 'PAID' && ! $row->may_advance && $row->due_on !== null && $row->due_on > $today && $isPaid($row);
-            if (($isPaid($row) && ! $early) || (! $left && $row->opens_unpaid && $row->due_on !== null && $row->due_on <= $today)) {
+            $by = $studentId === null || (int) $row->part === 1 ? 'DATE' : $row->due_by;
+            // Terminar el módulo anterior también habilita la cuota, si así se vendió
+            $ahead = ['ready' => false, 'after' => null];
+            if ($by !== 'DATE' && (! $row->may_advance || ($row->opens_unpaid && $by === 'DONE'))) {
+                $ready[$row->course_id] ??= $this->readiness->of((string) $studentId, (string) $row->course_id, $byCourse[(string) $row->course_id] ?? [], $opens);
+                $ahead = $ready[$row->course_id][$row->id] ?? $ahead;
+            }
+            $isDue = $row->due_on !== null && $row->due_on <= $today;
+            // Por avance, una cuota tiene fecha solo desde que tocó: eso ya no se deshace
+            $isReady = $isDue || $ahead['ready'] || ($by === 'DONE' && $row->due_on !== null);
+            $ahead['ready'] && $reached[] = (string) $row->id;
+            // Pagó antes en un curso que lleva su propio ritmo: espera su momento. Lo que ya no se cobra no espera
+            $holds = ! $row->may_advance && ! $isReady && ($row->due_on !== null || $by === 'DONE');
+            $early = $row->status === 'PAID' && $holds && $isPaid($row);
+            if (($isPaid($row) && ! $early) || (! $left && $row->opens_unpaid && ($isDue || ($by === 'DONE' && $isReady)))) {
                 array_push($gate['open'], ...$sections);
             } else {
                 $gate['rest'] = false;
                 if (! $left) {
-                    $gate['waits'] += array_fill_keys($sections, ['on' => $early ? (string) $row->due_on : $this->wait($rows, $row), 'company' => $company, 'part' => $company ? null : (int) $row->part - 1, 'paid' => $early]);
+                    $on = $early || $studentId !== null ? $row->due_on : $this->wait($rows, $row);
+                    $gate['waits'] += array_fill_keys($sections, [
+                        'on' => $on === null ? null : (string) $on, 'company' => $studentId === null, 'part' => $studentId === null || $row->kind === 'NORMAL' ? null : (int) $row->part - 1, 'paid' => $early,
+                        'amount' => $studentId === null ? null : (string) $row->total, 'order' => $studentId !== null && $row->status === 'PENDING' ? (string) $row->id : null, 'online' => false, 'review' => $studentId !== null && $row->status === 'REVIEW',
+                        'needs' => ! $holds ? null : ['item' => $by === 'DATE' ? null : $ahead['after'], 'on' => $by === 'DONE' || $row->due_on === null ? null : (string) $row->due_on, 'any' => $by === 'FIRST'],
+                    ]);
                 }
             }
             $gates[$row->course_id] = $gate;
         }
+        // Lo que se ve abierto queda anotado: no se cierra si después cambia el curso
+        $reached === [] || $this->readiness->record($reached);
 
         return $gates;
     }
 
     /**
-     * Cuándo se abre: con el pago que falta. Quien entró tarde y se pone al día espera el primero por pagar.
+     * Si esa cuota se puede pagar ahora mismo en línea, y si ya hay un pago comprobándose. A un menor no se le muestran montos.
+     *
+     * @param  array<string, Gate>  $gates
+     * @return array<string, Gate>
+     */
+    private function payable(string $studentId, array $gates): array
+    {
+        $orders = array_values(array_unique(array_filter(array_merge([], ...array_map(fn (array $g): array => array_column($g['waits'], 'order'), array_values($gates))))));
+        $hides = app(ChildClassrooms::class)->isKeptFromPrices($studentId);
+        $checking = $orders === [] ? [] : DB::table('online_payments')->whereIn('order_id', $orders)->where('status', 'SENT')->pluck('order_id')->flip()->all();
+        $range = $orders === [] || $hides ? null : app(OnlinePayments::class)->range();
+
+        return array_map(fn (array $g): array => [...$g, 'waits' => array_map(function (array $w) use ($hides, $checking, $range): array {
+            $isSent = isset($checking[$w['order'] ?? '']);
+
+            return [...$w, 'amount' => $hides ? null : $w['amount'], 'order' => $hides || $isSent ? null : $w['order'], 'review' => $w['review'] || $isSent, 'online' => ! $isSent && $w['order'] !== null && $w['amount'] !== null && OnlinePayments::covers($w['amount'], $range)];
+        }, $g['waits'])], $gates);
+    }
+
+    /**
+     * Cuándo se abre lo de la empresa: con el cobro que falta. Quien entró tarde y se pone al día espera el primero por pagar.
      *
      * @param  list<stdClass>  $rows
      */
     private function wait(array $rows, stdClass $row): string
     {
-        if (($row->is_in ?? true) || $row->status === 'PENDING') {
+        if ($row->is_in || $row->status === 'PENDING') {
             return (string) $row->due_on;
         }
         foreach ($rows as $next) {

@@ -1,4 +1,6 @@
 import type { Image } from '../images';
+import { texts } from '../texts';
+import type { Template } from './lookOnly';
 import type { Thing } from './Stage';
 
 /** Lo que hace en el juego. Al alumno le llega cuáles se tocan o se mueven, nunca cuáles son las correctas. */
@@ -9,6 +11,8 @@ export interface Piece extends Thing {
   role: Role;
   /** Si se arrastra, la clave del lugar donde va. Con un solo lugar no hace falta. */
   to: string | null;
+  /** Qué decirle a quien la ponga donde no va. */
+  feedback?: string;
 }
 
 /** Una lámina que solo se mira: la portada de un curso o una de contenido. */
@@ -23,6 +27,8 @@ export interface Draft {
   /** Una foto en vez del fondo. */
   image: Image | null;
   elements: Piece[];
+  /** Sin decirlo, con sonido. */
+  sound?: boolean;
 }
 
 let last = 0;
@@ -99,7 +105,7 @@ const answers = (options: string[], right: string) =>
   );
 
 /** Para no empezar de cero. Cada una trae su indicación, que el docente puede cambiar. */
-export const templates: { name: string; detail: string; stem: string; make: () => Draft }[] = [
+export const templates: Template[] = [
   {
     name: 'Toca el correcto',
     detail: 'Varios dibujos y uno es la respuesta',
@@ -183,5 +189,39 @@ export const templates: { name: string; detail: string; stem: string; make: () =
         write('E', 72, 85, 11, { plate: true, color: 'purple', role: 'wrong' }),
       ],
     }),
+  },
+  {
+    name: 'Rotular un diagrama',
+    detail: 'Una foto, cuatro sitios marcados y cuatro nombres que se arrastran',
+    stem: 'Lleva cada nombre a su lugar.',
+    photo: true,
+    first: true,
+    hint: texts.board.diagramHint,
+    make: () => {
+      const at = [
+        [28, 22],
+        [72, 22],
+        [28, 55],
+        [72, 55],
+      ] as const;
+      const keys = at.map(() => newKey());
+      return {
+        background: 'white',
+        image: null,
+        elements: [
+          ...at.map(([x, y], i) =>
+            write(String(i + 1), x, y, 7, { plate: true, key: keys[i] ?? '', role: 'target' }),
+          ),
+          ...at.map(([x], i) =>
+            write(`Parte ${String(i + 1)}`, x, i < 2 ? 80 : 93, 6, {
+              plate: true,
+              color: 'blue',
+              role: 'move',
+              to: keys[i] ?? null,
+            }),
+          ),
+        ],
+      };
+    },
   },
 ];

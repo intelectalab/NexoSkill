@@ -83,8 +83,9 @@ final class LeadSheet
      * @param  list<array<string, mixed>>  $leads
      * @param  array<string, stdClass>  $stages
      * @param  array<string, string>  $own  los datos propios, por su id
+     * @param  int|null  $total  cuántos hay de verdad: si no entran todos, la última fila lo dice
      */
-    public static function write(string $path, array $leads, array $stages, bool $platform, array $own = []): void
+    public static function write(string $path, array $leads, array $stages, bool $platform, array $own = [], ?int $total = null): void
     {
         $writer = new Writer;
         $writer->openToFile($path);
@@ -94,6 +95,9 @@ final class LeadSheet
             $writer->addRow(Row::fromValues(array_map(self::safe(...), [$l['first_name'], $l['last_name'] ?? '', $l['interest'] ?? '', ...($platform ? [] : [$l['company'] ?? '']), $l['email'] ?? '', $l['phone'] ?? '', $stages[$l['stage_id']]->name ?? '', $l['owner'] ?? '',
                 ...($platform ? [LeadBook::KINDS[$l['kind']] ?? '', $l['size'] ?? '', $l['plan'] ?? ''] : []), $l['amount'] === null ? '' : (float) $l['amount'], $l['close_on'] ?? '', $l['next']['title'] ?? '', $l['next']['on'] ?? '',
                 LeadBook::SOURCES[$l['source']] ?? '', implode(', ', $l['tags']), $l['no_contact'] ? 'Sí' : '', substr($l['at'], 0, 10), ...array_map(fn (string $id): string => (string) ($l['own']->$id ?? ''), array_keys($own))])));
+        }
+        if ($total !== null && $total > count($leads)) {
+            $writer->addRow(Row::fromValues(['Aquí van los primeros '.count($leads)." de $total. Filtra la lista y descarga lo que falta."]));
         }
         $writer->close();
     }

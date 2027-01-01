@@ -16,7 +16,7 @@ final class Marks
         $text = (string) preg_replace(['/\\\\\(.+?\\\\\)/su', '/\[\[figura \d\]\]/'], ['fórmula', ''], $text);
         $text = (string) preg_replace([
             // Imágenes, archivos y videos, en su propio renglón
-            '/^!\[((?:\\\\.|[^\\\\\]])*)\]\((?:imagen|dibujo):[^)]*\)$/mu', '/^\[\[(?:archivo|audio):[^|\]]*\|([^\]]*)\]\]$/mu', '/^\[\[(?:video|sitio):(https:[^\]\s]+)\]\]$/mu',
+            '/^!\[((?:\\\\.|[^\\\\\]])*)\]\((?:imagen|dibujo):[^)]*\)$/mu', '/^\[\[(?:archivo|audio|video):[^|\]]*\|([^\]]*)\]\]$/mu', '/^\[\[(?:video|sitio):(https:[^\]\s]+)\]\]$/mu',
             // Lo que abre y cierra un aviso, unas columnas o un código, y la línea que separa los títulos de una tabla
             '/^(?::::(?: aviso(?: (?:informacion|correcto|atencion))?| columnas)?|\+\+\+|```|\|(?:-{3,}\|)+)[ \t]*$\n?/mu',
             '/^\| (.*) \|$/mu', '/^(?:#{1,2}|>)[ \t]+/mu', '/^>$/mu',
@@ -31,12 +31,58 @@ final class Marks
     /** Cuántas imágenes, archivos y audios lleva el texto. */
     public static function attachments(string $text): int
     {
-        return (int) preg_match_all('/(?:\]\(imagen|\[\[(?:archivo|audio)):/', $text);
+        return (int) preg_match_all('/(?:\]\(imagen|\[\[(?:archivo|audio|video(?=:'.self::UUID.'))):/', $text);
     }
 
     /** ¿El texto muestra este archivo? */
     public static function shows(string $text, string $fileId): bool
     {
-        return preg_match('/(?:\]\(imagen|\[\[(?:archivo|audio)):'.preg_quote($fileId, '/').'\b/', $text) === 1;
+        return preg_match('/(?:\]\(imagen|\[\[(?:archivo|audio|video)):'.preg_quote($fileId, '/').'\b/', $text) === 1;
+    }
+
+    /**
+     * Los renglones que son una imagen, un archivo, un audio, un video o algo de otro sitio, tal como están escritos.
+     *
+     * @return list<string>
+     */
+    public static function embeds(string $text): array
+    {
+        preg_match_all('/^(?:!\[(?:\\\\.|[^\\\\\]])*\]\((?:imagen|dibujo):[^)\n]*\)|\[\[(?:archivo|audio|video|sitio):[^\]\n]*\]\])[ \t]*$/mu', $text, $m);
+
+        return $m[0];
+    }
+
+    /** Lo mismo, con el nombre de cada imagen, audio o video en su lugar: para la IA y para donde no se pueden mostrar. */
+    public static function named(string $text): string
+    {
+        foreach (self::embeds($text) as $line) {
+            $text = str_replace($line, self::plain($line), $text);
+        }
+
+        return trim((string) preg_replace('/\n{3,}/', "\n\n", $text));
+    }
+
+    /**
+     * Los archivos subidos que muestra.
+     *
+     * @return list<string>
+     */
+    public static function files(string $text): array
+    {
+        preg_match_all('/(?:\]\(imagen|\[\[(?:archivo|audio|video)):('.self::UUID.')\b/', implode("\n", self::embeds($text)), $m);
+
+        return array_values(array_unique($m[1]));
+    }
+
+    /**
+     * Los audios, los videos y lo demás que muestra y está en otro sitio.
+     *
+     * @return list<string>
+     */
+    public static function links(string $text): array
+    {
+        preg_match_all('/^\[\[(?:audio|video|sitio):(https:\/\/[^\s|\]]+)/m', implode("\n", self::embeds($text)), $m);
+
+        return array_values(array_unique($m[1]));
     }
 }

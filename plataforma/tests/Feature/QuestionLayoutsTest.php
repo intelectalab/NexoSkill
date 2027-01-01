@@ -46,7 +46,7 @@ it('sin elegir nada va con la automática y el estilo sobrio, y lo elegido llega
     expect(($this->start)($plain)['rules'])->toMatchArray(['layout' => 'AUTO', 'style' => 'PLAIN', 'question_seconds' => null]);
 });
 
-it('la nota es la misma en las cuatro maquetas y en los tres estilos', function (string $layout, string $style): void {
+it('la nota es la misma en las cuatro maquetas y en los siete estilos', function (string $layout, string $style): void {
     $quiz = ($this->quiz)(2, ['layout' => $layout, 'style' => $style]);
     ($this->as)('ana');
     $attempt = ($this->start)($quiz);
@@ -54,12 +54,12 @@ it('la nota es la misma en las cuatro maquetas y en los tres estilos', function 
     ($this->save)($attempt['id'], $attempt['questions'][0])->assertOk();
     ($this->finish)($attempt['id']);
     expect(($this->see)($quiz, $attempt['id'])['percent'])->toEqual(50);
-})->with([['AUTO', 'PLAIN'], ['TILES', 'VIVID'], ['GRID', 'INTENSE'], ['LIST', 'PLAIN']]);
+})->with([['AUTO', 'PLAIN'], ['TILES', 'VIVID'], ['GRID', 'INTENSE'], ['LIST', 'PLAIN'], ['AUTO', 'NEON'], ['TILES', 'PASTEL'], ['GRID', 'GRADIENT'], ['LIST', 'CONTRAST']]);
 
 it('no guarda una maqueta, un estilo ni un tiempo que no existen', function (array $graded, string $field): void {
     ($this->add)(['type' => 'QUIZ', 'graded' => ['questions' => [['id' => ($this->make)(), 'points' => 2]], 'minutes' => null, 'attempts' => 1, 'policy' => 'BEST', 'shuffle' => false, 'answers' => 'END', ...$graded]])
         ->assertJsonValidationErrorFor("graded.$field");
-})->with([[['layout' => 'GRILLA'], 'layout'], [['style' => 'NEON'], 'style'], [['question_seconds' => 2], 'question_seconds']]);
+})->with([[['layout' => 'GRILLA'], 'layout'], [['style' => 'ARCOIRIS'], 'style'], [['style' => '01a00000-0000-7000-8000-000000000000'], 'style'], [['question_seconds' => 2], 'question_seconds']]);
 
 it('el tiempo por pregunta solo se guarda si va de una en una y sin volver', function (): void {
     ($this->quiz)(1, ['question_seconds' => 30, 'per_page' => 1, 'sequential' => false]);

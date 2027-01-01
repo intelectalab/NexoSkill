@@ -35,7 +35,8 @@ final readonly class CourseLookup implements CourseDirectory
     {
         $rows = DB::table('resource_questions as q')->join('course_items as i', 'i.id', '=', 'q.resource_id')->where('q.question_id', $questionId)->select(['i.title', 'i.course_id'])
             ->union(DB::table('assessment_items as q')->join('course_items as i', 'i.id', '=', 'q.assessment_id')->where('q.question_id', $questionId)->select(['i.title', 'i.course_id']))
-            ->union(DB::table('course_activities')->where('type', 'VIDEO')->whereNotNull('section_id')->whereRaw("settings_json->'pauses' @> ?::jsonb", [json_encode([['question_id' => $questionId]], JSON_THROW_ON_ERROR)])->select(['title', 'course_id']));
+            ->union(DB::table('course_activities')->where('type', 'VIDEO')->whereNotNull('section_id')->whereRaw("settings_json->'pauses' @> ?::jsonb", [json_encode([['question_id' => $questionId]], JSON_THROW_ON_ERROR)])->select(['title', 'course_id']))
+            ->union(DB::table('course_activities')->where('type', 'GAME')->whereNotNull('section_id')->whereRaw("settings_json->'questions' @> ?::jsonb", [json_encode([$questionId], JSON_THROW_ON_ERROR)])->select(['title', 'course_id']));
 
         return array_values(DB::query()->fromSub($rows, 'r')->join('courses as c', 'c.id', '=', 'r.course_id')->orderBy('c.title')->orderBy('r.title')
             ->get(['r.title', 'c.title as course'])->map(fn (object $r): string => "«{$r->title}» de «{$r->course}»")->all());
@@ -50,7 +51,8 @@ final readonly class CourseLookup implements CourseDirectory
                 where exists (select 1 from resource_questions r join course_items i on i.id = r.resource_id where r.question_id = q.id)
                    or exists (select 1 from assessment_items a join course_items i on i.id = a.assessment_id where a.question_id = q.id)
                    or exists (select 1 from mock_area_questions m where m.question_id = q.id)
-                   or exists (select 1 from course_activities v where v.type = 'VIDEO' and v.section_id is not null and v.settings_json->'pauses' @> jsonb_build_array(jsonb_build_object('question_id', q.id)))", [$list]), 'id')];
+                   or exists (select 1 from course_activities v where v.type = 'VIDEO' and v.section_id is not null and v.settings_json->'pauses' @> jsonb_build_array(jsonb_build_object('question_id', q.id)))
+                   or exists (select 1 from course_activities g where g.type = 'GAME' and g.section_id is not null and g.settings_json->'questions' @> jsonb_build_array(q.id))", [$list]), 'id')];
         }
 
         /** @var list<string> */

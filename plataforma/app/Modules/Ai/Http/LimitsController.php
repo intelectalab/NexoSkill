@@ -63,6 +63,6 @@ final readonly class LimitsController
 
     public function alerts(): JsonResponse
     {
-        return new JsonResponse(['data' => $this->limits->alerts()]);
+        return new JsonResponse(['data' => $this->limits->alerts(), 'total' => $this->limits->countAlerts()]);
     }
 }

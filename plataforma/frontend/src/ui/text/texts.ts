@@ -20,6 +20,7 @@ export const texts = {
   datum: '{ } Dato',
   audio: 'Audio',
   record: 'Grabar',
+  linked: 'Enlazar',
   write: 'Escribir con IA',
   bringing: 'Trayendo las imágenes de lo que pegaste…',
   recordings: {
@@ -162,6 +163,13 @@ export const texts = {
     address: 'Enlace del video',
     hint: 'YouTube, Vimeo, Bunny o un archivo MP4 o WebM',
     bad: 'No reconocemos ese video. Copia su enlace de YouTube, Vimeo o Bunny.',
+  },
+  /** Un audio o un video que ya está en otro sitio. */
+  medias: {
+    title: 'Enlazar un audio o un video',
+    address: 'Enlace',
+    hint: 'De YouTube, Vimeo o Google Drive, o un archivo MP3 o MP4 que ya esté en internet. No ocupa tu espacio.',
+    bad: 'No reconocemos ese enlace. Copia el de YouTube, Vimeo o Google Drive, o el de un archivo MP3 o MP4.',
   },
   sites: {
     title: 'Incrustar de otro sitio',

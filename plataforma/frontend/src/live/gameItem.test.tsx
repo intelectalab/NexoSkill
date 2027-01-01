@@ -80,41 +80,70 @@ it('se eligen varias fuentes y el conteo las suma, sin contar dos veces una cate
     topics: ['t1', 't2', 't3'],
     count: 10,
     seconds: 20,
+    style: 'INTENSE',
   });
 });
 
-it('sin preguntas en el banco se escriben ahí mismo, y al pegar se avisa de la que no entra', async () => {
+it('sin preguntas en el banco se escriben ahí mismo sin ningún símbolo, y las ya escritas se pegan debajo', async () => {
   routes = {
     'GET /courses/c/live-games': () => json({ data: { open: [], quizzes: [], topics: [] } }),
-    'POST /courses/c/live-games/written/check': () =>
-      json({
+    'POST /courses/c/live-games/written/check': (body) => {
+      const asked = body as { cards: unknown[]; written?: string };
+      return json({
         data: {
-          ready: 2,
-          problems: [{ line: 4, name: '2 + 2', message: 'Este tipo no se puede jugar en vivo.' }],
+          ready: asked.cards.length + (asked.written ? 1 : 0),
+          problems: asked.written
+            ? [{ line: 4, name: '2 + 2', message: 'Este tipo no se puede jugar en vivo.' }]
+            : [],
         },
-      }),
+      });
+    },
     'POST /courses/c/live-games/written': () => json({ data: { id: 'g' } }, 201),
   };
   render(<StartButton course="c" item="i" />);
   await userEvent.click(screen.getByRole('button', { name: 'Abrir la partida' }));
-  const box = await screen.findByLabelText('Tus preguntas');
+  await userEvent.type(await screen.findByLabelText('Escribe la pregunta'), '¿Capital del Perú?');
   const dialog = inside(screen.getByRole('dialog'));
   expect(dialog.getByRole('button', { name: 'Abrir la partida' })).toBeDisabled();
-  await userEvent.click(box);
+  await userEvent.type(screen.getByLabelText('Opción A'), 'Cusco');
+  await userEvent.type(screen.getByLabelText('Opción B'), 'Lima');
+  expect(screen.getByText('Falta marcar la correcta.')).toBeInTheDocument();
+  await userEvent.click(screen.getByLabelText('La opción B es correcta'));
+  // Verdadero o falso: las opciones ya están
+  await userEvent.click(screen.getByRole('button', { name: '+ Agregar otra pregunta' }));
+  const second = inside(screen.getByRole('group', { name: 'Pregunta 2' }));
+  await userEvent.click(second.getByRole('button', { name: 'Verdadero o falso' }));
+  await userEvent.type(second.getByLabelText('Escribe la frase'), 'El sol es una estrella');
+  await userEvent.click(second.getByLabelText('Verdadero'));
+  expect(second.queryByLabelText('Opción A')).toBeNull();
+  // Lo de pegar sigue, plegado
+  const fold = screen.getByText('¿Ya las tienes escritas? Pégalas aquí');
+  expect(fold.closest('details')).not.toHaveAttribute('open');
+  await userEvent.click(fold);
+  await userEvent.click(screen.getByLabelText('Tus preguntas ya escritas'));
   await userEvent.paste('Uno\n* Sí\n- No');
   expect(await screen.findByText(/Este tipo no se puede jugar en vivo/)).toBeInTheDocument();
-  expect(screen.getByText('Entran 2 de 3 preguntas.')).toBeInTheDocument();
+  expect(screen.getByText('Entran 3 de 4 preguntas.')).toBeInTheDocument();
   await userEvent.click(dialog.getByRole('button', { name: 'Abrir la partida' }));
   await waitFor(() => expect(location.pathname).toBe('/cursos/c/en-vivo/g'));
-  expect(sent('POST /courses/c/live-games/written')).toEqual({
-    quizzes: [],
-    topics: [],
+  expect(sent('POST /courses/c/live-games/written')).toMatchObject({
     written: 'Uno\n* Sí\n- No',
     item: 'i',
-    count: 10,
-    seconds: 20,
+    cards: [
+      {
+        kind: 'single',
+        stem: '¿Capital del Perú?',
+        options: [
+          { text: 'Cusco', right: false },
+          { text: 'Lima', right: true },
+          { text: '', right: false },
+          { text: '', right: false },
+        ],
+      },
+      { kind: 'tf', stem: 'El sol es una estrella', value: true },
+    ],
   });
-});
+}, 20_000);
 
 it('quien no puede cambiar el banco no ve dónde escribirlas', async () => {
   routes = { 'GET /courses/c/live-games': () => json({ data: sources }) };

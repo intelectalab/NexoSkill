@@ -288,13 +288,13 @@ it('lo que ve el alumno no trae la respuesta ni la deja adivinar', function (str
         'min_lines', 'letters', 'constant', 'equation', 'letter', 'boxes', 'weights', 'shape', 'parts', 'family', 'moves', 'units', 'type', 'size', 'heights', 'final', 'name', 'wave',
         'background', 'drawing', 'color', 'plate', 'x', 'y', 'turn', 'many', 'image',
         'ask', 'side', 'show_volume', 'show_slope', 'integrand', 'decimals', 'statement', 'columns', 'operation', 'diagram', 'at', 'force', 'low', 'high', 'time', 'function',
-        'value', 'left', 'right', 'case', 'title', 'mine', 'spare']))->toBe([])
+        'value', 'left', 'right', 'case', 'title', 'mine', 'spare', 'show']))->toBe([])
         ->and(json_encode($shown))->not->toContain('secreto')->not->toContain('capital inca')->not->toContain('RESERVADO');
     // La misma semilla da lo mismo: recargar no vuelve a barajar
     expect($type->present($q->prompt, $q->secret, new Randomizer(new Mt19937(3))))->toBe($shown);
     // Y el formulario recupera lo que escribió el docente
     expect($type->form($raw->prompt, $raw->secret, $raw->feedback))->toMatchArray(match ($kind) {
-        'match', 'order', 'drag_words', 'reading', 'audio_single', 'dictation', 'audio_dialog', 'speak', 'drag_classify', 'mark_words', 'crossword', 'wordsearch', 'memory_pairs', 'recall_cards', 'time_attack',
+        'match', 'order', 'drag_words', 'reading', 'audio_single', 'dictation', 'audio_dialog', 'speak', 'drag_classify', 'mark_words', 'crossword', 'wordsearch', 'memory_pairs', 'recall_cards', 'time_attack', 'word_wheel', 'puzzle',
         'hotspot', 'find_image', 'compare_slider', 'paused_scene', 'branched_story', 'branched_clinical' => $content,
         'short_text' => [...$content, 'case_sensitive' => false],
         default => [],

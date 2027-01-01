@@ -9,6 +9,7 @@ import { useLoad } from '../ui/useLoad';
 import { type ClassState, read, roomOf } from './api';
 import { card } from './common';
 import { texts } from './texts';
+import { useSay } from '../template';
 
 const t = texts.class;
 
@@ -26,6 +27,7 @@ export function LiveClass({
   /** La vista previa de un formulario: no pide nada. */
   sample?: ClassState;
 }) {
+  const say = useSay();
   const room = roomOf('class', courseId, itemId);
   const [turn, setTurn] = useState(0);
   const [shown, error] = useLoad(
@@ -87,7 +89,7 @@ export function LiveClass({
         ) : (
           shown.state === 'ENDED' &&
           !shown.cancelled &&
-          !shown.staff && <p className="text-muted">{t.noRecording}</p>
+          !shown.staff && <p className="text-muted">{say(t.noRecording)}</p>
         )}
       </section>
       {shown.joined && (

@@ -10,6 +10,7 @@ use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\LiveGames\Domain\Score;
 use App\Modules\Questions\Application\Contracts\LiveBank;
 use App\Modules\Questions\Application\Contracts\LiveWriting;
+use App\Modules\Questions\Application\Contracts\QuestionStyles;
 use App\Shared\Tenancy\TenantContext;
 use Closure;
 use Illuminate\Database\Query\Builder;
@@ -37,7 +38,10 @@ final readonly class Games
 
     public const int QUESTIONS_MAX = 30;
 
-    public function __construct(private TenantContext $context, private CurrentPerson $person, private CourseDirectory $courses, private CourseStanding $standing, private LiveBank $bank, private LiveWriting $writing, private GameItem $items, private LiveChannel $channel) {}
+    /** Cuánto puede durar cada pregunta. */
+    public const array SECONDS = [10, 20, 30, 60, 90, 120];
+
+    public function __construct(private TenantContext $context, private CurrentPerson $person, private CourseDirectory $courses, private CourseStanding $standing, private LiveBank $bank, private LiveWriting $writing, private GameItem $items, private LiveChannel $channel, private QuestionStyles $styles) {}
 
     /**
      * Lo que ve el docente antes de abrir una.
@@ -55,11 +59,12 @@ final readonly class Games
     /**
      * @param  list<string>  $quizIds
      * @param  list<string>  $topicIds
-     * @param  string  $written  las que se escribieron para esta partida: entran todas, antes que las demás
+     * @param  array{string, array<array-key, mixed>}|null  $written  las que se escribieron para esta partida, pegadas y en el formulario: entran todas, antes que las demás
      * @param  string|null  $itemId  la actividad del curso desde donde se juega; null: una partida suelta, sin dejar rastro
+     * @param  string  $style  con cuál se proyecta y se responde
      * @return string la partida
      */
-    public function open(string $courseId, array $quizIds, array $topicIds, int $count, int $seconds, string $written = '', ?string $itemId = null): string
+    public function open(string $courseId, array $quizIds, array $topicIds, int $count, int $seconds, ?array $written = null, ?string $itemId = null, string $style = 'INTENSE'): string
     {
         $this->courses->authorize($courseId);
         if ($this->isKinder($courseId)) {
@@ -68,19 +73,20 @@ final readonly class Games
         if ($this->courses->published($courseId) === null) {
             self::refuse('NOT_SHOWN', 'Muestra el curso a tus alumnos para poder jugar.');
         }
+        $style = $this->styles->settle($style);
         $activity = $itemId === null ? null : $this->items->toPlay($courseId, $itemId);
         $dealt = $quizIds === [] && $topicIds === [] ? ['titles' => [], 'versions' => []] : $this->bank->deal($courseId, $quizIds, $topicIds, $count);
-        $versions = array_slice(array_values(array_unique([...($written === '' ? [] : $this->writing->keep($courseId, $written)), ...$dealt['versions']])), 0, self::QUESTIONS_MAX);
+        $versions = array_slice(array_values(array_unique([...($written === null ? [] : $this->writing->keep($courseId, ...$written)), ...$dealt['versions']])), 0, self::QUESTIONS_MAX);
         if ($versions === []) {
-            self::refuse('NO_QUESTIONS', $written === '' ? 'Ahí no hay preguntas para jugar. Elige otro cuestionario u otra categoría.' : 'Ninguna de las preguntas que escribiste se puede jugar. Revisa lo que falta.');
+            self::refuse('NO_QUESTIONS', $written === null ? 'Ahí no hay preguntas para jugar. Elige otro cuestionario u otra categoría.' : 'Ninguna de las preguntas que escribiste se puede jugar. Revisa lo que falta.');
         }
         $title = $activity ?? (implode(' + ', $dealt['titles']) ?: 'Preguntas de la clase');
         $this->sweep();
 
-        return $this->asServer(function () use ($courseId, $versions, $title, $itemId, $seconds): string {
+        return $this->asServer(function () use ($courseId, $versions, $title, $itemId, $seconds, $style): string {
             $id = (string) Str::uuid7();
             $tenant = $this->context->tenantId();
-            $row = ['id' => $id, 'tenant_id' => $tenant, 'course_id' => $courseId, 'activity_id' => $itemId, 'host_id' => $this->person->id(), 'title' => Str::limit($title, 190), 'seconds' => $seconds, 'host_seen_at' => now(), 'created_at' => now()];
+            $row = ['id' => $id, 'tenant_id' => $tenant, 'course_id' => $courseId, 'activity_id' => $itemId, 'host_id' => $this->person->id(), 'title' => Str::limit($title, 190), 'seconds' => $seconds, 'style' => $style, 'host_seen_at' => now(), 'created_at' => now()];
             // El código es único entre las abiertas: si ya salió, se prueba otro
             for ($try = 0; $try < 20; $try++) {
                 if (DB::table('live_games')->insertOrIgnore([...$row, 'code' => sprintf('%06d', random_int(0, 999_999))]) === 1) {

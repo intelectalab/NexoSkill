@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Identity\Application\Contracts;
 
+use Illuminate\Database\Query\Builder;
+
 /** Alumnos de la institución, para matricularlos y mostrarlos fuera de Identity. */
 interface StudentDirectory
 {
@@ -29,6 +31,20 @@ interface StudentDirectory
 
     /** @return list<array{id: string, first_name: string, last_name: string, email: string|null, code: string|null}> */
     public function search(string $text, string $role = 'STUDENT', int $limit = 20): array;
+
+    /** Cuántas personas cumplen esa misma búsqueda, sin tope. */
+    public function countFound(string $text, string $role = 'STUDENT'): int;
+
+    /**
+     * Deja solo las filas de esas personas, dentro de la misma consulta: no hay tope que deje a nadie fuera. Cada palabra puede
+     * estar en el nombre, el apellido, el correo, el código o el documento.
+     *
+     * @param  string  $column  la que tiene su id; la escribe el código, nunca quien busca
+     */
+    public function named(Builder $query, string $column, string $text): Builder;
+
+    /** El nombre en minúsculas de quien está en esa columna, para ordenar por él. */
+    public function nameSql(string $column): string;
 
     /** @return list<string> las personas con ese rol que no están suspendidas */
     public function withRole(string $role): array;

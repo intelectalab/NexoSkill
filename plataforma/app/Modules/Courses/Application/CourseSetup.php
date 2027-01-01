@@ -62,7 +62,7 @@ final readonly class CourseSetup implements PublicCourses
         ], [
             'title.*' => 'Escribe el nombre del curso, de hasta 160 letras.', 'summary.*' => 'La presentación admite hasta 4000 letras.',
             'level.*' => 'Elige un nivel.', 'drawing.*' => 'Elige un dibujo.', 'world.*' => 'Elige un color.',
-            'short_name.*' => 'El nombre corto admite hasta 30 letras.', 'category.*' => 'La categoría admite hasta 60 letras.', 'difficulty.*' => 'Elige un nivel.', 'goals.*' => 'Hasta 2000 letras.', 'mode.*' => 'Elige cómo se estudia.',
+            'short_name.*' => 'El código del curso admite hasta 30 letras.', 'category.*' => 'La categoría admite hasta 60 letras.', 'difficulty.*' => 'Elige un nivel.', 'goals.*' => 'Hasta 2000 letras.', 'mode.*' => 'Elige cómo se estudia.',
             'hours.*' => 'De 1 a 2000 horas.', 'access_days.*' => 'De 1 a 3650 días.', 'after_days.*' => 'De 1 a 3650 días.', 'seats.*' => 'De 1 a 100 000 cupos.',
             'enroll_key.*' => 'La clave lleva de 4 a 40 letras.', '*.date_format' => 'Elige una fecha.',
         ])->validate();
@@ -77,6 +77,7 @@ final readonly class CourseSetup implements PublicCourses
                 $clean[$field] = trim($clean[$field]) ?: null;
             }
         }
+        isset($clean['category']) && $this->categories->checkNew($clean['category']);
         if (array_key_exists('title', $clean) && $clean['title'] === null) {
             throw ValidationException::withMessages(['title' => 'Escribe el nombre del curso, de hasta 160 letras.']);
         }
@@ -106,6 +107,10 @@ final readonly class CourseSetup implements PublicCourses
             self::inOrder([...$now, ...array_intersect_key($clean, $now)], array_keys($clean));
             $this->checkKey($courseId, $clean['enroll_key'] ?? null);
             $this->checkShortName($courseId, $clean['short_name'] ?? null);
+            // El curso antiguo que nunca tuvo código sigue sin él hasta que alguien lo confirme; el que ya tiene, lo cambia pero no lo pierde
+            if (array_key_exists('short_name', $clean) && $clean['short_name'] === null && DB::table('courses')->where('id', $courseId)->whereNotNull('short_name')->exists()) {
+                throw ValidationException::withMessages(['short_name' => 'Escribe el código del curso.']);
+            }
             $this->checkWays($courseId, $clean);
 
             if (isset($clean['is_public']) && $clean['is_public'] !== DB::table('courses')->where('id', $courseId)->value('is_public')) {
@@ -236,8 +241,25 @@ final readonly class CourseSetup implements PublicCourses
     public function checkShortName(?string $courseId, ?string $name): void
     {
         if ($name !== null && DB::table('courses')->when($courseId !== null, fn (Builder $q) => $q->where('id', '<>', $courseId))->whereRaw('lower(short_name) = lower(?)', [$name])->exists()) {
-            throw ValidationException::withMessages(['short_name' => 'Otro curso ya usa ese nombre corto. Elige otro.']);
+            throw ValidationException::withMessages(['short_name' => 'Otro curso ya usa ese código. Elige otro.']);
         }
+    }
+
+    /** @return array{taken: bool, free: string|null} free: el mismo con un número detrás, si ya está tomado */
+    public function code(string $code, ?string $except): array
+    {
+        /** @var list<string> $used */
+        $used = DB::table('courses')->when($except !== null, fn (Builder $q) => $q->where('id', '<>', $except))->whereNotNull('short_name')
+            ->whereRaw('starts_with(lower(short_name), lower(?))', [mb_substr($code, 0, 26)])->pluck('short_name')->map(fn (string $used): string => mb_strtolower($used))->all();
+        if (! in_array(mb_strtolower($code), $used, true)) {
+            return ['taken' => false, 'free' => null];
+        }
+        $n = 2;
+        while (in_array(mb_strtolower($free = mb_substr($code, 0, 26)."-$n"), $used, true)) {
+            $n++;
+        }
+
+        return ['taken' => true, 'free' => $free];
     }
 
     /** Agrega los que faltan, o quita del final los que están vacíos. */
@@ -279,9 +301,9 @@ final readonly class CourseSetup implements PublicCourses
         event(new DraftChanged($courseId));
     }
 
-    /** @return list<string> las categorías de la institución, en su orden */
+    /** @return list<array{name: string, drawing: string|null, parent: string|null}> las categorías de la institución, en su orden */
     public function categories(): array
     {
-        return array_column($this->categories->shown(), 'name');
+        return $this->categories->shown();
     }
 }

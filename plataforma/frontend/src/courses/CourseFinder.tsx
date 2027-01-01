@@ -25,7 +25,7 @@ const detailOf = (c: CourseSummary) =>
     .join(' · ');
 
 /**
- * Elegir un curso entre todos: se busca según se escribe, por su nombre o su nombre corto, en el servidor. Con las
+ * Elegir un curso entre todos: se busca según se escribe, por su nombre o su código, en el servidor. Con las
  * flechas se recorre, con Enter se elige y con Escape se cierra la lista.
  */
 export function CourseFinder({

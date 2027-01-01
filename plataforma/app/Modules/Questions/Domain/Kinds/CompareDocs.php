@@ -36,7 +36,7 @@ final class CompareDocs implements Explains, Kind
             'right.*' => 'Escribe qué documento es.',
             'rows.*' => 'Escribe de 2 a 15 campos.',
             'rows.*.field.*' => 'Escribe el nombre de este campo.',
-            'rows.*.why.*' => 'La explicación admite hasta 500 letras.',
+            'rows.*.why.*' => 'La retroalimentación admite hasta 500 letras.',
             'rows.*.*.*' => 'Escribe lo que dice el documento, de hasta 200 letras.',
         ]);
 

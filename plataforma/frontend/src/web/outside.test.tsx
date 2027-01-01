@@ -64,10 +64,13 @@ beforeEach(() => {
               { ...one, state: 'ACTIVE', is_public: true },
               { ...one, id: 'b', title: 'Bordado', state: 'ACTIVE', is_public: false },
               { ...one, id: 'z', title: 'Tejido', state: 'DRAFT', is_public: true },
-            ],
+              // Filtra el servidor: en la página solo están los visibles
+            ].filter((c) => !url.includes('state=WEB') || (c.is_public && c.state === 'ACTIVE')),
             categories: [],
           }
-        : { data: { id: 'n1', sections: [] } };
+        : key === 'GET /course-categories'
+          ? { data: [] }
+          : { data: { id: 'n1', sections: [] } };
     return Promise.resolve(new Response(JSON.stringify(data)));
   });
 });
@@ -251,6 +254,6 @@ it('la lista de cursos dice cuáles están afuera, los filtra y los cambia ahí 
     expect(calls.find((c) => c.key === 'PUT /courses/b')?.body).toEqual({ is_public: true }),
   );
   await userEvent.selectOptions(screen.getByLabelText('Estado'), 'WEB');
-  expect(screen.queryByRole('link', { name: 'Bordado' })).toBeNull();
+  await waitFor(() => expect(screen.queryByRole('link', { name: 'Bordado' })).toBeNull());
   expect(screen.getByRole('link', { name: 'Costura' })).toBeVisible();
 });

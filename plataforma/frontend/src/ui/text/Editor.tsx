@@ -28,6 +28,8 @@ export interface EditorProps {
   /** Solo en una pregunta o en un correo. */
   variables?: string[];
   onFigure?: ((put: (mark: string) => void) => void) | undefined;
+  /** En una retroalimentación: también imágenes, audios y videos. */
+  media?: boolean;
   labelledBy: string;
   describedBy: string | undefined;
   invalid: boolean;
@@ -42,6 +44,7 @@ type Open =
   | { what: 'image'; editing: ImageBlock | null; at: number | null; dropped: File | null }
   | { what: 'video'; url: string; at: number | null }
   | { what: 'site'; url: string; at: number | null }
+  | { what: 'media'; url: string; at: number | null }
   | { what: 'formula'; text: string; latex: boolean; at: number | null }
   | { what: 'link'; href: string | null; text: string }
   | { what: 'record' }
@@ -188,7 +191,7 @@ export default function Editor(props: EditorProps) {
 
   const bring = async (files: File[]) => {
     // Las figuras de una pregunta van aparte, con su autor
-    if (size === 'question') return setProblem(t.onlyText);
+    if (size === 'question' && !props.media) return setProblem(t.onlyText);
     const [first] = files;
     if (files.length === 1 && first?.type.startsWith('image/'))
       return setOpen({ what: 'image', editing: null, at: null, dropped: first });
@@ -197,13 +200,15 @@ export default function Editor(props: EditorProps) {
     for (const file of files) {
       const kind = file.type.startsWith('image/')
         ? 'image'
-        : file.type.startsWith('audio/') && size === 'full'
+        : file.type.startsWith('audio/') && (size === 'full' || props.media)
           ? 'audio'
-          : 'file';
+          : file.type.startsWith('video/') && props.media
+            ? 'video'
+            : 'file';
       const stored = await send(file, kind);
       if (!stored) continue;
       if (kind === 'image') insert(newImage(stored.id, file.name.replace(/\.\w+$/, '')));
-      else insert({ type: kind, id: stored.id, name: file.name });
+      else insert({ type: typeOf(kind), id: stored.id, name: file.name });
     }
   };
 
@@ -232,7 +237,7 @@ export default function Editor(props: EditorProps) {
       const src = img.getAttribute('src') ?? '';
       const file = inlineImage(src);
       const stored =
-        size === 'question'
+        size === 'question' && !props.media
           ? null
           : file
             ? await send(file, 'image')
@@ -321,6 +326,7 @@ export default function Editor(props: EditorProps) {
           <Toolbar
             editor={editor}
             size={size}
+            media={props.media ?? false}
             variables={props.variables ?? []}
             onFigure={
               props.onFigure &&
@@ -333,7 +339,7 @@ export default function Editor(props: EditorProps) {
             writes={writer !== null}
             onFile={(file, kind) => {
               void send(file, kind).then((stored) => {
-                if (stored) insert({ type: kind, id: stored.id, name: file.name });
+                if (stored) insert({ type: typeOf(kind), id: stored.id, name: file.name });
               });
             }}
           />
@@ -369,7 +375,7 @@ export default function Editor(props: EditorProps) {
                 insert(block, open.at);
               }}
             />
-          ) : open.what === 'video' || open.what === 'site' ? (
+          ) : open.what === 'video' || open.what === 'site' || open.what === 'media' ? (
             <OutsideDialog
               what={open.what}
               url={open.url}
@@ -513,6 +519,8 @@ function Source({
   );
 }
 
+const typeOf = (kind: 'file' | 'audio' | 'video') => (kind === 'video' ? 'movie' : kind);
+
 const newImage = (id: string, alt: string): ImageBlock => ({
   type: 'image',
   ref: `imagen:${id}`,
@@ -601,6 +609,7 @@ function FileKey({
 function Toolbar({
   editor,
   size,
+  media,
   variables,
   onFigure,
   disabled,
@@ -612,6 +621,7 @@ function Toolbar({
 }: {
   editor: TipTap;
   size: EditorProps['size'];
+  media: boolean;
   variables: string[];
   onFigure: (() => void) | undefined;
   disabled: boolean;
@@ -620,7 +630,7 @@ function Toolbar({
   onOpen: (open: Open) => void;
   onSource: () => void;
   onLink: () => void;
-  onFile: (file: File, kind: 'file' | 'audio') => void;
+  onFile: (file: File, kind: 'file' | 'audio' | 'video') => void;
 }) {
   const now = useEditorState({
     editor,
@@ -789,6 +799,38 @@ function Toolbar({
                 {t.site}
               </Key>
             )}
+          </>
+        )}
+        {media && (
+          <>
+            {question && (
+              <Key
+                disabled={disabled}
+                onClick={() => onOpen({ what: 'image', editing: null, at: null, dropped: null })}
+              >
+                {t.image}
+              </Key>
+            )}
+            <FileKey
+              label={t.audio}
+              accept="audio/*,.m4a"
+              disabled={disabled}
+              onFile={(f) => onFile(f, 'audio')}
+            />
+            <Key disabled={disabled} onClick={() => onOpen({ what: 'record' })}>
+              {t.record}
+            </Key>
+            {question && (
+              <FileKey
+                label={t.video}
+                accept="video/mp4,video/webm"
+                disabled={disabled}
+                onFile={(f) => onFile(f, 'video')}
+              />
+            )}
+            <Key disabled={disabled} onClick={() => onOpen({ what: 'media', url: '', at: null })}>
+              {t.linked}
+            </Key>
           </>
         )}
         {onFigure && (

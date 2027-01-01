@@ -149,9 +149,10 @@ function put(block: Block, care: Care): string {
       return `![${alt}](${block.ref} ${block.size} ${block.place}${credit ? ` "${credit}"` : ''})`;
     }
     case 'file':
-    case 'audio': {
-      const name = inOneLine(block.name.replace(/[[\]|]/g, ' '));
-      return `[[${block.type === 'audio' ? 'audio' : 'archivo'}:${block.id}|${name}]]`;
+    case 'audio':
+    case 'movie': {
+      const name = inOneLine(block.name.replace(/[[\]|{}`]/g, ' '));
+      return `[[${{ file: 'archivo', audio: 'audio', movie: 'video' }[block.type]}:${block.id}|${name}]]`;
     }
     case 'video':
       return `[[video:${block.url}]]`;

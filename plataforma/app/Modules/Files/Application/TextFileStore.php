@@ -17,6 +17,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use League\Flysystem\Local\LocalFilesystemAdapter;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
@@ -27,11 +29,13 @@ final readonly class TextFileStore implements TextFiles
     public function __construct(private TenantContext $context, private StoreUpload $uploads, private StoreImage $images, private VirusScanner $scanner) {}
 
     /**
-     * @param  'image'|'file'|'audio'  $kind
+     * @param  'image'|'file'|'audio'|'video'  $kind
      * @return array{id: string, name: string, status: string}
      */
     public function store(UploadedFile $upload, string $kind): array
     {
+        // Un alumno entrega sus videos en su tarea, no en un texto
+        abort_if($kind === 'video' && $this->context->role() === 'STUDENT', 403);
         $stored = $kind === 'image' ? $this->images->storePhoto($upload, self::PURPOSE, 1600)
             : DB::transaction(fn (): array => ($this->uploads)($upload, self::kindOf($kind), self::PURPOSE));
 
@@ -59,6 +63,41 @@ final readonly class TextFileStore implements TextFiles
     public function has(string $fileId): bool
     {
         return $this->context->elevate(fn (): bool => DB::table('files')->where('id', $fileId)->where('purpose', self::PURPOSE)->where('scan_status', 'CLEAN')->exists());
+    }
+
+    public function sizes(array $fileIds): array
+    {
+        return $fileIds === [] ? [] : array_map(intval(...), $this->context->elevate(fn (): array => DB::table('files')->where('tenant_id', $this->context->tenantId())->whereIn('id', $fileIds)
+            ->where('purpose', self::PURPOSE)->where('scan_status', '<>', 'INFECTED')->pluck('size_bytes', 'id')->all()));
+    }
+
+    public function content(string $fileId): ?array
+    {
+        $row = $this->context->elevate(fn () => DB::table('files')->where('id', $fileId)->where('purpose', self::PURPOSE)->where('scan_status', 'CLEAN')->first(['disk', 'path', 'original_name']));
+        $bytes = $row === null ? null : Storage::disk($row->disk)->get($row->path);
+
+        return $row === null || $bytes === null ? null : ['name' => $row->original_name, 'bytes' => $bytes];
+    }
+
+    public function keep(string $bytes, string $name): string
+    {
+        $place = (string) tempnam(sys_get_temp_dir(), 'texto');
+        try {
+            file_put_contents($place, $bytes);
+            $upload = new UploadedFile($place, $name, test: true);
+            $mime = (string) (new \finfo(FILEINFO_MIME_TYPE))->file($place);
+            $kind = match (true) {
+                str_starts_with($mime, 'image/') => 'image',
+                // Lo que graba un navegador se reconoce como video aunque solo tenga voz
+                str_starts_with($mime, 'audio/') || preg_match('/^grabacion/i', Str::ascii($name)) === 1 => 'audio',
+                str_starts_with($mime, 'video/') => 'video',
+                default => 'file',
+            };
+
+            return $this->store($upload, $kind)['id'];
+        } finally {
+            @unlink($place);
+        }
     }
 
     public function share(array $fileIds): void
@@ -126,7 +165,7 @@ final readonly class TextFileStore implements TextFiles
 
     public function openFromSite(string $id): ?Response
     {
-        foreach ([FileKind::Image, FileKind::Document, FileKind::Audio] as $kind) {
+        foreach ([FileKind::Image, FileKind::Document, FileKind::Audio, FileKind::Video] as $kind) {
             foreach ($kind === FileKind::Image ? ['image/webp' => 'webp'] : $kind->types() as $mime => $extension) {
                 if (self::disk()->exists("platform/text/$id.$extension")) {
                     return self::deliver(self::disk(), "platform/text/$id.$extension", $kind->servedAs($mime), null);
@@ -141,17 +180,24 @@ final readonly class TextFileStore implements TextFiles
     private static function deliver(Filesystem $disk, string $path, string $mime, ?string $name): Response
     {
         assert($disk instanceof FilesystemAdapter);
-        $inline = str_starts_with($mime, 'audio/') || str_starts_with($mime, 'image/');
-
-        return $disk->response($path, $name ?? basename($path), [
+        $inline = preg_match('#^(audio|video|image)/#', $mime) === 1;
+        $headers = [
             'Content-Type' => $mime, 'X-Content-Type-Options' => 'nosniff', 'Content-Security-Policy' => "default-src 'none'; sandbox",
             'Cache-Control' => 'private, max-age=3600',
-        ], $inline ? 'inline' : 'attachment');
+        ];
+        if (str_starts_with($mime, 'video/') && $disk->getAdapter() instanceof LocalFilesystemAdapter) {
+            // Por partes: sin esto no se puede adelantar, y Safari ni siquiera lo abre
+            return new BinaryFileResponse($disk->path($path), 200, $headers, false);
+        }
+
+        return $disk->response($path, $name ?? basename($path), $headers, $inline ? 'inline' : 'attachment');
     }
 
     private static function kindOf(string $kind): FileKind
     {
-        return $kind === 'audio' ? FileKind::Audio : FileKind::Document;
+        return match ($kind) {
+            'audio' => FileKind::Audio, 'video' => FileKind::Video, default => FileKind::Document
+        };
     }
 
     private static function disk(): Filesystem

@@ -107,7 +107,7 @@ final readonly class FileQueries implements FileCatalog
     {
         $row = $this->context->elevate(fn () => DB::table('files')->where('id', $fileId)->where('scan_status', 'CLEAN')->first(['disk', 'path', 'mime_type']));
 
-        return $row === null || preg_match('#^(image|audio)/#', $row->mime_type) !== 1 ? null : Storage::disk($row->disk)->response($row->path, 'archivo', ['Content-Type' => $row->mime_type, 'Cache-Control' => 'private, max-age=600', 'X-Content-Type-Options' => 'nosniff', 'Content-Security-Policy' => "default-src 'none'; sandbox"]);
+        return $row === null || preg_match('#^(image|audio|video)/#', $row->mime_type) !== 1 ? null : Storage::disk($row->disk)->response($row->path, 'archivo', ['Content-Type' => $row->mime_type, 'Cache-Control' => 'private, max-age=600', 'X-Content-Type-Options' => 'nosniff', 'Content-Security-Policy' => "default-src 'none'; sandbox"]);
     }
 
     /** @param array<string, int> $more */

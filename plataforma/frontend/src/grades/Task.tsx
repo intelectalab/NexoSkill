@@ -206,6 +206,7 @@ function Hand({
   shown: LearnerTask;
   onSaved: (next: LearnerTask) => void;
 }) {
+  const say = useSay();
   const guest = useGuest();
   const [text, setText] = useState(shown.work?.text ?? '');
   const [list, setList] = useState<FileInfo[]>(shown.work?.files ?? []);
@@ -336,7 +337,7 @@ function Hand({
         )}
       </div>
       <p role="status" className={notice ? 'text-ok font-semibold' : 'sr-only'}>
-        {notice}
+        {notice && say(notice)}
       </p>
     </form>
   );

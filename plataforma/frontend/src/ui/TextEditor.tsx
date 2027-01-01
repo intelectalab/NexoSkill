@@ -1,5 +1,6 @@
 import { type ComponentType, useEffect, useId, useState } from 'react';
 
+import { useSay } from '../template';
 import type { EditorProps } from './text/Editor';
 import { texts } from './text/texts';
 import { TextArea } from './TextArea';
@@ -25,6 +26,7 @@ export function TextEditor({
   placeholder,
   variables = [],
   onFigure,
+  media = false,
 }: {
   label: string;
   hint?: string | undefined;
@@ -40,12 +42,15 @@ export function TextEditor({
   variables?: string[];
   /** Elegir una figura: recibe dónde poner su marca. */
   onFigure?: ((put: (mark: string) => void) => void) | undefined;
+  /** Con «question» o «short»: también imágenes, audios y videos, como en una retroalimentación. */
+  media?: boolean;
   rows?: number;
   maxLength?: number;
   autoFocus?: boolean;
   disabled?: boolean;
   placeholder?: string;
 }) {
+  const say = useSay();
   const id = useId();
   const [Editor, setEditor] = useState<Loaded | null>(() => known);
   useEffect(() => {
@@ -75,11 +80,11 @@ export function TextEditor({
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
       <p id={id} className="font-semibold">
-        {label}
+        {say(label)}
       </p>
       {hint && (
         <p id={`${id}-hint`} className="text-muted">
-          {hint}
+          {say(hint)}
         </p>
       )}
       {Editor === null ? (
@@ -99,6 +104,7 @@ export function TextEditor({
             placeholder,
             variables,
             onFigure,
+            media,
           }}
           labelledBy={id}
           describedBy={described || undefined}

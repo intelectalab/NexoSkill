@@ -45,11 +45,33 @@ export const conditionTexts = {
   joins: { ALL: 'Todas', ANY: 'Cualquiera de ellas' },
   ofSection: (title: string) => `Condiciones de «${title}»`,
   sectionDetail: 'Hasta cumplirlas, el alumno ve el módulo cerrado y lee qué le falta.',
+  /** En un curso que se cobra por módulos: qué pago abre este. */
+  pay: {
+    title: 'Estar pagado',
+    label: 'Qué pago lo abre',
+    hint: 'El alumno tiene que haberlo pagado, además de cumplir las otras condiciones. Los montos se cambian en «Venta y pagos».',
+    first: 'Pago inicial',
+    part: (n: number) => `Cuota ${String(n)}`,
+    free: 'Sin costo',
+    none: 'Sin cuota asignada',
+    freeDetail: 'Queda abierto para todos los matriculados. El número de cuotas no cambia.',
+    line: (part: number) =>
+      `Estar pagado · ${part === 0 ? 'Pago inicial' : `Cuota ${String(part)}`}`,
+    freeLine: 'Sin costo: abierto para los matriculados',
+    noneLine: 'Sin cuota asignada: elige qué pago lo abre',
+    empty: (n: number) =>
+      `La cuota ${String(n)} no abriría ningún módulo. Asígnale antes otro módulo, o quita esa cuota en «Venta y pagos».`,
+    paid: (n: number, free: boolean) =>
+      `${n === 1 ? '1 persona ya pagó' : `${String(n)} personas ya pagaron`} este módulo. ${free ? 'Al dejarlo sin costo se abre para todos; los pagos ya hechos no se devuelven.' : 'El cambio vale para las ventas nuevas: lo ya vendido no cambia.'}`,
+  },
   save: 'Guardar',
   cancel: 'Cancelar',
   /** Lo que ve el alumno. */
   opens: ({ any, missing }: { any: boolean; missing: Missing[] }) =>
     `Se abre al ${list(missing.map(say), any)}`,
+  /** Lo que se pide además de pagar. */
+  also: ({ any, missing }: { any: boolean; missing: Missing[] }) =>
+    `Además hay que ${list(missing.map(say), any)}.`,
   /** Lo mismo en el curso de quien enseña. */
   summary: (
     set: Conditions,

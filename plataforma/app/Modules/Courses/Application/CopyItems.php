@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Courses\Application;
 
+use App\Modules\Courses\Domain\ItemType;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -49,6 +50,9 @@ final readonly class CopyItems
         }
         if (isset($shared['pauses'])) {
             $shared['pauses'] = array_map(fn (array $p): array => [...$p, 'question_id' => ($p['question_id'] ?? null) === null ? null : $question($p['question_id'])], $shared['pauses']);
+        }
+        if ($item['type'] === ItemType::Game->value && isset($shared['questions'])) {
+            $shared['questions'] = array_map(fn (array $q): array => ['id' => $question($q['id'])], $shared['questions']);
         }
         $practice = $item['practice'];
         try {

@@ -8,6 +8,7 @@ use App\Modules\Questions\Domain\Built;
 use App\Modules\Questions\Domain\Game;
 use App\Modules\Questions\Domain\Ids;
 use App\Modules\Questions\Domain\InvalidResponse;
+use App\Modules\Questions\Domain\Said;
 use Random\Engine\Mt19937;
 use Random\Randomizer;
 
@@ -27,7 +28,7 @@ final class PausedScene implements Game
             'scenes.*.text' => ['required', 'string', 'max:1500'],
             'scenes.*.question' => ['nullable', 'array'],
             'scenes.*.question.text' => ['required_with:content.scenes.*.question', 'nullable', 'string', 'max:500'],
-            'scenes.*.question.feedback' => ['nullable', 'string', 'max:500'],
+            'scenes.*.question.feedback' => ['nullable', 'string', Said::upTo()],
             'scenes.*.question.options' => ['required_with:content.scenes.*.question', 'nullable', 'array', 'list', 'min:2', 'max:5'],
             'scenes.*.question.options.*.text' => ['required', 'string', 'max:300'],
             'scenes.*.question.options.*.correct' => ['boolean'],
@@ -35,7 +36,7 @@ final class PausedScene implements Game
             'scenes.*' => 'Arma de 1 a 12 momentos.',
             'scenes.*.text.*' => 'Escribe qué pasa en este momento, en hasta 1500 letras.',
             'scenes.*.question.text.*' => 'Escribe la pregunta de esta pausa, de hasta 500 letras.',
-            'scenes.*.question.feedback.*' => 'La explicación admite hasta 500 letras.',
+            'scenes.*.question.feedback.*' => 'La retroalimentación admite hasta 500 letras.',
             'scenes.*.question.options.*' => 'Escribe de 2 a 5 opciones.',
             'scenes.*.question.options.*.text.*' => 'Escribe esta opción, de hasta 300 letras.',
         ]);

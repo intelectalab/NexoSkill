@@ -20,6 +20,7 @@ import { amount, methods, states, texts as t } from './texts';
 import { BuyCredits } from './BuyCredits';
 import { Usage } from './Usage';
 import { when } from './when';
+import { Cut } from '../ui/Cut';
 
 /** Lo que la institución tiene contratado con NexoSkill, y cuánto usa. */
 export function PlanPage({ personal = false }: { personal?: boolean }) {
@@ -138,6 +139,7 @@ function Shown({ plan }: { plan: MyPlan }) {
       </section>
       <section className="grid gap-4">
         <h2 className="text-2xl font-bold">{t.payments}</h2>
+        <Cut shown={plan.payments.length} total={plan.payments_total} last />
         {plan.payments.length === 0 ? (
           <p className="text-muted">{t.noPayments}</p>
         ) : (

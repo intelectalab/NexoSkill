@@ -11,6 +11,7 @@ import { RichText } from '../ui/RichText';
 import { Status } from '../ui/Status';
 import { useLoad } from '../ui/useLoad';
 import { type GameItemState, live, pathOf } from './api';
+import { RunFacts, RunItem, Standing } from './RunGame';
 import { StartButton } from './StartGame';
 import { texts } from './texts';
 
@@ -38,25 +39,38 @@ export function GameItem({
     `${courseId} ${itemId} ${String(turn)}`,
   );
   // El botón aparece solo cuando se abre la partida, y la lista se pone al día
-  const still = sample !== undefined || shown?.closed === true;
+  const scheduled = shown?.mode === 'SCHEDULED';
+  const still = sample !== undefined || (shown?.closed === true && !scheduled);
   useEffect(() => {
     if (still) return;
     const look = () => {
       if (!document.hidden) setTurn((n) => n + 1);
     };
-    const timer = setInterval(look, EVERY);
+    // En la programada no se espera a nadie: basta con mirarla al volver
+    const timer = scheduled ? undefined : setInterval(look, EVERY);
     document.addEventListener('visibilitychange', look);
     return () => {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', look);
     };
-  }, [still]);
+  }, [still, scheduled]);
 
   if (shown === null)
     return error ? <Notice>{error}</Notice> : <p role="status">{texts.loading}</p>;
+  if (scheduled && !shown.staff)
+    return (
+      <RunItem
+        courseId={courseId}
+        itemId={itemId}
+        shown={shown}
+        sample={sample !== undefined}
+        onOver={() => setTurn((n) => n + 1)}
+      />
+    );
   return (
     <div className="grid gap-5">
       <section className={card}>
+        {scheduled && <RunFacts shown={shown} />}
         {shown.text && <RichText text={shown.text} />}
         {shown.done && (
           <p className="text-ok flex items-center gap-2 text-lg font-semibold">
@@ -71,7 +85,7 @@ export function GameItem({
         ))}
         {shown.closed ? (
           <p className="text-lg font-semibold">{t.closed}</p>
-        ) : shown.staff ? (
+        ) : scheduled ? null : shown.staff ? (
           <Opening course={courseId} item={itemId} />
         ) : (
           shown.games.length === 0 &&
@@ -82,6 +96,7 @@ export function GameItem({
           )
         )}
       </section>
+      {scheduled && <Standing shown={shown} />}
       {shown.people && (
         <People
           people={shown.people}
@@ -91,6 +106,9 @@ export function GameItem({
     </div>
   );
 }
+
+/** A quién se le puede dar por hecha: no participó. */
+const lacking = (state: string) => state === 'MISSING' || state === 'LEFT';
 
 function Opening({ course, item }: { course: string; item: string }) {
   return allows(useContext(Permissions), 'attendance.take') ? (
@@ -138,9 +156,16 @@ function People({
               key={p.id}
               className="flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2"
             >
-              <span className="min-w-0 flex-1 basis-40 font-semibold break-words">{p.name}</span>
-              <Status tone={p.state === 'MISSING' ? 'warn' : 'ok'}>{say(t.states[p.state])}</Status>
-              {marks && p.state === 'MISSING' && (
+              <span className="min-w-0 flex-1 basis-40 font-semibold break-words">
+                {p.name}
+                {p.points !== undefined && (
+                  <span className="text-muted block font-normal">
+                    {texts.run.score(p.points, p.hits ?? 0, p.total ?? 0)}
+                  </span>
+                )}
+              </span>
+              <Status tone={lacking(p.state) ? 'warn' : 'ok'}>{say(t.states[p.state])}</Status>
+              {marks && lacking(p.state) && (
                 <Button look="plain" disabled={busy !== null} onClick={() => void mark(p.id)}>
                   {t.mark}
                   <span className="sr-only">: {p.name}</span>

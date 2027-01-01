@@ -27,6 +27,7 @@ import { paintParts } from './paint';
 import { multiStage, quantity } from './quantity';
 import { criticalOrder, priorityOrder } from './procedure';
 import { audioDialog, audioSingle, reading } from './questionnaire';
+import { puzzle } from './puzzle';
 import { rangeCheck } from './rangeCheck';
 import { findImage, touchImage } from './spots';
 import { branchedStory, pausedScene } from './story';
@@ -39,10 +40,11 @@ import { unitCalc } from './unitCalc';
 import { equationFunction, interval, splitQuantity, valueSet } from './values';
 import { dictation, speak } from './voice';
 import { timeFunction } from './wave';
+import { wordWheel } from './wheel';
 import { wordSearch } from './wordSearch';
 import { essay, numeric, shortText } from './written';
 
-/** Los grupos, con sus 64 tipos. Las básicas van primero. */
+/** Los grupos, con todos sus tipos. Las básicas van primero. */
 export const groups: { name: string; kinds: Record<string, AnyKind> }[] = [
   {
     name: 'Para cualquier curso',
@@ -128,6 +130,8 @@ export const groups: { name: string; kinds: Record<string, AnyKind> }[] = [
       memory_pairs: memoryPairs,
       recall_cards: recallCards,
       time_attack: timeAttack,
+      word_wheel: wordWheel,
+      puzzle,
     },
   },
   {

@@ -26,6 +26,7 @@ final readonly class Glossary
         $images = $this->files->of($room, 'glossary_entry_id', $rows->pluck('id')->all());
 
         return ['text' => $room->content['text'], 'review' => $room->content['review'], 'categories' => $room->content['categories'] ?? [], 'staff' => $room->staff, 'can_add' => $room->staff || ($room->content['learners_add'] && ! $room->closed),
+            'total' => $rows->count() < 2000 ? $rows->count() : DB::table('glossary_entries')->where('activity_id', $room->itemId)->count(),
             'entries' => $rows->map(fn (stdClass $e): array => [
                 'id' => $e->id, 'term' => $e->term, 'meaning' => $e->meaning, 'category' => $e->category, 'image' => $images[$e->id][0] ?? null, 'author' => $authors[$e->author_id] ?? null, 'pending' => $e->status === 'PENDING', 'can_delete' => $room->staff || $e->author_id === $room->personId,
             ])->all()];

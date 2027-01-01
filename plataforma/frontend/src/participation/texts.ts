@@ -233,7 +233,7 @@ export const texts = {
   form: {
     prompt: 'Consigna',
     promptHint: 'Una buena consigna pide una opinión y un ejemplo.',
-    mode: 'Tipo',
+    mode: 'Cómo conversan',
     modes: {
       ONE: 'Una sola conversación',
       OPEN: 'Cada quien abre un tema',
@@ -249,8 +249,6 @@ export const texts = {
     addColumn: 'Añadir columna',
     move: 'Cada alumno también puede mover lo suyo de columna',
     moveHint: 'Si no, solo lo mueves tú.',
-    gameNote:
-      'Las preguntas las eliges al abrir la partida. Queda hecha para quien responde; a quien faltó se la marcas tú.',
     social: 'Permitir comentarios y me gusta',
     accepts: 'Qué se puede publicar',
     acceptsKinds: {
@@ -303,8 +301,8 @@ export const texts = {
         'No se guarda quién respondió qué. Los resultados aparecen de 5 en 5 respuestas. No se puede cambiar después de la primera.',
       anonymousRisk:
         'Un archivo o una fecha pueden decir de quién es una respuesta. Pídelos solo si hace falta.',
-      once: 'Una respuesta por persona',
-      onceIs: { ONCE: 'Sí, y no se cambia', CHANGE: 'Puede cambiarla hasta el cierre' },
+      once: 'Después de responder',
+      onceIs: { ONCE: 'Ya no se cambia', CHANGE: 'Se puede cambiar hasta el cierre' },
       results: 'El alumno ve los resultados',
       resultsAre: { NEVER: 'Nunca', ANSWERED: 'Al responder', CLOSED: 'Al cerrar' },
       questions: 'Preguntas',
@@ -362,7 +360,7 @@ export const texts = {
       remove: 'Quitar',
       excel: 'Traer preguntas de un Excel',
       excelHint: 'Una pregunta por fila. La plantilla trae ejemplos de cada tipo.',
-      template: 'Descargar la plantilla',
+      template: 'Descargar la plantilla de Excel',
       dropExcel: 'Arrastra tu Excel aquí',
       brought: (n: number) =>
         n === 1 ? 'Se agregó 1 pregunta.' : `Se agregaron ${String(n)} preguntas.`,
@@ -391,9 +389,9 @@ export const texts = {
       mark: (what: string, at: string) => `${what} en ${at}`,
       add: 'Agregar pausa',
       addHere: (at: string) => `Agregar pausa en ${at}`,
-      at: 'Momento',
+      at: 'En qué momento se detiene',
       atHint: 'Minuto:segundo, por ejemplo 1:30',
-      kind: 'Qué pasa',
+      kind: 'Qué aparece',
       kinds: { QUESTION: 'Una pregunta', NOTE: 'Un texto o un enlace' },
       question: 'Pregunta de la pausa',
       note: 'Texto',
@@ -409,7 +407,7 @@ export const texts = {
       starts: 'Día y hora',
       minutes: 'Duración en minutos',
       recording: 'Enlace de la grabación (opcional)',
-      cancelled: 'Se canceló',
+      cancelled: 'La clase se canceló',
     },
   },
 };

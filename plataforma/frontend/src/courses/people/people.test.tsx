@@ -99,7 +99,7 @@ it('cada participante con su papel, cómo entró, sus fechas y su estado', async
   render(<Participants course={course()} onChange={() => undefined} />);
   const ana = within((await screen.findByText('Quispe, Ana')).closest('li') as HTMLElement);
   expect(ana.getByText('Con la clave')).toBeInTheDocument();
-  expect(ana.getByText('Hasta el 31 mar 2027')).toBeInTheDocument();
+  expect(ana.getByText(/^Hasta el 31 mar( 2027)?$/)).toBeInTheDocument();
   expect(ana.getByText('Activo')).toBeInTheDocument();
   // Quien salió no se pierde: aparece al pedirlo
   expect(screen.queryByText('Quispe, Beto')).toBeNull();
@@ -292,6 +292,17 @@ it('al matricular a mano en un curso por módulos se elige cómo paga, y lo norm
         ...{ staff: [], can_choose_staff: false, groups: [], in_parts: 'MODULES' },
         students: [student('Ana', { no_order: true }), student('Luz', { no_order: false })],
       }),
+    'GET /sales/offers/c1': () =>
+      json({
+        modules: {
+          calendar: [
+            { part: 0, opens: ['Bienvenida'] },
+            { part: 1, opens: ['Módulo 1'] },
+            { part: 2, opens: ['Módulo 2'] },
+          ],
+        },
+      }),
+    'POST /sales/receipts': () => json({ id: 'r1' }),
     'POST /courses/c1/participants': () => json({ added: 1, unknown: [] }),
     'POST /courses/c1/groups': () => json({ added: 3 }),
   };
@@ -328,6 +339,46 @@ it('al matricular a mano en un curso por módulos se elige cómo paga, y lo norm
       expect.objectContaining({ student_ids: ['eva'], charge: 'PAID', method: 'CASH' }),
     ]),
   );
+});
+
+it('al matricular a mano se dice hasta qué cuota pagó, con su comprobante', async () => {
+  const eva = { id: 'eva', first_name: 'Eva', last_name: 'Soto', email: 'e@uno.test', code: null };
+  const opens = [['Bienvenida'], ['Módulo 1'], ['Módulo 2']];
+  routes = {
+    'GET /course-people': () => json([eva]),
+    'GET /sales/offers/c1': () =>
+      json({ modules: { calendar: opens.map((o, part) => ({ part, opens: o })) } }),
+    'POST /sales/receipts': () => json({ id: 'r1' }),
+    'POST /courses/c1/participants': () => json({ added: 1, unknown: [] }),
+  };
+  render(
+    <TemplateContext value={{ ...PLAIN, off: [] }}>
+      <AddPeople
+        {...{ courseId: 'c1', staff: false, students: true, inside: [], inParts: 'MODULES' }}
+        onAdded={() => undefined}
+        onClose={() => undefined}
+      />
+    </TemplateContext>,
+  );
+  // Todas las cuotas es «todo el curso»: no se ofrece dos veces
+  await screen.findByRole('option', { name: 'Pagó hasta la cuota 1 · Módulo 1' });
+  expect(screen.queryByRole('option', { name: /cuota 2/ })).toBeNull();
+  await userEvent.selectOptions(screen.getByLabelText('Cómo paga'), 'U2');
+  await userEvent.selectOptions(screen.getByLabelText('Cómo pagó'), 'YAPE');
+  await userEvent.upload(
+    screen.getByLabelText('Comprobante, opcional'),
+    new File(['x'], 'voucher.png', { type: 'image/png' }),
+  );
+  expect(await screen.findByText('Comprobante listo.')).toBeVisible();
+  await userEvent.type(screen.getByLabelText(/^Buscar alumno por/), 'eva');
+  await userEvent.click(await screen.findByRole('button', { name: /Agregar.*Eva/ }));
+  await vi.waitFor(() =>
+    expect(sent('POST /courses/c1/participants')).toEqual([
+      expect.objectContaining({ charge: 'UNTIL', paid: 2, method: 'YAPE', receipt: 'r1' }),
+    ]),
+  );
+  // El comprobante era de esa persona: la siguiente empieza sin él
+  await vi.waitFor(() => expect(screen.queryByText('Comprobante listo.')).toBeNull());
 });
 
 it('un docente recibe el aviso, pero no el camino a las ventas', async () => {

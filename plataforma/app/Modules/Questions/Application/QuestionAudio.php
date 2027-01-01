@@ -44,6 +44,52 @@ final readonly class QuestionAudio
     }
 
     /**
+     * Lo mismo con los audios y videos de las pistas, estén donde estén.
+     *
+     * @param  array<array-key, mixed>  $content
+     */
+    public function checkClips(array $content, bool $publish, bool $sample = false): void
+    {
+        $wrong = [];
+        foreach (self::clips($content, 'content') as $at => [$type, $id]) {
+            if ($sample && $id === self::SAMPLE) {
+                continue;
+            }
+            $file = $this->audios->find($id);
+            $message = match (true) {
+                $file === null || $file['purpose'] !== ($type === 'video' ? AudioStore::QUESTION_VIDEO : AudioStore::QUESTION) || ! $this->canUse($id, $file['uploaded_by']) => "Este $type no sirve aquí. Súbelo de nuevo.",
+                $file['status'] === 'INFECTED' => "Este $type tenía un virus y se eliminó. Sube otro.",
+                $publish && $file['status'] !== 'CLEAN' => "El $type todavía se está revisando. Prueba en un minuto.",
+                default => null,
+            };
+            if ($message !== null) {
+                $wrong[$at] = $message;
+            }
+        }
+        if ($wrong !== []) {
+            throw ValidationException::withMessages($wrong);
+        }
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $data
+     * @return array<string, array{'audio'|'video', string}> dónde está cada uno subido aquí
+     */
+    private static function clips(array $data, string $at, bool $media = false): array
+    {
+        $out = [];
+        foreach ($data as $key => $value) {
+            if ($media && ($key === 'audio' || $key === 'video') && is_string($value['id'] ?? null)) {
+                $out["$at.$key"] = [$key, $value['id']];
+            } elseif (is_array($value)) {
+                $out = [...$out, ...self::clips($value, "$at.$key", $media || $key === 'media')];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * Cambia el audio de la pregunta por un enlace que solo le sirve a esta persona, durante 10 minutos.
      *
      * @param  array<string, mixed>  $shown
@@ -56,12 +102,12 @@ final readonly class QuestionAudio
             : $shown;
     }
 
-    /** Su contenido, para llevarlo a otra institución. Null si no está o no pasó el antivirus. Quien llama ya comprobó el banco. */
-    public function content(string $fileId): ?string
+    /** Su contenido, para llevarlo a otra institución. Null si no está, no pasó el antivirus o pesa más que «most». Quien llama ya comprobó el banco. */
+    public function content(string $fileId, int $most = PHP_INT_MAX): ?string
     {
         $file = $this->audios->find($fileId);
 
-        return $file === null || $file['purpose'] !== AudioStore::QUESTION || $file['status'] !== 'CLEAN' ? null : $this->audios->content($fileId);
+        return $file === null || $file['purpose'] === AudioStore::RECORDING || $file['status'] !== 'CLEAN' || $file['size'] > $most ? null : $this->audios->content($fileId);
     }
 
     /**
@@ -69,13 +115,15 @@ final readonly class QuestionAudio
      *
      * @return string identificador del archivo
      */
-    public function addFrom(string $bytes, string $name): string
+    public function addFrom(string $bytes, string $name, bool $video = false): string
     {
         $path = (string) tempnam(sys_get_temp_dir(), 'audio');
         try {
             file_put_contents($path, $bytes);
 
-            return $this->audios->storeQuestionAudio(new UploadedFile($path, $name === '' ? 'audio' : $name, test: true));
+            $file = new UploadedFile($path, $name === '' ? 'audio' : $name, test: true);
+
+            return $video ? $this->audios->storeQuestionVideo($file) : $this->audios->storeQuestionAudio($file);
         } finally {
             @unlink($path);
         }
@@ -85,7 +133,7 @@ final readonly class QuestionAudio
     public function linkForEditor(string $fileId): string
     {
         $file = $this->audios->find($fileId);
-        abort_if($file === null || $file['purpose'] !== AudioStore::QUESTION || ! $this->canUse($fileId, $file['uploaded_by']), 404);
+        abort_if($file === null || $file['purpose'] === AudioStore::RECORDING || ! $this->canUse($fileId, $file['uploaded_by']), 404);
 
         return $this->files->temporaryLink($fileId, $this->person->id());
     }
@@ -130,7 +178,11 @@ final readonly class QuestionAudio
         }
 
         return DB::table('question_versions as v')->join('questions as q', 'q.id', '=', 'v.question_id')->join('skills as t', 't.id', '=', 'q.skill_id')
-            ->join('question_banks as b', 'b.id', '=', 't.bank_id')->whereRaw("v.prompt_json->'audio'->>'id' = ?", [$fileId])->distinct()->pluck('b.course_id')
+            ->join('question_banks as b', 'b.id', '=', 't.bank_id')
+            // El de una pista puede estar en cualquier parte, también en la clave
+            ->where(fn ($q) => $q->whereRaw("v.prompt_json->'audio'->>'id' = ?", [$fileId])
+                ->orWhere(fn ($q) => $q->whereRaw("v.prompt_json::text like '%\"media\"%'")->whereRaw('v.prompt_json::text like ?', ["%$fileId%"]))
+                ->orWhereExists(fn ($e) => $e->selectRaw('1')->from('question_version_secrets as s')->whereColumn('s.question_version_id', 'v.id')->whereRaw("s.answer_key_json::text like '%\"media\"%'")->whereRaw('s.answer_key_json::text like ?', ["%$fileId%"])))->distinct()->pluck('b.course_id')
             ->contains(fn (?string $course): bool => $course === null || $this->courses->canEdit($course));
     }
 }

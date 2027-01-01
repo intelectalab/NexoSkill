@@ -33,7 +33,7 @@ it('un docente crea y publica cada tipo, y lo recupera igual para editarlo', fun
 })->with(KindCatalog::codes());
 
 it('el catálogo marca con formulario los mismos tipos que sabe corregir', function (): void {
-    expect(DB::table('question_kinds')->where('has_builder', true)->orderBy('code')->pluck('code')->all())
+    expect(DB::table('question_kinds')->where('has_builder', true)->pluck('code')->sort()->values()->all())
         ->toBe(collect(KindCatalog::codes())->sort()->values()->all());
 });
 

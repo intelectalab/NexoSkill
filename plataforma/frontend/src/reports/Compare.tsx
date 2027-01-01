@@ -1,3 +1,4 @@
+import { areaOptions, within } from '../courses/areas';
 import { useState } from 'react';
 
 import { useSay } from '../template';
@@ -28,12 +29,13 @@ export function Compare() {
   const say = useSay();
   return (
     <Loaded value={data} error={error}>
-      {({ courses, teachers, categories }) => {
+      {({ courses, teachers, categories, areas = [] }) => {
         const names = (c: ComparedCourse) => c.teachers.map((id) => teachers[id] ?? '').join(', ');
         const list = courses.filter(
           (c) =>
             (teacher === '' || c.teachers.includes(teacher)) &&
-            (category === '' || c.category === category) &&
+            (category === '' ||
+              (c.category != null && within(areas, category).includes(c.category))) &&
             (!narrow || chosen.includes(c.id)),
         );
         const head = [
@@ -76,7 +78,14 @@ export function Compare() {
                   label={t.category}
                   options={{
                     '': t.allCategories,
-                    ...Object.fromEntries(categories.map((c) => [c, c])),
+                    // Las que tienen algún curso aquí, y las que contienen a una de esas
+                    ...(areas.length > 0
+                      ? areaOptions(
+                          areas.filter((a) =>
+                            within(areas, a.name).some((x) => categories.includes(x)),
+                          ),
+                        )
+                      : Object.fromEntries(categories.map((c) => [c, c]))),
                   }}
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}

@@ -11,6 +11,7 @@ use App\Shared\Desk\DeskSide;
 use App\Shared\Desk\TicketDesk;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Database\Connection;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /** La administración de la institución atiende a sus alumnos, docentes y familias. */
@@ -76,9 +77,9 @@ final readonly class InstitutionSide implements DeskSide
         return $names;
     }
 
-    public function named(string $text): array
+    public function named(Builder $query, string $text): Builder
     {
-        return array_merge(...array_map(fn (string $role): array => array_column($this->people->search($text, $role, 200), 'id'), ['STUDENT', 'TEACHER', 'PARENT']));
+        return $this->people->named($query, 't.author_id', $text);
     }
 
     public function tell(array $to, string $why, object $ticket): void

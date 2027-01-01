@@ -6,6 +6,7 @@ namespace App\Modules\Questions\Domain\Kinds;
 
 use App\Modules\Questions\Domain\Ids;
 use App\Modules\Questions\Domain\InvalidResponse;
+use App\Modules\Questions\Domain\Said;
 use Random\Randomizer;
 
 /** Varias preguntas de opción múltiple sobre un mismo texto o audio. Vale lo que acierta. */
@@ -16,16 +17,21 @@ trait Questionnaire
     private const array QUESTION_RULES = [
         'questions' => ['required', 'array', 'list', 'min:1', 'max:8'],
         'questions.*.text' => ['required', 'string', 'max:500'],
-        'questions.*.feedback' => ['nullable', 'string', 'max:500'],
         'questions.*.options' => ['required', 'array', 'list', 'min:2', 'max:5'],
         'questions.*.options.*.text' => ['required', 'string', 'max:300'],
         'questions.*.options.*.correct' => ['boolean'],
     ];
 
+    /** @return array<string, list<mixed>> */
+    private static function questionRules(): array
+    {
+        return [...self::QUESTION_RULES, 'questions.*.feedback' => ['nullable', 'string', Said::upTo()]];
+    }
+
     private const array QUESTION_MESSAGES = [
         'questions.*' => 'Escribe de 1 a 8 preguntas.',
         'questions.*.text.*' => 'Escribe esta pregunta, de hasta 500 letras.',
-        'questions.*.feedback.*' => 'La explicación admite hasta 500 letras.',
+        'questions.*.feedback.*' => 'La retroalimentación admite hasta 500 letras.',
         'questions.*.options.*' => 'Escribe de 2 a 5 opciones.',
         'questions.*.options.*.text.*' => 'Escribe esta opción, de hasta 300 letras.',
     ];

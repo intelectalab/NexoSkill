@@ -5,7 +5,7 @@ import { ApiError, request } from '../../http';
 import { megabytes, tooBig } from '../../limits';
 import { images, shrink } from '../../questions/images';
 
-export type UploadKind = 'image' | 'file' | 'audio';
+export type UploadKind = 'image' | 'file' | 'audio' | 'video';
 type Stored = Pick<FileInfo, 'id' | 'name' | 'status'>;
 
 /** Lo que puede hacer quien escribe: subir, y elegir de la biblioteca de su institución si es del personal. */
@@ -21,7 +21,7 @@ export interface TextTools {
 async function send(path: string, file: File, kind: UploadKind) {
   // Una imagen se achica antes de enviarla
   const problem =
-    kind === 'image' ? null : tooBig(file, megabytes[kind === 'audio' ? 'audio' : 'document']);
+    kind === 'image' ? null : tooBig(file, megabytes[kind === 'file' ? 'document' : kind]);
   if (problem) throw new ApiError(422, 'TOO_BIG', problem);
   const body = new FormData();
   body.set('file', kind === 'image' ? await shrink(file) : file, file.name || 'imagen');

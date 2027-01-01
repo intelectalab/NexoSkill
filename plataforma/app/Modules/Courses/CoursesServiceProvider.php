@@ -23,6 +23,7 @@ use App\Modules\Courses\Application\Contracts\CourseProgress;
 use App\Modules\Courses\Application\Contracts\CourseSeats;
 use App\Modules\Courses\Application\Contracts\CourseStanding;
 use App\Modules\Courses\Application\Contracts\DatedItems;
+use App\Modules\Courses\Application\Contracts\FinishedModules;
 use App\Modules\Courses\Application\Contracts\OpenCourses;
 use App\Modules\Courses\Application\Contracts\Placement;
 use App\Modules\Courses\Application\Contracts\PublicCourses;
@@ -71,6 +72,7 @@ final class CoursesServiceProvider extends ServiceProvider
         $this->app->bind(CourseCompletion::class, Completions::class);
         $this->app->bind(CourseDirectory::class, CourseLookup::class);
         $this->app->bind(CourseItems::class, LearnerCourse::class);
+        $this->app->bind(FinishedModules::class, LearnerCourse::class);
         $this->app->bind(CourseModules::class, DraftModules::class);
         $this->app->bind(CourseParcels::class, CarryCourse::class);
         $this->app->bind(CourseProgress::class, Progress::class);
@@ -116,6 +118,7 @@ final class CoursesServiceProvider extends ServiceProvider
                 Route::post('{course}/items/{item}/again', [LearnController::class, 'again'])->whereUuid(['course', 'item']);
                 Route::post('{course}/items/{item}/questions/{question}', [LearnController::class, 'answer'])->whereUuid(['course', 'item', 'question']);
                 Route::post('{course}/items/{item}/questions/{question}/moves', [LearnController::class, 'move'])->whereUuid(['course', 'item', 'question']);
+                Route::post('{course}/items/{item}/questions/{question}/pieces', [LearnController::class, 'piece'])->whereUuid(['course', 'item', 'question']);
                 Route::post('{course}/items/{item}/questions/{question}/recording', [LearnController::class, 'record'])->whereUuid(['course', 'item', 'question'])->middleware('throttle:uploads');
             });
 
@@ -136,8 +139,10 @@ final class CoursesServiceProvider extends ServiceProvider
 
             Route::middleware('person:TEACHER,COORDINATOR')->group(function (): void {
                 Route::get('courses', [CourseController::class, 'index']);
+                Route::get('courses/export', [CourseController::class, 'sheet'])->middleware('throttle:20,1');
                 Route::post('courses', [CourseController::class, 'store'])->middleware('may:courses.create');
                 Route::get('course-people', [CourseController::class, 'people']);
+                Route::get('course-code', [CourseController::class, 'code']);
                 Route::get('course-looks', [CourseController::class, 'looks']);
                 Route::get('groups', [GroupController::class, 'index']);
 
@@ -175,6 +180,7 @@ final class CoursesServiceProvider extends ServiceProvider
                     Route::put('/', [ContentController::class, 'updateSection'])->middleware('may:courses.edit');
                     Route::delete('/', [ContentController::class, 'deleteSection'])->middleware('may:courses.edit');
                     Route::put('conditions', [ContentController::class, 'setConditions'])->middleware('may:courses.edit');
+                    Route::put('payment', [ContentController::class, 'setPayment'])->middleware('may:courses.edit');
                     Route::put('visibility', [ContentController::class, 'hideSection'])->middleware('may:courses.edit');
                     Route::post('move', [ContentController::class, 'moveSection'])->middleware('may:courses.edit');
                     Route::post('copy', [ContentController::class, 'copySection'])->middleware('may:courses.edit');
@@ -193,9 +199,14 @@ final class CoursesServiceProvider extends ServiceProvider
                 Route::put('enroll-ways', [CourseController::class, 'allowWays']);
             });
 
+            // Quien arma un curso elige su categoría o agrega la que falta; ordenarlas y unirlas es de la institución
+            Route::middleware('person:TEACHER,COORDINATOR')->group(function (): void {
+                Route::get('course-categories', [CategoryController::class, 'index']);
+                Route::post('course-categories', [CategoryController::class, 'save'])->middleware('may:courses.edit');
+            });
             Route::middleware(['person:COORDINATOR', 'may:courses.edit'])->prefix('course-categories')->group(function (): void {
-                Route::get('/', [CategoryController::class, 'index']);
-                Route::post('/', [CategoryController::class, 'save']);
+                Route::get('{category}/uses', [CategoryController::class, 'uses'])->whereUuid('category');
+                Route::post('{category}/merge', [CategoryController::class, 'merge'])->whereUuid('category');
                 Route::put('order', [CategoryController::class, 'order']);
                 Route::put('{category}', [CategoryController::class, 'save'])->whereUuid('category');
                 Route::delete('{category}', [CategoryController::class, 'destroy'])->whereUuid('category');

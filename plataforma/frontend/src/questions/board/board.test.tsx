@@ -69,6 +69,7 @@ it('el docente arma una lámina sin arrastrar, y puede deshacer', async () => {
   await user.click(button('Agregar: Árbol'));
   await user.clear(screen.getByLabelText('Buscar un dibujo'));
   await user.click(button('Agregar: Gato'));
+  await user.click(screen.getByRole('radio', { name: 'Tocar lo correcto' }));
   await user.selectOptions(screen.getByLabelText('¿Qué hace?'), 'correct');
   expect(now.elements).toMatchObject([
     { drawing: 'tree', role: 'decor' },

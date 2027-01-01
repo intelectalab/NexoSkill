@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\Storage;
 
 final readonly class StoreAudio implements AudioStore
 {
+    private const array ALL = [self::RECORDING, self::QUESTION, self::QUESTION_VIDEO];
+
     public function __construct(private TenantContext $context, private StoreUpload $store) {}
 
     public function storeRecording(UploadedFile $upload): string
@@ -22,7 +24,17 @@ final readonly class StoreAudio implements AudioStore
 
     public function storeQuestionAudio(UploadedFile $upload): string
     {
-        $id = DB::transaction(fn (): string => ($this->store)($upload, FileKind::Audio, self::QUESTION)['id']);
+        return $this->forQuestion($upload, FileKind::Audio, self::QUESTION);
+    }
+
+    public function storeQuestionVideo(UploadedFile $upload): string
+    {
+        return $this->forQuestion($upload, FileKind::Video, self::QUESTION_VIDEO);
+    }
+
+    private function forQuestion(UploadedFile $upload, FileKind $kind, string $purpose): string
+    {
+        $id = DB::transaction(fn (): string => ($this->store)($upload, $kind, $purpose)['id']);
         $file = $this->context->elevate(fn () => DB::table('files')->where('id', $id)->sole(['disk', 'path']));
         // Si lo que lo trajo no termina, su fila se deshace: el archivo también se va
         DB::afterRollBack(fn () => Storage::disk($file->disk)->delete($file->path));
@@ -32,7 +44,7 @@ final readonly class StoreAudio implements AudioStore
 
     public function content(string $fileId): ?string
     {
-        $file = $this->context->elevate(fn () => DB::table('files')->where('id', $fileId)->whereIn('purpose', [self::RECORDING, self::QUESTION])->first(['disk', 'path']));
+        $file = $this->context->elevate(fn () => DB::table('files')->where('id', $fileId)->whereIn('purpose', self::ALL)->first(['disk', 'path']));
 
         return $file === null ? null : Storage::disk($file->disk)->get($file->path);
     }
@@ -40,9 +52,9 @@ final readonly class StoreAudio implements AudioStore
     public function find(string $fileId): ?array
     {
         // Con permiso de servidor: quien llama decide después si esta persona puede oírlo
-        $row = $this->context->elevate(fn () => DB::table('files')->where('id', $fileId)->whereIn('purpose', [self::RECORDING, self::QUESTION])
-            ->first(['purpose', 'uploaded_by', 'scan_status']));
+        $row = $this->context->elevate(fn () => DB::table('files')->where('id', $fileId)->whereIn('purpose', self::ALL)
+            ->first(['purpose', 'uploaded_by', 'scan_status', 'size_bytes']));
 
-        return $row === null ? null : ['purpose' => $row->purpose, 'uploaded_by' => $row->uploaded_by, 'status' => $row->scan_status];
+        return $row === null ? null : ['purpose' => $row->purpose, 'uploaded_by' => $row->uploaded_by, 'status' => $row->scan_status, 'size' => (int) $row->size_bytes];
     }
 }

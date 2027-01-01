@@ -5,6 +5,7 @@ import { hrefOf } from '../router';
 import { Tag } from '../participation/common';
 import { Button } from '../ui/Button';
 import { Columns } from '../ui/Columns';
+import { type Column, DataTable } from '../ui/DataTable';
 import { ownColumn, ownColumnId, useColumns } from '../ui/useColumns';
 import { Field } from '../ui/Field';
 import { Link } from '../ui/Link';
@@ -19,6 +20,8 @@ import { texts, type Whose } from './texts';
 const t = texts.list;
 type Key = keyof typeof t.column;
 const FIRST: string[] = ['contact', 'size', 'amount', 'stage', 'next', 'source'];
+/** Por cuáles ordena el servidor. */
+const SORTS = ['size', 'amount', 'stage', 'next', 'source', 'close', 'last'];
 const KEEP = 'nexoskill.prospectos.columnas';
 
 /** Todos en una tabla, para comparar y para cambiar varios a la vez. */
@@ -27,12 +30,16 @@ export function List({
   setup,
   api,
   whose,
+  sort,
+  onSort,
   onChanged,
 }: {
   leads: Lead[];
   setup: CrmSetup;
   api: LeadsApi;
   whose: Whose;
+  sort: { by: string; down: boolean };
+  onSort: (next: { by: string; down: boolean }) => void;
   onChanged: (said: string) => void;
 }) {
   const [columns, setColumns] = useColumns(KEEP, FIRST);
@@ -48,7 +55,6 @@ export function List({
       .map((k): [string, string] => [k, k === 'amount' ? texts.words[whose].monthly : t.column[k]]),
     ...fields.map((f): [string, string] => [ownColumn(f.id), f.name]),
   ];
-  const shown = options.filter(([k]) => columns.includes(k));
   const cell = (lead: Lead, column: string): ReactNode => {
     const own = ownColumnId(column);
     if (own !== null) {
@@ -153,61 +159,35 @@ export function List({
         )}
         <Columns options={options} chosen={columns} onChange={setColumns} />
       </div>
-      <div className="border-line bg-surface overflow-x-auto rounded-2xl border max-md:hidden">
-        <table className="w-full text-left" aria-label={t.label}>
-          <thead>
-            <tr className="border-line text-muted border-b text-[0.9375rem]">
-              <th className="w-12 p-3" />
-              <th className="p-3 font-semibold">
-                {whose === 'platform' ? texts.words.platform.interest : texts.name}
-              </th>
-              {shown.map(([key, name]) => (
-                <th key={key} className="p-3 font-semibold">
-                  {name}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-line divide-y">
-            {leads.map((lead) => (
-              <tr key={lead.id}>
-                <td className="p-0">{pick(lead)}</td>
-                <th scope="row" className="px-3">
-                  {open(lead)}
-                </th>
-                {shown.map(([key]) => (
-                  <td key={key} className="p-3 break-words">
-                    {cell(lead, key)}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <ul className="grid gap-3 md:hidden">
-        {leads.map((lead) => (
-          <li key={lead.id} className="border-line bg-surface grid rounded-xl border p-3">
-            <div className="flex items-center gap-1">
-              {pick(lead)}
-              {open(lead)}
-            </div>
-            <dl className="grid gap-1.5 pl-1">
-              {shown.map(([key, name]) => {
-                const value = cell(lead, key);
-                return (
-                  value && (
-                    <div key={key} className="flex flex-wrap justify-between gap-x-3">
-                      <dt className="text-muted">{name}</dt>
-                      <dd className="min-w-0 break-words">{value}</dd>
-                    </div>
-                  )
-                );
-              })}
-            </dl>
-          </li>
-        ))}
-      </ul>
+      <DataTable
+        label={t.label}
+        rows={leads}
+        columns={[
+          {
+            key: 'name',
+            name: whose === 'platform' ? texts.words.platform.interest : texts.name,
+            sorts: whose !== 'platform',
+            cell: (lead) => (
+              <span className="-my-2 -ml-3 flex items-center">
+                {pick(lead)}
+                {open(lead)}
+              </span>
+            ),
+          },
+          ...options.map(([key, name]): Column<Lead> => ({
+            key,
+            name,
+            sorts: SORTS.includes(key),
+            amount: key === 'amount' || key === 'size',
+            phone: key === 'amount' || key === 'stage',
+            cell: (lead) => cell(lead, key) ?? null,
+          })),
+        ]}
+        chosen={columns}
+        sort={sort}
+        onSort={onSort}
+        titleOf={(lead) => titleOf(lead, whose)}
+      />
       {doing && (
         <Several
           what={doing}

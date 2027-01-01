@@ -2,6 +2,9 @@ import { createContext, useContext } from 'react';
 
 import { ChildContext } from '../theme/child';
 import { plain } from '../ui/plain';
+import { type BuiltIn, type Drawn, type Style, type Tone, useDrawn } from './styles';
+
+export type { Style } from './styles';
 
 /** Fichas grandes, fichas en columnas o una debajo de otra. */
 export type Look = 'TILES' | 'GRID' | 'LIST';
@@ -28,7 +31,6 @@ export const PlainContext = createContext(false);
 
 /** Lo que eligió el docente. En AUTO lo decide el largo de las opciones. */
 export type Layout = 'AUTO' | Look;
-export type Style = 'PLAIN' | 'VIVID' | 'INTENSE';
 export interface Face {
   layout: Layout;
   style: Style;
@@ -39,17 +41,29 @@ export const faceOf = (from: Partial<Face> | null | undefined): Face => ({
   style: from?.style ?? 'PLAIN',
 });
 export const FaceContext = createContext<Face>(faceOf(null));
+/** Un estilo que se está armando y todavía no se guarda: manda sobre el elegido. */
+export const DrawnContext = createContext<Drawn | null>(null);
 
 /** Con qué maqueta y estilo se dibuja aquí una pregunta que, sola, iría con `auto`. */
-export function useFace(auto: Look = 'LIST'): { look: Look; style: Style; kept: boolean } {
+export function useFace(auto: Look = 'LIST'): {
+  look: Look;
+  base: BuiltIn;
+  tone: Tone;
+  /** Letra grande y el resultado a toda pantalla. */
+  big: boolean;
+  kept: boolean;
+} {
   const { layout, style } = useContext(FaceContext);
   const plainly = useContext(PlainContext);
   const child = useContext(ChildContext);
-  if (plainly || child) return { look: 'LIST', style: 'PLAIN', kept: true };
-  return { look: layout === 'AUTO' ? auto : layout, style, kept: false };
+  const same = plainly || child;
+  const given = useContext(DrawnContext);
+  const chosen = useDrawn(same ? 'PLAIN' : style);
+  const { base, tone, big } = same ? chosen : (given ?? chosen);
+  return { look: same ? 'LIST' : layout === 'AUTO' ? auto : layout, base, tone, big, kept: same };
 }
 
-/** El color de cada opción. En «Vivo» no hay verde ni rojo; en «Vivo intenso» sí: ahí el veredicto ocupa toda la pantalla. */
+/** El color de cada opción. En «Vivo» no hay verde ni rojo; en «Vivo intenso» sí: ahí el veredicto ocupa toda la pantalla. En un estilo hecho de valores, `opt-1` a `opt-6` son sus colores. */
 const tones = [
   { badge: 'bg-opt-1', edge: 'border-opt-1 has-checked:ring-opt-1' },
   { badge: 'bg-opt-2', edge: 'border-opt-2 has-checked:ring-opt-2' },
@@ -60,20 +74,37 @@ const tones = [
 ];
 export const solids = ['bg-world-2', 'bg-world-1', 'bg-world-4', 'bg-world-3', 'bg-world-5'];
 /** Las clases de la caja y de la insignia de la opción que va en ese lugar. */
-export function toneOf(style: Style, at: number): { box: string; badge: string } {
-  if (style === 'INTENSE')
+export function toneOf(tone: Tone, at: number): { box: string; badge: string } {
+  if (tone === 'INTENSE')
     return {
       box: `${solids[at % solids.length] ?? ''} text-label border-label/40 font-bold has-checked:ring-label has-checked:border-label has-checked:ring-3`,
       badge: 'bg-label text-label-ink',
     };
   const { badge = '', edge = '' } = tones[at % tones.length] ?? {};
-  return style === 'VIVID'
-    ? { box: `${edge} has-checked:bg-soft has-checked:ring-2`, badge: `${badge} text-on-opt` }
-    : {
+  switch (tone) {
+    case 'SOLID':
+      return {
+        box: `${badge} text-on-opt border-on-opt/60 face-weight has-checked:ring-ink has-checked:border-on-opt has-checked:ring-4`,
+        badge: 'bg-label text-label-ink',
+      };
+    case 'CARD':
+      return {
+        // El marco de la elegida es del color del texto: el de la opción puede perderse sobre el fondo
+        box: `${edge.split(' ')[0] ?? ''} bg-face text-face-ink face-weight has-checked:bg-face-on has-checked:ring-ink has-checked:ring-3`,
+        badge: `${badge} text-on-opt`,
+      };
+    case 'VIVID':
+      return {
+        box: `${edge} has-checked:bg-soft has-checked:ring-2`,
+        badge: `${badge} text-on-opt`,
+      };
+    default:
+      return {
         box: 'border-line has-checked:border-brand-ink has-checked:bg-soft',
         badge:
           'border-muted peer-checked:bg-brand peer-checked:text-on-brand border-2 peer-checked:border-transparent',
       };
+  }
 }
 
 /** Cuántas por fila. Con cuatro, siempre de a dos; y ninguna queda más angosta de lo que se lee. */

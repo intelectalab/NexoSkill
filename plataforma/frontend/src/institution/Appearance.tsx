@@ -41,6 +41,9 @@ export function Appearance(props: {
         <Link to="/institucion" className="text-brand-ink flex min-h-11 items-center font-semibold">
           {t.toDetails}
         </Link>
+        <Link to="/estilos" className="text-brand-ink flex min-h-11 items-center font-semibold">
+          {t.toStyles}
+        </Link>
       </p>
     </section>
   );
@@ -119,9 +122,14 @@ function Brand({
         <>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <PageTitle>{t.title}</PageTitle>
-            <Link to="/crear-sitio" className="text-brand-ink font-semibold">
-              {texts.appearance.wizard}
-            </Link>
+            <span className="flex flex-wrap gap-x-6 gap-y-1">
+              <Link to="/estilos" className="text-brand-ink font-semibold">
+                {t.toStyles}
+              </Link>
+              <Link to="/crear-sitio" className="text-brand-ink font-semibold">
+                {texts.appearance.wizard}
+              </Link>
+            </span>
           </div>
           <p className="text-muted max-w-prose text-lg">{t.detail}</p>
         </>

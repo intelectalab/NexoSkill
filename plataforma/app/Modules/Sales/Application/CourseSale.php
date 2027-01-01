@@ -19,6 +19,26 @@ final readonly class CourseSale implements CourseSales
         return $this->features->sells() ? $this->modules->emptyParts($courseId) : [];
     }
 
+    public function keys(string $courseId): ?array
+    {
+        return $this->modules->keys($courseId);
+    }
+
+    public function adopt(string $courseId, string $sectionId): void
+    {
+        $this->modules->adopt($courseId, $sectionId);
+    }
+
+    public function keep(string $courseId): void
+    {
+        $this->modules->keep($courseId);
+    }
+
+    public function assign(string $courseId, string $sectionId, int $part, bool $free): void
+    {
+        $this->modules->assign($courseId, $sectionId, $part, $free);
+    }
+
     public function inParts(array $courseIds): array
     {
         if ($courseIds === [] || ! $this->features->sells()) {

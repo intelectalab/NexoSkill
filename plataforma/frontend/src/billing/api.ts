@@ -46,6 +46,8 @@ export interface MyPlan {
   features: { key: string; name: string; on: boolean }[];
   next: { on: string; note: string; changes: string[] } | null;
   payments: Payment[];
+  /** Cuántos hay, aunque lleguen los últimos. */
+  payments_total?: number;
   plans: Offered[];
 }
 

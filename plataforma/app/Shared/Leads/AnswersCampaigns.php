@@ -74,7 +74,9 @@ trait AnswersCampaigns
 
     public function phones(): JsonResponse
     {
-        return new JsonResponse(['data' => (new LeadBook($this->side()))->unsurePhones()]);
+        $book = new LeadBook($this->side());
+
+        return new JsonResponse(['data' => $book->unsurePhones(), 'total' => $book->countUnsure()]);
     }
 
     public function confirmPhones(Request $request): JsonResponse

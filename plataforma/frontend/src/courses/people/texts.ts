@@ -62,13 +62,23 @@ export const peopleTexts = {
     title: '¿Cómo paga?',
     label: 'Cómo paga',
     options: {
-      MODULES: 'Cobrar por módulos',
-      PAID: 'Pagado completo',
-      FREE: 'Exonerado',
+      MODULES: 'Nada todavía: se le cobra por módulos',
+      PAID: 'Pagó todo el curso',
+      FREE: 'Exonerado: no se le cobra',
     },
+    /** Hasta dónde pagó, con lo que abre: el 1 es solo el pago inicial. */
+    until: (paid: number, opens: string[]) =>
+      `${paid === 1 ? 'Pagó solo el pago inicial' : `Pagó hasta la cuota ${String(paid - 1)}`}${opens.length === 0 ? '' : ` · ${opens.join(', ')}`}`,
+    receipt: 'Comprobante, opcional',
+    receiptHint: 'Una foto o un PDF. Queda guardado en su orden, en «Ventas y pagos».',
+    receiptReady: 'Comprobante listo.',
+    receiptSending: 'Subiendo el comprobante…',
+    receiptWait: 'Espera a que termine de subir el comprobante.',
     are: {
       MODULES:
         'Se crean sus cuotas. Cada módulo se abre al confirmar su pago, también en efectivo.',
+      UNTIL:
+        'Se abre lo que ya pagó, y ese pago queda registrado hoy. Lo demás lo paga desde adentro.',
       PAID: 'Entra a todo. El pago queda registrado hoy.',
       FREE: 'Entra a todo sin pagar. Queda anotado quién lo decidió.',
     },

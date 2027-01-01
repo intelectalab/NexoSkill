@@ -6,6 +6,7 @@ namespace App\Modules\Reports\Application;
 
 use App\Modules\Assessment\Application\Contracts\CourseResults;
 use App\Modules\Certificates\Application\Contracts\IssuedCertificates;
+use App\Modules\Courses\Application\Contracts\CourseCategories;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Courses\Application\Contracts\CourseStanding;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
@@ -24,7 +25,7 @@ final readonly class CourseInsights
     /** Lo que se responde con preguntas. */
     private const array ASKED = ['QUIZ', 'ACTIVITY'];
 
-    public function __construct(private CourseDirectory $courses, private CourseStanding $standing, private CourseResults $results, private QuestionStats $stats, private StudentDirectory $people, private IssuedCertificates $certificates, private Whose $whose) {}
+    public function __construct(private CourseDirectory $courses, private CourseStanding $standing, private CourseResults $results, private QuestionStats $stats, private StudentDirectory $people, private IssuedCertificates $certificates, private Whose $whose, private CourseCategories $categories) {}
 
     /**
      * @param  Scope  $scope
@@ -105,7 +106,7 @@ final readonly class CourseInsights
     /**
      * Cada curso en una fila, para compararlos. Con fechas, solo quienes se matricularon entonces.
      *
-     * @return array{courses: list<array<string, mixed>>, teachers: array<string, string>, categories: list<string>}
+     * @return array{courses: list<array<string, mixed>>, teachers: array<string, string>, categories: list<string>, areas: list<array{name: string, drawing: string|null, parent: string|null}>}
      */
     public function courses(?string $from, ?string $to): array
     {
@@ -126,7 +127,7 @@ final readonly class CourseInsights
         $teachers = $this->people->describe(array_values(array_unique(array_merge(...array_column($rows, 'teachers'), ...[[]]))));
 
         return ['courses' => $rows, 'teachers' => array_map(fn (array $p): string => trim("{$p['first_name']} {$p['last_name']}"), $teachers),
-            'categories' => array_values(array_unique(array_filter(array_column($rows, 'category'))))];
+            'categories' => array_values(array_unique(array_filter(array_column($rows, 'category')))), 'areas' => $this->categories->shown()];
     }
 
     /**

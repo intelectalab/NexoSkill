@@ -72,7 +72,14 @@ export function Buy({ item, onClose }: { item: Buying; onClose: () => void }) {
               error={form.fields.parts}
               onChange={(e) => setParts(Number(e.target.value))}
             />
-            {parts > 1 && <PlanTable parts={quote?.calendar ?? plan.calendar} total={null} />}
+            {parts > 1 && (
+              <PlanTable
+                parts={quote?.calendar ?? plan.calendar}
+                total={null}
+                by={plan.due_by}
+                advance={plan.may_advance}
+              />
+            )}
             <PlanRules plan={plan} />
           </>
         )}

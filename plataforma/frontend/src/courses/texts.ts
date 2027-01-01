@@ -23,34 +23,46 @@ export const texts = {
       'Archivo',
       'PDF, Word, Excel, presentación o imagen, tal como lo tienes. No pone nota.',
     ],
-    VIDEO: ['Video', 'Con preguntas en el camino. No pone nota.'],
+    VIDEO: ['Video', 'Un video que puede detenerse a preguntar. No pone nota.'],
     AUDIO: ['Audio', 'Una grabación tuya o un archivo, para escuchar. No pone nota.'],
-    LINK: ['Enlace', 'Abre una página de otro sitio. No pone nota.'],
-    TEXT: ['Página', 'Una lectura con títulos, listas y enlaces. No pone nota.'],
+    LINK: ['Enlace', 'Solo abre una página de otro sitio. No pone nota.'],
+    TEXT: ['Página', 'Una sola lectura, que escribes aquí. No pone nota.'],
     FOLDER: ['Carpeta', 'Varios archivos juntos, para ver o descargar. No pone nota.'],
     BOOK: ['Libro', 'Una lectura larga, en capítulos con índice. No pone nota.'],
-    SLIDES: ['Láminas', 'Láminas para mirar, como un libro ilustrado. No pone nota.'],
-    FORUM: ['Foro', 'El grupo pregunta y se responde. Pone nota solo si tú lo pides.'],
+    SLIDES: ['Láminas', 'Láminas que solo se miran, sin responder nada. No pone nota.'],
+    FORUM: ['Foro', 'El grupo conversa: unos responden a otros. Pone nota solo si tú lo pides.'],
     WALL: [
       'Muro para compartir',
-      'Cada uno publica textos, fotos o archivos y todos los ven. No pone nota.',
+      'Cada uno muestra un texto, una foto o un archivo, y todos lo ven. No pone nota.',
     ],
-    CHOICE: ['Elección', 'Una pregunta para votar o formar grupos. No pone nota.'],
+    CHOICE: ['Elección', 'Una sola pregunta, para votar o formar grupos. No pone nota.'],
     SURVEY: ['Encuesta', 'Varias preguntas para saber qué opinan. No pone nota.'],
     GLOSSARY: ['Glosario', 'Palabras del curso; el alumno también aporta. No pone nota.'],
-    LIVE: ['Clase en vivo', 'Por Zoom, Meet o Teams, con su día y su hora. No pone nota.'],
-    GAME: ['Partida en vivo', 'Todo el curso responde a la vez, con reloj y podio. No pone nota.'],
-    ACTIVITY: ['Actividad interactiva', 'Preguntas y juegos para practicar. No pone nota.'],
+    LIVE: [
+      'Clase en vivo',
+      'Una videollamada por Zoom, Meet o Teams, con su día y su hora. No pone nota.',
+    ],
+    GAME: [
+      'Partida en vivo',
+      'Un juego con reloj: todos a la vez en clase, o programada, cada uno cuando puede. No pone nota.',
+    ],
+    ACTIVITY: [
+      'Actividad interactiva',
+      'Preguntas y juegos que eliges tú, para practicar. No pone nota.',
+    ],
     PRACTICE: [
       'Práctica por niveles',
-      'El alumno practica y elige hasta dónde llegar. No pone nota.',
+      'El alumno practica una categoría y elige hasta dónde llegar. No pone nota.',
     ],
     QUIZ: ['Cuestionario', 'Preguntas con tiempo e intentos, que se corrigen solas. Pone nota.'],
     TASK: ['Tarea', 'Entregan un trabajo y tú lo calificas. Pone nota.'],
-    SCORM: ['Paquete SCORM', 'Hecho en un programa de autor. Pone nota solo si tú lo pides.'],
+    SCORM: [
+      'Paquete SCORM',
+      'Un .zip hecho en otro programa, como Storyline. Pone nota si el paquete la manda.',
+    ],
     EXTERNAL: [
       'Herramienta externa',
-      'Un laboratorio o simulador de otra plataforma. Pone nota solo si tú lo pides.',
+      'Un laboratorio o simulador de otra plataforma. Pone nota si la herramienta la manda.',
     ],
     CERTIFICATE: [
       'Certificado',
@@ -98,10 +110,15 @@ export const texts = {
     placeholder: 'Por ejemplo, video o votar',
     often: 'Lo que más usas',
     nothing: 'No hay nada con ese nombre. Prueba con otra palabra.',
+    /** Con qué otras palabras se busca. No se ven. */
+    also: { VIDEO: 'video quiz videoquiz preguntas en el video' } as Partial<
+      Record<ItemType, string>
+    >,
     // La de antes, «Uno de los N tipos», se entendía al revés: parecía uno de N tipos de actividad
-    activity: (n: number) => `Preguntas que eliges de tu banco, de ${String(n)} tipos, sin nota`,
+    activity: (n: number) =>
+      `Preguntas que eliges de tu banco, de ${String(n)} tipos. No pone nota.`,
     games: ['Juegos que enseñan', 'Explorar y decidir'] as string[],
-    gameNote: 'Se arma aquí mismo, sin nota',
+    gameNote: 'Se arma aquí mismo. No pone nota.',
     whenTo: (name: string) => `Cuándo usar ${name}`,
     /**
      * Cuándo conviene cada uno y un ejemplo de verdad. Se abre con el botón de información
@@ -118,7 +135,7 @@ export const texts = {
       AUDIO:
         'Para una grabación: tu explicación, una pronunciación o una entrevista. A diferencia de «Video», no distrae con imagen y pesa mucho menos. Por ejemplo: cómo se pronuncian las veinte palabras de la semana.',
       LINK: 'Para mandar a una página de otro sitio. A diferencia de «Herramienta externa», no guarda nota ni sabe si lo hizo. Por ejemplo: la norma técnica publicada en la web del ministerio.',
-      TEXT: 'Para una lectura que el alumno recorre de arriba abajo, con sus apartados. A diferencia de «Archivo», que descarga un documento, esto se lee dentro del curso y se ve bien en el celular. Por ejemplo: la guía de la primera semana, con lo que hay que leer y las fechas.',
+      TEXT: 'Para una lectura que el alumno recorre de arriba abajo, con sus apartados. A diferencia de «Archivo», que es un documento ya hecho, esto se escribe aquí, se lee dentro del curso y se ve bien en el celular. Por ejemplo: la guía de la primera semana, con lo que hay que leer y las fechas.',
       FOLDER:
         'Para varios archivos que van juntos y se consultan como un paquete. A diferencia de poner un «Archivo» por cada uno, no llena el módulo de filas. Por ejemplo: las diez cotizaciones de muestra del caso práctico.',
       BOOK: 'Para un material largo que el alumno consulta por partes y al que vuelve. A diferencia de «Página», que es una sola lectura, el libro tiene índice y el alumno salta al capítulo que busca. Por ejemplo: el manual del curso, con un capítulo por tema.',
@@ -134,13 +151,13 @@ export const texts = {
       GLOSSARY:
         'Para los términos del curso, y que el alumno también aporte los suyos. A diferencia de ponerlos en una «Página», aquí se buscan por palabra y crecen con el curso. Por ejemplo: el vocabulario técnico que aparece en las normas.',
       LIVE: 'Para una clase por Zoom, Meet o Teams con su fecha, que queda en el calendario del alumno. A diferencia de pegar el enlace en un «Texto», avisa cuándo es y recuerda que se acerca. Por ejemplo: la asesoría de los miércoles antes del examen.',
-      GAME: 'Para jugar todos juntos en clase: tú abres la partida y cada alumno responde en su teléfono. Queda hecha al responder, así que puede ser condición para abrir lo que sigue. A diferencia de «Cuestionario», no pone nota ni se hace a solas. Por ejemplo: diez preguntas para cerrar el módulo 2 antes de pasar al 3.',
+      GAME: 'Un juego de preguntas con reloj, puntos y podio. En clase, tú la abres y todos responden a la vez. Programada, cada alumno la juega solo entre las fechas que pongas. Queda hecha al responder, así que puede ser condición para abrir lo que sigue. A diferencia de «Cuestionario», no pone nota. Por ejemplo: diez preguntas para cerrar el módulo 2 antes de pasar al 3.',
       ACTIVITY:
         'Para que practiquen lo recién visto con preguntas que eliges tú una por una de tu banco, sin que cuenten para la nota. A diferencia de «Práctica por niveles», donde eliges una categoría y el alumno decide hasta dónde llegar; y de «Cuestionario», que lleva tiempo, intentos y nota. Por ejemplo: seis preguntas al terminar la clase de fracciones, sin presión.',
       PRACTICE:
         'Para que cada alumno practique a su ritmo: eliges la categoría y el nivel de partida, y el sistema le sirve preguntas mientras quiera seguir. A diferencia de «Actividad interactiva», donde las preguntas las eliges tú y son las mismas para todos. Por ejemplo: dejar abierta la categoría del examen de admisión para que practiquen en vacaciones.',
-      QUIZ: 'Para evaluar con nota, con su tiempo y sus intentos. A diferencia de «Actividad interactiva» y «Práctica», que son para practicar, esto cuenta para el promedio. Por ejemplo: el examen de la unidad, treinta minutos y un solo intento.',
-      TASK: 'Para que entreguen un archivo y tú lo califiques con comentarios. A diferencia del «Cuestionario», que se corrige solo, aquí lees cada trabajo. Por ejemplo: el informe de laboratorio en PDF, con fecha de cierre.',
+      QUIZ: 'Para evaluar con nota, con su tiempo y sus intentos. A diferencia de «Actividad interactiva» y «Práctica por niveles», que son para practicar, esto cuenta para el promedio. Por ejemplo: el examen de la unidad, treinta minutos y un solo intento.',
+      TASK: 'Para que entreguen un archivo y tú lo califiques, con tu retroalimentación. A diferencia del «Cuestionario», que se corrige solo, aquí lees cada trabajo. Por ejemplo: el informe de laboratorio en PDF, con fecha de cierre.',
       SCORM:
         'Para contenido hecho en un programa de autor como Storyline o iSpring, que trae su propia nota. A diferencia de «Herramienta externa», el paquete vive aquí dentro. Por ejemplo: el módulo de seguridad que ya tenía la empresa.',
       EXTERNAL:
@@ -225,7 +242,12 @@ export const texts = {
   categories: {
     link: 'Categorías',
     title: 'Categorías',
-    detail: 'Agrupan los cursos del catálogo, en este orden.',
+    detail:
+      'Agrupan los cursos del catálogo, en este orden. Una puede ir dentro de otra: «Ciencias › Química». Elegir «Ciencias» al vender o al anunciar incluye también las que tiene dentro.',
+    drag: 'Arrastra para cambiar el orden',
+    parent: 'Va dentro de',
+    noParent: 'Ninguna: es una principal',
+    hasInside: 'Tiene otras dentro: por eso no puede ir dentro de otra.',
     none: 'Todavía no hay ninguna. Escribe la primera aquí abajo.',
     courses: (n: number) =>
       n === 0 ? 'Ningún curso' : n === 1 ? '1 curso' : `${String(n)} cursos`,
@@ -244,11 +266,72 @@ export const texts = {
     drawingHint: 'Sin elegir, sale la imagen de su primer curso.',
     save: 'Guardar',
     removeTitle: (name: string) => `¿Eliminar «${name}»?`,
-    removeDetail: (n: number) =>
-      n === 0
-        ? 'Ningún curso la usa.'
-        : `${n === 1 ? 'Su curso queda' : `Sus ${String(n)} cursos quedan`} sin categoría. No se elimina ningún curso.`,
+    removeDetail: 'Ningún curso la usa.',
     removeAction: 'Eliminar categoría',
+    // Al crear una que se parece a otra
+    alikeLabel: 'Ya hay una parecida',
+    exists: (name: string, n: number) =>
+      `Ya existe «${name}» ${n === 0 ? 'sin cursos' : n === 1 ? 'con 1 curso' : `con ${String(n)} cursos`}.`,
+    wanted: (n: number) => (n === 1 ? '¿Querías esa?' : '¿Querías una de esas?'),
+    use: (name: string) => `Usar «${name}»`,
+    createAnyway: (name: string) => `Crear «${name}» igual`,
+    // Unir
+    merge: 'Unir con otra',
+    mergeTitle: (name: string) => `Unir «${name}» con otra`,
+    mergeInto: '¿Con cuál?',
+    mergePick: 'Elige una categoría',
+    /** Se quiso eliminar una que no está vacía. */
+    mergeFirst: (name: string, courses: number, inside: number) =>
+      `«${name}» tiene ${[
+        courses > 0 && (courses === 1 ? '1 curso' : `${String(courses)} cursos`),
+        inside > 0 &&
+          (inside === 1 ? 'otra categoría dentro' : `otras ${String(inside)} categorías dentro`),
+      ]
+        .filter(Boolean)
+        .join(
+          ' y ',
+        )}, y por eso no se elimina. Únela con otra. O cambia de categoría lo que tiene y después elimínala.`,
+    willMove: (n: number, into: string, total: number) =>
+      n === 0
+        ? 'No tiene cursos que pasar.'
+        : `${n === 1 ? 'Pasa 1 curso' : `Pasan ${String(n)} cursos`} a «${into}», que queda con ${String(total)}.`,
+    willNest: (n: number, into: string) =>
+      n === 1
+        ? `La categoría que tiene dentro pasa a estar en «${into}».`
+        : `Las ${String(n)} categorías que tiene dentro pasan a estar en «${into}».`,
+    /** Lo que apunta a una categoría: «2 planes de venta y 1 anuncio». */
+    uses: (u: Record<string, number>) => {
+      const parts = (
+        [
+          ['plans', '1 plan de venta', 'planes de venta'],
+          ['bundles', '1 paquete', 'paquetes'],
+          ['announcements', '1 anuncio', 'anuncios'],
+          ['popups', '1 aviso emergente', 'avisos emergentes'],
+          ['words', '1 lista de palabras de la IA', 'listas de palabras de la IA'],
+          ['interests', '1 interés de los alumnos', 'intereses de los alumnos'],
+          ['tests', '1 prueba de nivel', 'pruebas de nivel'],
+        ] as const
+      ).flatMap(([key, one, many]) => {
+        const n = u[key] ?? 0;
+        return n === 0 ? [] : [n === 1 ? one : `${String(n)} ${many}`];
+      });
+      const last = parts.pop() ?? '';
+      return parts.length === 0 ? last : `${parts.join(', ')} y ${last}`;
+    },
+    willCarry: (what: string, into: string) =>
+      `También pasa a «${into}» lo que usaba esta categoría: ${what}.`,
+    willSell: (into: string) =>
+      `Lo que vendía esta categoría venderá todos los cursos de «${into}».`,
+    willEnter: (into: string, what: string) =>
+      `Sus cursos se venden también en lo que ya vende «${into}»: ${what}.`,
+    keeps: 'Nadie pierde lo que ya compró ni su acceso.',
+    forever: (name: string) => `«${name}» desaparece. No se puede deshacer.`,
+    mergeAction: 'Sí, unirlas',
+    /** Al ponerla dentro de otra que ya se usa, o al sacarla. */
+    joins: (mother: string, what: string) =>
+      `«${mother}» ya se usa en ${what}: también valdrá para los cursos de esta.`,
+    leaves: (mother: string, what: string) =>
+      `«${mother}» se usa en ${what}: dejará de valer para los cursos de esta.`,
   },
   list: {
     title: 'Cursos',
@@ -271,8 +354,8 @@ export const texts = {
     onWebFirst: 'En la página pública, entre los primeros',
     putOnWeb: 'Mostrar en la página pública',
     takeOffWeb: 'Quitar de la página pública',
-    some: (shown: number, total: number) =>
-      `Se muestran ${String(shown)} de ${String(total)} cursos. Busca el que falta por su nombre o su nombre corto.`,
+    one: 'curso',
+    many: 'cursos',
     template: 'Patrón',
     makeTemplate: 'Convertir en patrón',
     dropTemplate: 'Quitar de los patrones',
@@ -424,7 +507,7 @@ export const texts = {
     fresh: (title: string) => `Un módulo nuevo: «${title}»`,
     detail: 'Se copian con sus ajustes y sus preguntas. No vienen alumnos, entregas ni notas.',
     course: 'Curso',
-    choose: 'Búscalo por su nombre o su nombre corto.',
+    choose: 'Búscalo por su nombre o su código.',
     none: 'Todavía no tienes otro curso de donde traer.',
     empty: 'Ese curso no tiene nada que se pueda traer aquí.',
     whole: (title: string) => `Todo: ${title}`,
@@ -445,11 +528,11 @@ export const texts = {
     kept: (time: string) => `Borrador guardado en este navegador a las ${time}`,
     resumed: 'Seguimos donde lo dejaste.',
     restart: 'Empezar de nuevo',
-    begin: 'Empieza con:',
+    begin: 'Elige una plantilla:',
     /** En un cuestionario no son formas de mostrarlo: fijan intentos, tiempo y corrección. */
-    beginRules: 'Reglas: parte de…',
-    whereToBegin: '¿Por dónde empezar?',
-    template: 'Empieza con una plantilla',
+    beginRules: 'Elige sus reglas:',
+    whereToBegin: 'Elige una plantilla',
+    template: 'Elige una plantilla',
     blank: 'En blanco',
     blankDetail: 'Tú la armas',
     replace: (name: string) => `¿Empezar con «${name}»?`,
@@ -553,17 +636,19 @@ export const texts = {
     settings: 'Ajustes',
     section: 'Módulo',
     visible: 'Visible para los alumnos',
+    visibleHint: 'Es lo mismo que publicar. Sin marcar, los alumnos no lo ven.',
     whoSees: 'Quién lo ve',
     audience: { ALL: 'Todos los del curso', SOME: 'Solo algunas secciones' },
     whichGroups: 'Qué secciones',
     someNote: 'No cuenta para el avance, porque no todos lo ven.',
     required: 'Obligatoria',
+    requiredHint: 'Cuenta para el avance y, si el curso lo da, para el certificado.',
     comments: 'Permitir comentarios',
     completion: 'Se completa',
     passes: 'Al aprobarlo',
     passesVideo: 'Al aprobar sus preguntas',
     sent: 'Al entregarlo, con cualquier nota',
-    minPercent: 'Con qué porcentaje',
+    minPercent: 'Se aprueba con, en %',
     minPercentHint: 'De 1 a 100. Vacío: la nota de aprobar del curso.',
     completions: {
       READ: 'Al llegar al último capítulo',
@@ -587,14 +672,14 @@ export const texts = {
       SCORM: 'Cuando el paquete dice que terminó o aprobó',
       EXTERNAL: 'Cuando la herramienta avisa que terminó. Sin nota, al abrirla',
     } as Partial<Record<ItemType, string>>,
-    opensAt: 'Visible desde (opcional)',
+    opensAt: 'Abre (opcional)',
     opensAtHint: 'Antes de esa fecha se ve el nombre, pero no se abre. Vacío: se abre desde ya.',
     closesAt: 'Cierra (opcional)',
     closesAtHint: 'Después ya no se abre para quien no lo hizo. Vacío: sin plazo.',
-    after: 'Se abre',
-    afterHint: 'Para que vayan en orden. No depende de ninguna fecha.',
-    nothingBefore: 'Siempre',
-    afterItem: (name: string) => `Al terminar «${name}»`,
+    after: 'Qué hay que terminar antes',
+    afterHint: 'Para que vayan en orden. Mientras no lo terminen, esto sigue cerrado.',
+    nothingBefore: 'Nada',
+    afterItem: (name: string) => `«${name}»`,
     view: {
       title: 'Como lo ve el alumno',
       screens: { COMPUTER: 'Computadora', PHONE: 'Celular' },
@@ -789,8 +874,9 @@ export const texts = {
     courseDoneDetail: 'Si da certificado, lo encuentras en «Mis certificados».',
     certificates: 'Ver mis certificados',
     module: { OPEN: 'Abierto', DONE: 'Aprobado' },
-    payModule: 'Pagar',
-    payAndGo: 'Pagar y seguir',
+    /** Lo que además pide el docente para abrir un módulo por pagar. */
+    alsoAsks: ({ also }: Extract<Lock, { reason: 'MODULE' }>): string =>
+      also ? ` ${conditionTexts.also(also)}` : '',
     self: {
       number: (n: number) => `Módulo ${String(n)}`,
       start: 'Empezar',
@@ -803,11 +889,12 @@ export const texts = {
       earn: ({ item, percent }: { item: string; percent: number | null }, sells: boolean) =>
         `Se abre gratis al ${percent ? `aprobar «${item}» con ${String(percent)}\u00a0% o más` : `terminar «${item}»`}${sells ? ', o al comprar el curso' : ''}`,
     },
-    locked: (lock: Lock) => {
+    locked: (lock: Lock): string => {
       if (lock.reason === 'AFTER') return `Primero termina «${lock.item}»`;
       if (lock.reason === 'CONDITIONS') return conditionTexts.opens(lock);
       if (lock.reason === 'TRIAL') return 'Se abre al comprar el curso';
-      if (lock.reason === 'MODULE') return sale.learn[lock.company ? 'company' : 'mine'](lock);
+      if (lock.reason === 'MODULE')
+        return `${sale.learn[lock.company ? 'company' : 'mine'](lock)}${texts.learn.alsoAsks(lock)}`;
       if (lock.reason === 'PREVIOUS')
         return lock.percent
           ? `Se abre al aprobar «${lock.item}» con ${String(lock.percent)}\u00a0% o más`

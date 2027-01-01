@@ -11,12 +11,15 @@ import { Dock, DockContext } from '../ui/Dock';
 import { Notice } from '../ui/Notice';
 import { Tick } from '../ui/Pen';
 import { plain } from '../ui/plain';
-import { RichText, WithFormulas } from '../ui/RichText';
+import { RichText } from '../ui/RichText';
 import type { Board, Played, Prompt, Result, Review } from './api';
 import { ReviewNote } from '../grades/ReviewNote';
 import { kinds } from './kinds';
 import type { AnyKind } from './kinds/define';
+import { Owed } from './media/ClueView';
 import { useFace } from './presentation';
+import { SaidText } from './media/SaidText';
+import { ring } from './sounding';
 import { StageContext } from './stage';
 import { Stem } from './Stem';
 import { texts } from './texts';
@@ -78,8 +81,7 @@ export function Player({
     if (checks > 0) panel.current?.focus();
   }, [checks]);
   const child = useContext(ChildContext);
-  const { kept, style } = useFace();
-  const intense = style === 'INTENSE';
+  const { kept, big: intense } = useFace();
   const read = plain(prompt.case ? `${prompt.case}\n\n${prompt.stem}` : prompt.stem);
   const closed = result !== null && result.state !== 'RETRY';
   // A un niño la pregunta se le lee al llegar, y después cómo le fue
@@ -120,6 +122,8 @@ export function Player({
       const next = await onCheck(view.prepare ? await view.prepare(value, stage) : value);
       setResult(next);
       setChecks((n) => n + 1);
+      if (view.sounds)
+        ring(next.state === 'CORRECT' ? 'won' : 'almost', (prompt as { silent?: true }).silent);
       // La opción descartada ya no se puede volver a enviar
       if (next.state === 'RETRY' && next.discarded.length > 0) setValue(null);
     } catch (e) {
@@ -208,17 +212,13 @@ export function Player({
 const spokenResult = (result: Result) =>
   [
     kidsTexts.answers[result.state],
-    ...result.feedback,
-    ...(result.state === 'RETRY' ? [] : Object.values(result.notes ?? {})),
+    ...result.feedback.map(plain),
+    ...(result.state === 'RETRY' ? [] : Object.values(result.notes ?? {}).map(plain)),
     plain(result.state === 'RETRY' ? (result.hint ?? '') : result.explanation),
   ].join(' ');
 
 function Feedback({ items }: { items: string[] }) {
-  return items.map((text) => (
-    <p key={text}>
-      <WithFormulas text={text} />
-    </p>
-  ));
+  return items.map((text) => <SaidText key={text} text={text} />);
 }
 
 /** No era, y puede volver a probar. */
@@ -303,6 +303,7 @@ export function Closed({
           <RichText text={result.explanation} />
         </div>
       )}
+      {result.owed && <Owed images={result.owed.map((o) => o.image)} />}
     </div>
   );
 }

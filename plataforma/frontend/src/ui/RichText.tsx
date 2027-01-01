@@ -189,8 +189,28 @@ export function EmbedView({ block }: { block: Embed }) {
     case 'audio':
       return (
         <figure className="grid gap-1">
-          <audio controls preload="metadata" src={fileUrl(base, block.id)} className="w-full" />
-          <figcaption className="text-muted">{block.name}</figcaption>
+          <audio
+            controls
+            preload="metadata"
+            aria-label={block.name || undefined}
+            src={fileUrl(base, block.id)}
+            className="w-full"
+          />
+          <figcaption className="text-muted break-words">{block.name}</figcaption>
+        </figure>
+      );
+    case 'movie':
+      return (
+        <figure className="grid gap-1">
+          <video
+            controls
+            playsInline
+            preload="metadata"
+            aria-label={block.name || undefined}
+            src={fileUrl(base, block.id)}
+            className="bg-soft max-h-[75dvh] w-full rounded-xl"
+          />
+          <figcaption className="text-muted break-words">{block.name}</figcaption>
         </figure>
       );
     case 'file':

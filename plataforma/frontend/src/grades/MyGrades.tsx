@@ -9,6 +9,7 @@ import { Ring } from '../ui/Pen';
 import { useLoad } from '../ui/useLoad';
 import { mine, type MyGrades } from './api';
 import { texts } from './texts';
+import { useSay } from '../template';
 
 const t = texts.mine;
 
@@ -74,6 +75,7 @@ export function CourseGrades({ id }: { id: string }) {
 
 /** Su promedio y cada evaluación. La familia lo ve igual que el alumno, sin entrar a la actividad. */
 export function CourseMarks({ shown, theirs = false }: { shown: MyGrades; theirs?: boolean }) {
+  const say = useSay();
   const v = theirs ? { ...t, ...texts.theirs } : t;
   const { needed } = shown;
   return (
@@ -99,7 +101,7 @@ export function CourseMarks({ shown, theirs = false }: { shown: MyGrades; theirs
             <p className="text-muted">{v.pass(shown.pass)}</p>
             {needed.state === 'NEEDS' && needed.grade && <p>{v.needs(needed.grade)}</p>}
             {needed.state === 'SURE' && <p>{v.sure}</p>}
-            {needed.state === 'IMPOSSIBLE' && <p>{v.impossible}</p>}
+            {needed.state === 'IMPOSSIBLE' && <p>{say(v.impossible)}</p>}
           </section>
           <ul className="sheet divide-line divide-y">
             {shown.items.map((item) => (

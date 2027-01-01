@@ -8,14 +8,16 @@ import { Loaded } from '../ui/Loaded';
 import { useLoad } from '../ui/useLoad';
 import { certificates, type Missing } from './api';
 import { texts } from './texts';
+import { useSay } from '../template';
 
 const t = texts.mine;
 
 export function MissingList({ missing }: { missing: Missing[] }) {
+  const say = useSay();
   return (
     <ul className="text-muted grid gap-1">
       {missing.map((m) => (
-        <li key={m.kind}>{texts.missing(m)}</li>
+        <li key={m.kind}>{say(texts.missing(m))}</li>
       ))}
     </ul>
   );

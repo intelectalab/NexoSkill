@@ -70,6 +70,7 @@ export interface PopupOptions {
 }
 export interface PopupList {
   data: OfficePopup[];
+  total?: number;
   /** Cuántos a la vez. 0: sin límite. */
   most: number;
   options: PopupOptions;

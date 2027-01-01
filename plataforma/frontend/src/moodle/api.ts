@@ -1,4 +1,5 @@
 import { request } from '../http';
+import { listed } from '../ui/listed';
 
 export interface Moodle {
   id: string;
@@ -55,8 +56,8 @@ export const moodle = {
   change: (id: string, what: { name?: string; open?: boolean }) =>
     send<Moodle[]>('PUT', `/moodle/${id}`, what),
   scores: (id: string, signal: AbortSignal) =>
-    request<{ data: SentScore[] }>('GET', `/moodle/${id}/scores`, { signal }).then(
-      ({ data }) => data,
+    request<{ data: SentScore[]; total?: number }>('GET', `/moodle/${id}/scores`, { signal }).then(
+      listed,
     ),
   again: (id: string) => send<{ count: number }>('POST', `/moodle/${id}/scores`),
   /** El código con que llegó un alumno. */

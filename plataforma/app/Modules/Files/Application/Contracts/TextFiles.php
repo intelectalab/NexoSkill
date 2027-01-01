@@ -34,9 +34,29 @@ interface TextFiles
     public function bring(string $url): ?string;
 
     /**
+     * Cuánto pesa cada uno, si es de un texto de esta institución y no traía un virus.
+     *
+     * @param  list<string>  $fileIds
+     * @return array<string, int> por su identificador
+     */
+    public function sizes(array $fileIds): array;
+
+    /** @return array{name: string, bytes: string}|null para llevarlo a otro sitio */
+    public function content(string $fileId): ?array;
+
+    /**
+     * Guarda uno que venía dentro de otro archivo.
+     *
+     * @return string su identificador
+     *
+     * @throws ValidationException en el campo «file»
+     */
+    public function keep(string $bytes, string $name): string;
+
+    /**
      * Guarda uno del equipo de NexoSkill, que no es de ninguna institución: para su blog y sus respuestas.
      *
-     * @param  'image'|'file'|'audio'  $kind
+     * @param  'image'|'file'|'audio'|'video'  $kind
      * @return array{id: string, name: string, status: string}
      *
      * @throws ValidationException en el campo «file»

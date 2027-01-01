@@ -100,13 +100,29 @@ export function CourseContent({
   };
   const all = course.sections.flatMap((s) => s.items);
   const { titles, groups: names } = namesIn(course);
-  const asks = (section: Section) =>
-    section.conditions && (
-      <p className="text-muted flex items-center gap-1.5 text-[0.9375rem]">
-        <Lock aria-hidden="true" className="size-4 shrink-0" />
-        {conditionTexts.summary(section.conditions, titles, names)}
-      </p>
+  const asks = (section: Section) => {
+    const key = course.keys?.modules[section.id];
+    const loose = key !== undefined && key.part === null && !key.free;
+    const { line, freeLine, noneLine } = conditionTexts.pay;
+    return (
+      <>
+        {key && (
+          <p
+            className={`flex items-center gap-1.5 text-[0.9375rem] ${loose ? 'text-warn font-semibold' : 'text-muted'}`}
+          >
+            <KeyRound aria-hidden="true" className="size-4 shrink-0" />
+            {key.free ? freeLine : key.part === null ? noneLine : line(key.part)}
+          </p>
+        )}
+        {section.conditions && (
+          <p className="text-muted flex items-center gap-1.5 text-[0.9375rem]">
+            <Lock aria-hidden="true" className="size-4 shrink-0" />
+            {conditionTexts.summary(section.conditions, titles, names)}
+          </p>
+        )}
+      </>
     );
+  };
 
   /** Suelta un elemento antes de `at`, o archivos al final. */
   const drop = (event: DragEvent, section: Section, at: number) => {
@@ -539,7 +555,7 @@ export function CourseContent({
       {(open?.kind === 'delete-section' || open?.kind === 'delete-item') && (
         <Confirm
           title={`${open.kind === 'delete-section' ? t.deleteSection : t.deleteItem}: ${open.title}`}
-          detail={open.kind === 'delete-section' ? t.deleteSectionDetail : t.deleteItemDetail}
+          detail={say(open.kind === 'delete-section' ? t.deleteSectionDetail : t.deleteItemDetail)}
           action={texts.confirm}
           onConfirm={async () =>
             onChange(

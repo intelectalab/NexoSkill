@@ -1,5 +1,7 @@
 import { type TextareaHTMLAttributes, useId } from 'react';
 
+import { useSay } from '../template';
+
 export function TextArea({
   label,
   hint,
@@ -11,12 +13,13 @@ export function TextArea({
   hint?: string | undefined;
   error?: string | undefined;
 }) {
+  const say = useSay();
   const id = useId();
   const described = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ');
   return (
     <div className="grid gap-1">
       <label htmlFor={id} className="font-semibold">
-        {label}
+        {say(label)}
       </label>
       <textarea
         id={id}
@@ -27,7 +30,7 @@ export function TextArea({
       />
       {hint && (
         <p id={`${id}-hint`} className="text-muted">
-          {hint}
+          {say(hint)}
         </p>
       )}
       {error && (

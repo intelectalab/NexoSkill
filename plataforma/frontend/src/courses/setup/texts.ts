@@ -2,7 +2,6 @@ import { plainDay, when } from '../../dates';
 
 export const texts = {
   title: 'Curso nuevo',
-  autosave: 'Se guarda solo. Abre la parte que quieras cambiar.',
   names: {
     basic: 'Lo básico',
     study: 'Cómo se estudia',
@@ -21,26 +20,34 @@ export const texts = {
     create: 'Crear curso',
     needsName: 'Falta el nombre del curso.',
     name: 'Nombre del curso',
-    from: 'Empezar desde',
-    blank: 'Un curso en blanco',
-    /** Todavía no hay ninguno marcado como patrón. */
-    fromAny:
-      'En blanco, si no eliges nada. Para partir de otro curso, búscalo por su nombre o su nombre corto.',
-    searchAll: 'Buscar entre todos los cursos',
-    onlyTemplates: 'Ver solo los cursos patrón',
+    needsCode: 'Falta el código del curso.',
+    from: 'Seleccione plantilla',
+    blank: 'Ninguna · empezar en blanco',
     fromHint:
       'Se copia todo lo armado: módulos, actividades, preguntas propias, reglas, pesos, certificado y precio. No se copian alumnos, entregas ni notas.',
+    templates: 'Plantillas',
+    others: 'Otros cursos',
+    nothing: 'Ningún curso coincide. Prueba con otra palabra o con su código.',
+    some: (shown: number, total: number) =>
+      `Se muestran ${String(shown)} de ${String(total)} cursos. Escribe el nombre o el código para encontrar el tuyo.`,
     starts: 'Empieza (opcional)',
     startsHint: 'Las fechas del curso anterior se corren los mismos días.',
-    first: 'Con el nombre basta. Fechas, precio y lo demás se cambian cuando quieras en «Ajustes».',
+    first:
+      'Con el nombre basta: el código se propone solo. Fechas, precio y lo demás se cambian cuando quieras en «Ajustes».',
   },
   basic: {
-    short: 'Nombre corto (opcional)',
-    shortHint: 'Para distinguirlo de otro igual: MAT-3A.',
+    code: 'Código del curso',
+    codeHint: 'Sirve para buscarlo. Se propone solo y puedes cambiarlo.',
+    codeTaken: 'Otro curso ya usa este código.',
+    useCode: (code: string) => `Usar ${code}`,
+    /** Un curso de antes, que nunca tuvo código. */
+    codeAsk: 'Este curso todavía no tiene código. Te proponemos este; puedes cambiarlo.',
+    useThis: 'Usar este código',
     category: 'Categoría',
     categoryFirst: 'Categoría (opcional)',
     noCategory: 'Sin categoría',
-    newOption: '+ Nueva categoría',
+    newOption: 'Crear categoría',
+    create: (name: string) => `Crear «${name}»`,
     newCategory: 'Nueva categoría',
     toList: 'Volver a la lista',
     difficulty: 'Nivel',
@@ -64,7 +71,7 @@ export const texts = {
     sameLook: 'Como la institución',
     template: 'Es un curso patrón',
     templateHint:
-      'Aparece en «Empezar desde» al crear un curso. Se sigue dictando igual: sus alumnos no notan nada.',
+      'Aparece primero en «Seleccione plantilla» al crear un curso. Se sigue dictando igual: sus alumnos no notan nada.',
   },
   study: {
     modes: {
@@ -143,6 +150,7 @@ export const texts = {
     each: (n: number, each: string) => `${String(n)} cuotas de ${each}`,
     buyer: 'Así lo verá quien compra',
     total: (price: string) => `Total: ${price}`,
+    needsPrice: 'Escribe el precio. Por ejemplo: 120.50.',
     writePrice: 'Escribe el precio para ver cómo queda.',
   },
   entry: {
@@ -165,7 +173,6 @@ export const texts = {
     seenHint: 'Depende de si se vende y de «Se muestra en la página pública».',
   },
   grades: {
-    note: 'Esta parte se guarda con su propio botón.',
     weights: 'Pesos y escala',
     certificate: 'Certificado',
   },

@@ -2,6 +2,9 @@ import { ScanSearch, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 
 import { Field } from '../../ui/Field';
+import { type Media, nameOf } from '../media/clue';
+import { ClueField, mediaErrorOf } from '../media/ClueField';
+import { ClueView } from '../media/ClueView';
 import { texts } from '../texts';
 import { define, removeAt, replaceAt } from './define';
 import { Rows } from './rows';
@@ -12,12 +15,13 @@ const t = texts.soup;
 interface Word {
   word: string;
   clue: string;
+  media?: Media;
 }
 /** Fila y columna donde empieza, y donde termina. */
 type Line = [number, number, number, number];
 interface Prompt {
   grid: string[];
-  clues: { id: string; text: string; length: number; shown: boolean }[];
+  clues: { id: string; text: string; length: number; shown: boolean; media?: Media }[];
 }
 const blank: Word = { word: '', clue: '' };
 
@@ -181,23 +185,26 @@ export const wordSearch = define<
     >
       {(i) => {
         const row = value.words[i] ?? blank;
-        const set = (change: Partial<Word>) =>
-          onChange({ words: replaceAt(value.words, i, { ...row, ...change }) });
+        const set = (next: Word) => onChange({ words: replaceAt(value.words, i, next) });
         return (
           <div className="grid gap-3 sm:grid-cols-[2fr_3fr]">
             <Field
               label={t.word(i + 1)}
               value={row.word}
               maxLength={20}
-              onChange={(e) => set({ word: e.target.value })}
+              onChange={(e) => set({ ...row, word: e.target.value })}
               error={errors[`words.${String(i)}.word`]}
             />
-            <Field
+            <ClueField
               label={t.clue(i + 1)}
-              value={row.clue}
+              value={{ text: row.clue, media: row.media }}
+              answer={row.word}
               maxLength={200}
-              onChange={(e) => set({ clue: e.target.value })}
+              onChange={({ text, media }) =>
+                set({ word: row.word, clue: text, ...(media && { media }) })
+              }
               error={errors[`words.${String(i)}.clue`]}
+              mediaError={mediaErrorOf(errors, `words.${String(i)}.media`)}
             />
           </div>
         );
@@ -211,13 +218,14 @@ export const wordSearch = define<
       <div className="grid gap-5">
         <div>
           <p className="font-semibold">{t.find}</p>
-          <ul className="list-disc pl-6">
-            {prompt.clues.map((c) => (
+          <ul className={`list-disc pl-6 ${prompt.clues.some((c) => c.media) ? 'grid gap-3' : ''}`}>
+            {prompt.clues.map((c, i) => (
               <li key={c.id}>
-                {c.text}
-                {!c.shown && (
-                  <span className="text-muted"> ({texts.crossword.letters(c.length)})</span>
-                )}
+                <ClueView clue={c} label={nameOf(c, i)}>
+                  {!c.shown && (
+                    <span className="text-muted"> ({texts.crossword.letters(c.length)})</span>
+                  )}
+                </ClueView>
               </li>
             ))}
           </ul>

@@ -1,3 +1,4 @@
+import { useSay } from '../template';
 import { ClipboardCheck, Download, Gamepad2, Lock } from 'lucide-react';
 import { useId, useState } from 'react';
 
@@ -32,6 +33,7 @@ export function KindCards({
   games?: boolean;
   onCreate: (kind: string) => void;
 }) {
+  const say = useSay();
   const [open, setOpen] = useState<{
     input: QuestionInput;
     prompt: Prompt;
@@ -129,7 +131,7 @@ export function KindCards({
                           />
                           {kind.name}
                         </p>
-                        <p className="text-muted text-[0.9375rem]">{kind.detail}</p>
+                        <p className="text-muted text-[0.9375rem]">{say(kind.detail)}</p>
                       </div>
                       {why === null ? (
                         <p

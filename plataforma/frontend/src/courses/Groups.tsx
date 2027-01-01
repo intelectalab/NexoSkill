@@ -16,12 +16,14 @@ import { type AddResult, type Group, groups, type Person } from './api';
 import { useByHand, usePaying } from './people/ByHand';
 import { PersonPicker } from './PersonPicker';
 import { texts } from './texts';
+import { useSay } from '../template';
 
 const t = texts.groups;
 
 type Open = { kind: 'name'; group: Group | null } | { kind: 'members' | 'delete'; group: Group };
 
 export function Groups() {
+  const say = useSay();
   const [list, setList] = useState<Group[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<Open | null>(null);
@@ -57,7 +59,7 @@ export function Groups() {
             >
               <div className="min-w-0">
                 <h2 className="text-xl font-bold break-words">{g.name}</h2>
-                <p className="text-muted">{t.members(g.members)}</p>
+                <p className="text-muted">{say(t.members(g.members))}</p>
               </div>
               <p className="text-muted break-words">
                 {g.courses.length === 0
@@ -66,7 +68,7 @@ export function Groups() {
               </p>
               <div className="flex flex-wrap items-center gap-1">
                 <Button look="plain" onClick={() => setOpen({ kind: 'members', group: g })}>
-                  <Users aria-hidden="true" className="-ml-1 inline size-5" /> {t.manage}
+                  <Users aria-hidden="true" className="-ml-1 inline size-5" /> {say(t.manage)}
                 </Button>
                 <button
                   type="button"
@@ -103,7 +105,7 @@ export function Groups() {
       {open?.kind === 'delete' && (
         <Confirm
           title={`${t.delete}: ${open.group.name}`}
-          detail={t.deleteDetail}
+          detail={say(t.deleteDetail)}
           action={texts.confirm}
           onConfirm={async () => {
             await groups.remove(open.group.id);
@@ -163,6 +165,7 @@ function GroupName({
 }
 
 function Members({ group, onClose }: { group: Group; onClose: () => void }) {
+  const say = useSay();
   const [members, setMembers] = useState<Person[] | null>(null);
   const [list, setList] = useState('');
   const [result, setResult] = useState<AddResult | null>(null);
@@ -235,11 +238,11 @@ function Members({ group, onClose }: { group: Group; onClose: () => void }) {
           </Button>
         </form>
         <p role="status" className={result ? 'text-ok font-semibold' : 'sr-only'}>
-          {result && texts.people.added(result.added)}
+          {result && say(texts.people.added(result.added))}
         </p>
         {result && result.unknown.length > 0 && (
           <p className="bg-warn-soft text-warn rounded-xl p-3 break-all">
-            {texts.people.unknown} {result.unknown.join(', ')}
+            {say(texts.people.unknown)} {result.unknown.join(', ')}
           </p>
         )}
         {members === null ? (

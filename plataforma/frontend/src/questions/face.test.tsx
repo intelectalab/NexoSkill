@@ -127,13 +127,13 @@ it('avisa si la maqueta no le cabe, y aun así la deja', async () => {
     );
   }
   render(<Form />);
-  expect(calls).toHaveLength(0);
-  const layout = screen.getByLabelText('Cómo se ven las opciones');
-  await userEvent.selectOptions(layout, 'En columnas');
+  const asked = () => calls.filter((c) => c.key.startsWith('POST'));
+  expect(asked()).toHaveLength(0);
+  await userEvent.click(screen.getByRole('radio', { name: 'En columnas' }));
   await screen.findByText(/^1 pregunta tiene opciones largas/);
-  expect(layout).toHaveValue('GRID');
-  expect(calls[0]?.body).toEqual({ question_ids: ['q1'] });
-  await userEvent.selectOptions(layout, 'En lista');
+  expect(screen.getByRole('radio', { name: 'En columnas' })).toBeChecked();
+  expect(asked()[0]?.body).toEqual({ question_ids: ['q1'] });
+  await userEvent.click(screen.getByRole('radio', { name: 'En lista' }));
   expect(screen.queryByText(/opciones largas/)).toBeNull();
 });
 
@@ -158,7 +158,7 @@ it('«Así la ve el alumno» compara estilos, y el aspecto solo si se usa más d
   look({ style: 'VIVID' });
   const style = screen.getByLabelText('Estilo');
   expect(style).toHaveValue('VIVID');
-  await waitFor(() => expect(calls).toHaveLength(1));
+  await waitFor(() => expect(calls.map((c) => c.key)).toContain('GET /course-looks'));
   expect(screen.queryByLabelText('Aspecto')).toBeNull();
   await userEvent.selectOptions(style, 'Vivo intenso');
   expect(document.querySelector('[data-face="INTENSE"]')).not.toBeNull();

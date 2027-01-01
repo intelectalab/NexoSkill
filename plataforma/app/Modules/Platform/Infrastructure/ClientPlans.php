@@ -32,6 +32,7 @@ final readonly class ClientPlans
             'plan' => $s === null ? null : self::shown($s),
             'usage' => array_map(fn (stdClass $u): array => (array) $u, $this->db()->select("select k.key, app.plan_used(?, k.key) as used, app.plan_cap(?, k.key) as \"limit\" from unnest(array['STUDENTS','TEACHERS','COURSES','QUESTIONS','STORAGE_MB','EXAM_AT_ONCE']) with ordinality as k(key, n) order by k.n", [$tenant, $tenant])),
             'overrides' => $this->db()->table('tenant_limit_overrides as o')->join('platform_admins as a', 'a.id', '=', 'o.created_by')->where('o.tenant_id', $tenant)->orderBy('o.created_at')->get(['o.id', 'o.key', 'o.value', 'o.until', 'o.reason', 'a.full_name as by'])->all(),
+            'payments_total' => $this->payments()->where('p.tenant_id', $tenant)->count(),
             'payments' => $this->payments()->where('p.tenant_id', $tenant)->limit(100)->get()->map(self::payment(...))->all(),
         ];
     }
@@ -175,6 +176,7 @@ final readonly class ClientPlans
             'monthly' => round($monthly, 2), 'yearly' => round($monthly * 12, 2), 'per_client' => $paying === [] ? null : round($monthly / count($paying), 2),
             'overdue' => round(array_sum(array_map(fn (array $c): float => $c['plan']['price'], $overdue)), 2),
             'late' => $overdue,
+            'payments_total' => $this->payments()->count(),
             'payments' => $this->payments()->limit(500)->get()->map(self::payment(...))->all(),
         ];
     }

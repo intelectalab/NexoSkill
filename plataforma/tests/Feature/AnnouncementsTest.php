@@ -139,7 +139,8 @@ it('el de una categoría llega solo a quien lleva algo de ella, en la lista, la 
     ($this->as)('admin');
     $this->school->call('DELETE', "/course-categories/$science")->assertJsonPath('errors.name.0', 'Hay anuncios dirigidos a esta categoría. Elimínalos primero en «Anuncios».');
     $this->school->call('DELETE', "/announcements/$id")->assertSuccessful();
-    $this->school->call('DELETE', "/course-categories/$science")->assertOk();
+    // Ni mientras tenga cursos
+    $this->school->call('DELETE', "/course-categories/$science")->assertJsonValidationErrorFor('name');
 });
 
 it('el botón lleva a una pantalla o a una página segura, y a nada más', function (): void {

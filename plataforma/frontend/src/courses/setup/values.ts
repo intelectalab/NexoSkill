@@ -90,26 +90,28 @@ const numbers = ['hours', 'access_days', 'after_days', 'seats', 'modules'];
 /** Lo que cambió, como lo espera el servidor: lo vacío viaja como nada. */
 export const toInput = (change: Partial<Values>): SetupInput =>
   Object.fromEntries(
-    Object.entries(change).map(([name, value]) => [
-      name,
-      name === 'title'
-        ? value
-        : name === 'gates'
-          ? Object.fromEntries(
-              Object.entries(value as Values['gates']).map(([id, gate]) => [
-                id,
-                {
-                  with: gate.with || null,
-                  percent: gate.percent === '' ? PASS : Number(gate.percent),
-                },
-              ]),
-            )
-          : value === ''
-            ? null
-            : numbers.includes(name)
-              ? Number(value)
-              : value,
-    ]),
+    Object.entries(change)
+      .filter(([name, value]) => name !== 'modules' || value !== '')
+      .map(([name, value]) => [
+        name,
+        name === 'title'
+          ? value
+          : name === 'gates'
+            ? Object.fromEntries(
+                Object.entries(value as Values['gates']).map(([id, gate]) => [
+                  id,
+                  {
+                    with: gate.with || null,
+                    percent: gate.percent === '' ? PASS : Number(gate.percent),
+                  },
+                ]),
+              )
+            : value === ''
+              ? null
+              : numbers.includes(name)
+                ? Number(value)
+                : value,
+      ]),
   );
 
 /** Lo que recibe cada paso. */

@@ -27,6 +27,7 @@ import {
 } from './api';
 import { available, blankArea } from './templates';
 import { texts } from './texts';
+import { useSay } from '../template';
 
 const t = texts.form;
 const MOST_AREAS = 12;
@@ -51,6 +52,7 @@ export function MockForm({
   onSaved: (next: Managed) => void;
   onClose: () => void;
 }) {
+  const say = useSay();
   const [draft, setDraft] = useState<MockDraft>(start);
   // Cada área conserva su lugar en pantalla aunque se quite otra
   const [keys, setKeys] = useState(() => start.areas.map((_, i) => i));
@@ -88,7 +90,7 @@ export function MockForm({
           <section className="grid gap-4">
             <div>
               <h2 className="text-2xl font-bold">{t.areas}</h2>
-              <p className="text-muted">{t.areasAbout}</p>
+              <p className="text-muted">{say(t.areasAbout)}</p>
             </div>
             {e.areas && <Notice>{e.areas}</Notice>}
             {draft.areas.map((area, i) => (
@@ -216,7 +218,7 @@ export function MockForm({
                 checked={draft.show_rank}
                 onChange={(x) => set({ show_rank: x.target.checked })}
               >
-                {t.rank}
+                {say(t.rank)}
               </Check>
             </More>
           </section>

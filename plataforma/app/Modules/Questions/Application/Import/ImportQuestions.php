@@ -11,12 +11,14 @@ use App\Modules\Questions\Application\ProveWritten;
 use App\Modules\Questions\Application\QuestionAudio;
 use App\Modules\Questions\Application\QuestionImages;
 use App\Modules\Questions\Application\QuestionStore;
+use App\Modules\Questions\Application\SaidMedia;
 use App\Modules\Questions\Domain\Formula;
 use App\Modules\Questions\Domain\FormulaText;
 use App\Modules\Questions\Domain\KindCatalog;
 use App\Modules\Questions\Domain\Variants;
 use App\Shared\Files\UnreadableFile;
 use App\Shared\Tenancy\TenantContext;
+use App\Shared\Text\Marks;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -37,10 +39,13 @@ final readonly class ImportQuestions
     /** Por archivo: más no terminan en lo que dura una petición. */
     public const int MAX = 500;
 
+    /** Una pista sin texto, en un renglón. */
+    private const string MEDIA = 'Imagen, audio o video';
+
     /** Cuántas se muestran como las verá el alumno. */
     private const int PREVIEWS = 30;
 
-    public function __construct(private Banks $banks, private QuestionStore $questions, private QuestionImages $images, private QuestionAudio $audios, private Judge $judge, private TenantContext $context, private CurrentPerson $person) {}
+    public function __construct(private Banks $banks, private QuestionStore $questions, private QuestionImages $images, private QuestionAudio $audios, private Judge $judge, private TenantContext $context, private CurrentPerson $person, private SaidMedia $said) {}
 
     /**
      * @return list<Found>
@@ -127,7 +132,7 @@ final readonly class ImportQuestions
                 if (mb_strlen($title) > 150) {
                     throw new NotConverted('El nombre de la categoría admite hasta 150 letras.');
                 }
-                $data = self::arranged($one, $wanted);
+                [$data, $lost] = $this->said->without(self::arranged($one, $wanted), array_keys($one->said));
                 $version = $this->questions->compose($data, $one->number, explained: false)['version'];
                 if ($one->native) {
                     // Escrito a mano puede traer de más o de menos: de aquí en adelante vale como lo entendió su tipo
@@ -170,8 +175,11 @@ final readonly class ImportQuestions
                     $notes[] = 'Una imagen no traía descripción. Escríbela en la biblioteca: la oye quien no puede verla.';
                 }
             }
-            if ($one->audio !== null) {
-                $notes[] = 'Trae un audio: queda en borrador mientras se revisa. Publícala después.';
+            if ($one->audio !== null || $one->clips !== []) {
+                $notes[] = $one->audio === null && array_all($one->clips, fn (array $c): bool => $c['video']) ? 'Trae un video: queda en borrador mientras se revisa. Publícala después.' : 'Trae un audio: queda en borrador mientras se revisa. Publícala después.';
+            }
+            if ($lost) {
+                $notes[] = 'Una retroalimentación llevaba un audio, un video o una imagen de otra institución, que no viene en el archivo. Agrégalo otra vez.';
             }
             $topicId = $wanted->topicId;
             if ($topicId === null) {
@@ -204,12 +212,20 @@ final readonly class ImportQuestions
                 if ($one->audio !== null) {
                     $real[$one->audio['id']] = ['id' => $sounds[hash('sha256', $one->audio['bytes'])] ??= $this->audio($one->audio)];
                 }
+                foreach ($one->clips as $id => $clip) {
+                    $real[$id] = ['id' => $sounds[hash('sha256', $clip['bytes'].($clip['video'] ? 'video' : ''))] ??= $this->audio($clip, $clip['video'])];
+                }
                 $data['content'] = self::settled($data['content'], $real);
+                if ($one->said !== []) {
+                    $here = array_map(fn (array $f): string => $sounds[hash('sha256', 'said'.$f['bytes'])] ??= $this->said->keep($f['bytes'], $f['name']), $one->said);
+                    /** @var Data $data */
+                    $data = SaidMedia::each($data, fn (string $text): string => strtr($text, $here));
+                }
                 $saved = $this->questions->save($bankId, $replaces ? $before['id'] : null, [...$data, 'figures' => $figures, 'topic_id' => $topicId, 'level' => $one->level ?? $wanted->level], explained: false);
                 $replaces || DB::table('questions')->where('id', $saved)->update(['import_id' => $importId]);
                 $done[] = $saved;
                 // Una fórmula de la IA se revisa otra vez antes de que la vea un alumno
-                if ($wanted->byAi ? ! in_array($data['kind'], ProveWritten::KINDS, true) : $wanted->publish && $one->audio === null) {
+                if ($wanted->byAi ? ! in_array($data['kind'], ProveWritten::KINDS, true) : $wanted->publish && $one->audio === null && $one->clips === []) {
                     $live[] = $saved;
                 }
                 if ($wanted->byAi) {
@@ -299,7 +315,7 @@ final readonly class ImportQuestions
     {
         foreach ($content as $key => $value) {
             if (is_array($value)) {
-                $content[$key] = ($key === 'image' || $key === 'audio') && isset($value['id'], $real[$value['id']]) ? [...$value, ...$real[$value['id']]] : self::settled($value, $real);
+                $content[$key] = in_array($key, ['image', 'audio', 'video'], true) && isset($value['id'], $real[$value['id']]) ? [...$value, ...$real[$value['id']]] : self::settled($value, $real);
             }
         }
 
@@ -320,9 +336,11 @@ final readonly class ImportQuestions
             if (is_array($value)) {
                 $content[$key] = match (true) {
                     $key === 'image' && is_string($value['id'] ?? null) => 'imagen: '.($alts[$value['id']] ?? ''),
-                    $key === 'audio' && is_string($value['id'] ?? null) => 'audio: '.($value['name'] ?? ''),
+                    ($key === 'audio' || $key === 'video') && is_string($value['id'] ?? null) => "$key: ".($value['name'] ?? ''),
                     default => self::described($value, $alts),
                 };
+            } elseif (is_string($value) && Marks::files($value) !== []) {
+                $content[$key] = strtr($value, array_fill_keys(Marks::files($value), ''));
             }
         }
 
@@ -330,12 +348,12 @@ final readonly class ImportQuestions
     }
 
     /** @param array{id: string, name: string, bytes: string} $audio */
-    private function audio(array $audio): string
+    private function audio(array $audio, bool $video = false): string
     {
         try {
-            return $this->audios->addFrom($audio['bytes'], $audio['name']);
+            return $this->audios->addFrom($audio['bytes'], $audio['name'], $video);
         } catch (ValidationException $e) {
-            throw ValidationException::withMessages(['file' => "El audio «{$audio['name']}» no se puede guardar. ".collect($e->errors())->flatten()->first()]);
+            throw ValidationException::withMessages(['file' => ($video ? 'El video' : 'El audio')." «{$audio['name']}» no se puede guardar. ".collect($e->errors())->flatten()->first()]);
         }
     }
 
@@ -415,14 +433,15 @@ final readonly class ImportQuestions
             'interval' => [$line((($content['with_low'] ?? false) ? '[' : '(')."{$content['low']}, {$content['high']}".(($content['with_high'] ?? false) ? ']' : ')'), true)],
             'matrix' => array_map(fn (array $row): array => $line(implode(' , ', $row), true), $content['operation'] === 'own' ? $content['result'] : []),
             'multi_stage' => array_map(fn (array $s): array => $line("{$s['text']} → {$s['formula']}", true), $content['stages']),
-            'match' => array_map(fn (array $p): array => [...$line($p['left']), 'to' => $p['right']], $content['pairs']),
-            'order' => array_map(fn (string $text): array => $line($text), $content['items']),
+            'match' => array_map(fn (array $p): array => [...$line($p['left'] ?: self::MEDIA), 'to' => $p['right'] ?: self::MEDIA], $content['pairs']),
+            'order' => array_map(fn (string|array $item): array => $line((is_array($item) ? $item['text'] : $item) ?: self::MEDIA), $content['items']),
             'drag_words' => [$line($content['text'])],
             'split_quantity' => [$line(trim("{$content['formula']} {$content['unit']}"), true)],
             'time_function' => [$line("Empieza en {$content['start']} y llega a {$content['end']}, con constante de tiempo {$content['tau']} s", true)],
             'satisfies' => [...array_map(fn (string $text): array => $line($text), [$content['equation'], ...$content['conditions']]), $line($content['expected'], true)],
             'tangent' => [$line("Pendiente {$content['slope']} en {$content['curve']}", true)],
-            'crossword' => array_map(fn (array $w): array => [...$line($w['clue']), 'to' => $w['answer']], $content['words']),
+            'crossword' => array_map(fn (array $w): array => [...$line($w['clue'] ?: self::MEDIA), 'to' => $w['answer']], $content['words']),
+            'word_wheel' => array_map(fn (array $w): array => [...$line($w['clue'] ?: self::MEDIA), 'to' => $w['word']], $content['words']),
             'memory_pairs' => array_map(fn (array $p): array => [...$line($p['a'] ?: 'Imagen'), 'to' => $p['b'] ?: 'Imagen'], $content['pairs']),
             'recall_cards' => array_map(fn (array $c): array => [...$line($c['front'] ?: 'Imagen'), 'to' => $c['back'] ?: 'Imagen'], $content['cards']),
             'timeline' => array_map(fn (array $e): array => [...$line($e['text']), 'to' => (string) $e['year']], $content['events']),
@@ -436,7 +455,7 @@ final readonly class ImportQuestions
             default => [],
         };
 
-        return ['stem' => $data['kind'] === 'tf' && ! self::isSeries($data) ? (string) $content['statements'][0]['text'] : $data['stem'], 'case' => $data['case'] ?? '', 'explanation' => $data['explanation'], 'lines' => $lines];
+        return ['stem' => $data['kind'] === 'tf' && ! self::isSeries($data) ? (string) $content['statements'][0]['text'] : $data['stem'], 'case' => $data['case'] ?? '', 'explanation' => Marks::named($data['explanation']), 'lines' => $lines];
     }
 
     /** @return array{array<string, string>, array<string, string>} por su camino y por su nombre, sin tildes ni mayúsculas */

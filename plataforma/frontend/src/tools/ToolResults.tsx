@@ -22,7 +22,7 @@ export function ToolResults({ courseId, itemId }: { courseId: string; itemId: st
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
       {look.message && <Notice>{look.message}</Notice>}
       <Button look="plain" className="justify-self-start" disabled={look.busy} onClick={look.run}>
-        {t.look}
+        {say(t.look)}
       </Button>
       <Loaded value={people} error={error}>
         {(list) =>

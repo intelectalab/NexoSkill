@@ -484,7 +484,7 @@ final class QuestionWord
         });
         if ($lost) {
             // Una opción que era solo un dibujo quedaría vacía o igual a otra
-            return $f->with(['before' => $before, 'name' => $name, 'data' => null, 'error' => 'Una opción o la explicación lleva una imagen, que no se trae ahí. Escríbela con texto o crea la pregunta en la plataforma.']);
+            return $f->with(['before' => $before, 'name' => $name, 'data' => null, 'error' => 'Una opción o la retroalimentación lleva una imagen, que no se trae ahí. Escríbela con texto o crea la pregunta en la plataforma.']);
         }
 
         return $f->with(['before' => $before, 'name' => $name, 'data' => $data, 'notes' => array_values(array_unique($notes)), 'kept' => array_values(array_unique($kept)), 'pictures' => $pictures]);

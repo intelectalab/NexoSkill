@@ -21,22 +21,26 @@ use stdClass;
  */
 final readonly class Conversations
 {
+    /** Mensajes de una conversación que llegan cada vez. */
     private const int SHOWN = 100;
 
     public function __construct(private TenantContext $context, private CurrentPerson $person, private Guardianship $family, private CourseDirectory $courses, private StudentDirectory $people) {}
 
-    /** @return list<array<string, mixed>> la más reciente primero */
-    public function list(): array
+    /** @return array{data: list<array<string, mixed>>, total: int} la más reciente primero */
+    public function list(int $page = 1, int $size = 100): array
     {
-        $rows = DB::table('family_threads')->orderByDesc('last_at')->limit(self::SHOWN)->get();
+        $rows = DB::table('family_threads')->orderByDesc('last_at')->orderBy('id')->forPage($page, $size)->get();
         $last = DB::table('family_messages')->whereIn('thread_id', $rows->pluck('id')->all())->selectRaw('distinct on (thread_id) thread_id, author_id, body')->orderBy('thread_id')->orderByDesc('created_at')->get()->keyBy('thread_id');
         $names = $this->names($rows->all());
 
-        return array_values($rows->map(fn (stdClass $t): array => [...$this->shown($t, $names), 'last' => Str::limit(Marks::plain($last[$t->id]->body ?? ''), 90), 'last_mine' => ($last[$t->id]->author_id ?? null) === $this->person->id()])->all());
+        return ['total' => DB::table('family_threads')->count(), 'data' => array_values($rows->map(fn (stdClass $t): array => [...$this->shown($t, $names), 'last' => Str::limit(Marks::plain($last[$t->id]->body ?? ''), 90), 'last_mine' => ($last[$t->id]->author_id ?? null) === $this->person->id()])->all())];
     }
 
-    /** @return array<string, mixed> con sus últimos mensajes, que quedan leídos */
-    public function open(string $threadId): array
+    /**
+     * @param  int  $times  cuántas veces se pidió ver los anteriores, contando la primera
+     * @return array<string, mixed> con sus últimos mensajes, que quedan leídos, y cuántos hay en total
+     */
+    public function open(string $threadId, int $times = 1): array
     {
         $thread = DB::table('family_threads')->where('id', $threadId)->first() ?? abort(404);
         $mine = $this->isFamily() ? 'guardian_unread' : 'staff_unread';
@@ -44,12 +48,13 @@ final readonly class Conversations
             DB::table('family_threads')->where('id', $threadId)->update([$mine => 0]);
             $thread->$mine = 0;
         }
-        $messages = DB::table('family_messages')->where('thread_id', $threadId)->orderByDesc('created_at')->limit(self::SHOWN)->get()->reverse();
+        $messages = DB::table('family_messages')->where('thread_id', $threadId)->orderByDesc('created_at')->limit(self::SHOWN * $times)->get()->reverse();
         /** @var list<string> $authors */
         $authors = $messages->pluck('author_id')->unique()->values()->all();
         $who = $this->describe($authors);
 
         return [...$this->shown($thread, $this->names([$thread])), 'can_write' => $this->mayWrite($thread->student_id, $thread->guardian_id, $thread->staff_id),
+            'total' => DB::table('family_messages')->where('thread_id', $threadId)->count(),
             'messages' => array_values($messages->map(fn (stdClass $m): array => ['id' => $m->id, 'mine' => $m->author_id === $this->person->id(), 'author' => $who[$m->author_id] ?? '', 'body' => $m->body, 'at' => $m->created_at])->all())];
     }
 

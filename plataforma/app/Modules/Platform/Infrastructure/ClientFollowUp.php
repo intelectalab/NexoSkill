@@ -72,9 +72,9 @@ final readonly class ClientFollowUp
             'administrators' => $this->administrators($client),
             'contacts' => $this->db()->table('platform_clients_contacts')->where('client_id', $client)->orderBy('name')->get(['id', 'name', 'job', 'email', 'phone'])->all(),
             'tasks' => $this->db()->table('platform_clients_tasks')->where('client_id', $client)->where(fn ($q) => $q->whereNull('done_at')->orWhere('done_at', '>', now()->subDays(30)))
-                ->orderByRaw('done_at is not null')->orderBy('due_on')->orderByRaw('due_time nulls last')->limit(100)->get()->map(self::task(...))->all(),
+                ->orderByRaw('done_at is not null')->orderBy('due_on')->orderByRaw('due_time nulls last')->get()->map(self::task(...))->all(),
             'support' => $me->may('support') ? $this->tickets($client, $me) : null,
-            'notes' => $this->db()->table('platform_clients_notes')->where('client_id', $client)->orderByDesc('created_at')->limit(200)->get(['id', 'kind', 'body', 'author', 'created_at as at'])->all(),
+            'notes' => $this->db()->table('platform_clients_notes')->where('client_id', $client)->orderByDesc('created_at')->get(['id', 'kind', 'body', 'author', 'created_at as at'])->all(),
         ];
     }
 
@@ -91,7 +91,7 @@ final readonly class ClientFollowUp
         $leads = $this->db()->table('platform_leads_tasks as k')->join('platform_leads as l', 'l.id', '=', 'k.lead_id')->join('platform_leads_stages as s', 's.id', '=', 'l.stage_id')->whereNotIn('s.kind', ['WON', 'LOST'])->where($recent)
             ->selectRaw("k.id, k.title, k.due_on, k.due_time, k.done_at, 'LEAD' as whose, l.id as of_id, coalesce(l.interest, l.name) as of_name");
 
-        return array_values($this->db()->query()->fromSub($clients->unionAll($leads), 'k')->orderByRaw('k.done_at desc nulls first')->orderBy('k.due_on')->orderByRaw('k.due_time nulls last')->orderBy('k.id')->limit(500)->get()
+        return array_values($this->db()->query()->fromSub($clients->unionAll($leads), 'k')->orderByRaw('k.done_at desc nulls first')->orderBy('k.due_on')->orderByRaw('k.due_time nulls last')->orderBy('k.id')->get()
             ->map(fn (stdClass $k): array => [...self::task($k), 'whose' => $k->whose, 'of' => ['id' => $k->of_id, 'name' => $k->of_name]])->all());
     }
 

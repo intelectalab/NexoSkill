@@ -19,6 +19,7 @@ import { useSubmit } from '../ui/useSubmit';
 import { Figures } from './Clients';
 import { type CreditDesk, creditsApi, type PackInput, type Purchase } from './creditsApi';
 import { creditTexts as t } from './creditTexts';
+import { Cut } from '../ui/Cut';
 
 const MOST_PACKS = 5;
 const price = (n: number) => soles(n.toFixed(2));
@@ -137,6 +138,7 @@ export function Credits({ sets, charges }: { sets: boolean; charges: boolean }) 
               <section className="grid gap-2">
                 <h2 className="text-2xl font-bold">{t.sales}</h2>
                 {closed.length === 0 && <p className="text-muted">{t.noSales}</p>}
+                <Cut shown={now.purchases.length} total={now.purchases_total} last />
                 <ul className="sheet divide-line divide-y empty:hidden">
                   {closed.map((p) => (
                     <li key={p.id} className={row}>

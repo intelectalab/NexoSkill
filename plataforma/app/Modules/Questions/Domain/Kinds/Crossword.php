@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Questions\Domain\Kinds;
 
 use App\Modules\Questions\Domain\Built;
+use App\Modules\Questions\Domain\Clued;
 use App\Modules\Questions\Domain\CrosswordLayout;
 use App\Modules\Questions\Domain\Ids;
 use App\Modules\Questions\Domain\InvalidResponse;
@@ -14,26 +15,33 @@ use App\Modules\Questions\Domain\PlainText;
 use Random\Randomizer;
 
 /** Crucigrama. El docente escribe palabras y pistas; el servidor las cruza. Vale por palabra completa. */
-final class Crossword implements Kind
+final class Crossword implements Clued, Kind
 {
-    use Common;
+    use Clues, Common;
 
     public function build(array $content, Ids $ids): Built
     {
         $clean = self::check($content, [
             'words' => ['required', 'array', 'list', 'min:3', 'max:10'],
             'words.*.answer' => ['required', 'string', Letters::rule(2, 12)],
-            'words.*.clue' => ['required', 'string', 'max:200'],
+            'words.*.clue' => ['required_without:content.words.*.media', 'nullable', 'string', 'max:200'],
+            'words.*.media' => ['nullable', 'array'],
         ], [
             'words.*' => 'Escribe de 3 a 10 palabras.',
             'words.*.answer.*' => 'Una sola palabra, de 2 a 12 letras y sin espacios.',
-            'words.*.clue.*' => 'Escribe la pista, de hasta 200 letras.',
+            'words.*.clue.*' => 'Escribe la pista, de hasta 200 letras, o ponle una imagen, un audio o un video.',
         ]);
 
         $letters = array_map(fn (array $w): array => Letters::of($w['answer']), array_values($clean['words']));
         self::distinct(array_map(fn (array $l): string => implode('', $l), $letters), 'words.%d.answer', 'Esta palabra está repetida.');
+        $media = [];
         foreach ($clean['words'] as $i => $row) {
-            if (in_array(PlainText::fold($row['answer'], false, false), preg_split('/[^\p{L}]+/u', PlainText::fold($row['clue'], false, false)) ?: [], true)) {
+            $clue = self::text($row['clue'] ?? null);
+            $media[$i] = self::media($row['media'] ?? null, "words.$i.media");
+            if ($clue === '' && $media[$i] === []) {
+                self::fail("words.$i.clue", 'Escribe la pista, o ponle una imagen, un audio o un video.');
+            }
+            if (in_array(PlainText::fold($row['answer'], false, false), preg_split('/[^\p{L}]+/u', PlainText::fold($clue, false, false)) ?: [], true)) {
                 self::fail("words.$i.clue", 'La pista dice la respuesta.');
             }
         }
@@ -53,7 +61,7 @@ final class Crossword implements Kind
         foreach ($order as $i) {
             $place = $layout['places'][$i];
             $numbers["{$place['row']},{$place['col']}"] ??= count($numbers) + 1;
-            $entries[] = ['id' => $id = $ids->next(), ...$place, 'number' => $numbers["{$place['row']},{$place['col']}"], 'length' => count($letters[$i]), 'text' => self::text($clean['words'][$i]['clue'])];
+            $entries[] = ['id' => $id = $ids->next(), ...$place, 'number' => $numbers["{$place['row']},{$place['col']}"], 'length' => count($letters[$i]), 'text' => self::text($clean['words'][$i]['clue'] ?? null), ...($media[$i] === [] ? [] : ['media' => $media[$i]])];
             $answers[$id] = implode('', $letters[$i]);
             $written[$i] = ['id' => $id, 'answer' => self::text($clean['words'][$i]['answer'])];
         }
@@ -64,16 +72,21 @@ final class Crossword implements Kind
 
     public function form(array $prompt, array $secret, array $feedback): array
     {
-        $clues = array_column($prompt['entries'], 'text', 'id');
+        $clues = array_column($prompt['entries'], null, 'id');
 
-        return ['words' => array_map(fn (array $w): array => ['answer' => $w['answer'], 'clue' => $clues[$w['id']]], $secret['written'])];
+        return ['words' => array_map(fn (array $w): array => ['answer' => $w['answer'], 'clue' => $clues[$w['id']]['text'], ...(isset($clues[$w['id']]['media']) ? ['media' => $clues[$w['id']]['media']] : [])], $secret['written'])];
     }
 
     public function present(array $prompt, array $secret, Randomizer $random): array
     {
         return ['rows' => $prompt['rows'], 'cols' => $prompt['cols'], 'entries' => array_map(fn (array $e): array => [
-            'id' => $e['id'], 'number' => $e['number'], 'row' => $e['row'], 'col' => $e['col'], 'down' => $e['down'], 'length' => $e['length'], 'text' => $e['text'],
+            'id' => $e['id'], 'number' => $e['number'], 'row' => $e['row'], 'col' => $e['col'], 'down' => $e['down'], 'length' => $e['length'], 'text' => $e['text'], ...self::shownMedia($e),
         ], $prompt['entries'])];
+    }
+
+    public function answers(array $prompt, array $secret): array
+    {
+        return $secret['answers'];
     }
 
     public function read(array $prompt, array $response): ?array

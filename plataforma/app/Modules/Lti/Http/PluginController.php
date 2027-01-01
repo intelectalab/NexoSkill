@@ -9,6 +9,7 @@ use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Lti\Application\AskedInMoodle;
 use App\Modules\Lti\Application\PluginSites;
 use App\Modules\Lti\Application\Signer;
+use App\Shared\Text\Marks;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HtmlResponse;
@@ -90,7 +91,7 @@ final readonly class PluginController
         $request->validate(['question' => ['required', 'uuid'], 'ref' => ['required', 'regex:/^[0-9a-f]{40}$/'], 'response' => ['present', 'array']]);
         $graded = $this->asked->grade($site->id, $request->string('question')->value(), $request->string('ref')->value(), $request->array('response'), keep: true);
 
-        return new JsonResponse(['data' => ['fraction' => $graded['fraction'], 'feedback' => [...$graded['result']['feedback'] ?? [], ...array_values($graded['result']['notes'] ?? [])]]]);
+        return new JsonResponse(['data' => ['fraction' => $graded['fraction'], 'feedback' => array_map(Marks::named(...), [...$graded['result']['feedback'] ?? [], ...array_values($graded['result']['notes'] ?? [])])]]);
     }
 
     /** La interfaz, con permiso para verse dentro de ese Moodle y de ningún otro sitio. En desarrollo la sirve Vite. */
@@ -101,7 +102,7 @@ final readonly class PluginController
         $origin = $this->sites->originOf((string) $request->query('site')) ?? "'none'";
 
         return new HtmlResponse((string) file_get_contents($file), 200, ['Content-Type' => 'text/html; charset=UTF-8', 'Cache-Control' => 'no-store', 'Referrer-Policy' => 'no-referrer',
-            'Content-Security-Policy' => "default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors $origin"]);
+            'Content-Security-Policy' => "default-src 'none'; script-src 'self' https://www.youtube.com https://player.vimeo.com https://assets.mediadelivery.net; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: https:; connect-src 'self' https://vimeo.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://iframe.mediadelivery.net https://player.mediadelivery.net; base-uri 'none'; form-action 'none'; frame-ancestors $origin"]);
     }
 
     public function show(Request $request): JsonResponse

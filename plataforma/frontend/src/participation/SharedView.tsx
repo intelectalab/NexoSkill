@@ -23,6 +23,7 @@ import { Survey } from './Survey';
 import { texts } from './texts';
 import { Video } from './Video';
 import { Wall } from './Wall';
+import { useSay } from '../template';
 
 export function SharedView({
   type,
@@ -98,6 +99,7 @@ function Material({ courseId, item }: { courseId: string; item: DraftItem }) {
 
 /** Lo mismo que ve el alumno, para su docente: el material, o con quién participó y qué falta revisar. */
 export function StaffItem({ courseId, itemId }: { courseId: string; itemId: string }) {
+  const say = useSay();
   const [course, error] = useLoad((signal) => courses.get(courseId, signal), courseId);
   const mine = useContext(Permissions);
   const item = course?.sections.flatMap((s) => s.items).find((i) => i.id === itemId);
@@ -118,7 +120,7 @@ export function StaffItem({ courseId, itemId }: { courseId: string; itemId: stri
       {error && <Notice>{error}</Notice>}
       {course === null && !error && <p role="status">{texts.loading}</p>}
       {course && !material && shared === null && !scorm && !external && !task && !exam && (
-        <Notice>{texts.notPublished}</Notice>
+        <Notice>{say(texts.notPublished)}</Notice>
       )}
       {item && (material || shared || scorm || external || task || exam) && (
         <>

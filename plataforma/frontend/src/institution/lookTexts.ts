@@ -128,6 +128,7 @@ export const texts = {
     'Tu plan no incluye marca propia: tu aula se ve con el diseño de su tipo. Puedes cambiar el logo, los textos del ingreso y los datos de contacto. Para tenerla, escribe al equipo de NexoSkill.',
   toEntrance: 'Textos del ingreso',
   toDetails: 'Datos de contacto',
+  toStyles: 'Estilos de las preguntas',
   preview: 'Así se ve',
   viewers: {
     student: 'Ver como alumno',

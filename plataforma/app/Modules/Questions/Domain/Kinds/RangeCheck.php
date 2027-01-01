@@ -42,7 +42,7 @@ final class RangeCheck implements Explains, Kind
             'rows.*.name.*' => 'Escribe qué se mide.',
             'rows.*.case.*' => 'Hasta 80 letras.',
             'rows.*.unit.*' => 'La unidad admite hasta 30 letras.',
-            'rows.*.why.*' => 'La explicación admite hasta 500 letras.',
+            'rows.*.why.*' => 'La retroalimentación admite hasta 500 letras.',
             'rows.*.*.*' => 'Escribe un número.',
         ]);
 

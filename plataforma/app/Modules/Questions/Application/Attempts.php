@@ -110,7 +110,8 @@ final readonly class Attempts
             self::refuse('ALREADY_ANSWERED', 'Esta pregunta ya está cerrada. Recarga la página para ver tu resultado.');
         }
 
-        $try = $before->count() + 1;
+        // Una pieza que ya se le dijo que no iba fue su primera oportunidad
+        $try = $before->count() + 1 + ($before->isEmpty() && in_array(false, $this->told($item->id), true) ? 1 : 0);
         $checked = $this->judge->check(self::version($item), $response, $once ? PHP_INT_MAX : $try);
         if (isset($checked['response']['recording'])) {
             $this->audio->checkRecording($checked['response']['recording'], $studentId);
@@ -121,6 +122,33 @@ final readonly class Attempts
         }
 
         return ['result' => $checked['result'], 'try' => $try, 'closed' => $checked['closed'], 'repeated' => false];
+    }
+
+    /**
+     * Coloca o toca una sola pieza. Se le dice una vez por pieza y solo antes de comprobar: si no, probando saldría la respuesta.
+     *
+     * @param  stdClass  $attempt  id y status, ya bloqueado
+     * @return array{right: bool, feedback: string, hint: string}|null null: aquí no se dice cómo quedó
+     */
+    public function piece(stdClass $attempt, stdClass $item, string $piece, string $target): ?array
+    {
+        if ($attempt->status !== 'IN_PROGRESS' || $item->answered_at !== null || DB::table('submission_answers')->where('submission_item_id', $item->id)->exists()) {
+            return null;
+        }
+        $told = $this->told($item->id);
+        $said = isset($told[$piece]) ? null : $this->judge->piece(self::version($item), $piece, $target, count(array_keys($told, false, true)));
+        if ($said !== null) {
+            DB::table('game_states')->upsert(['tenant_id' => $this->context->tenantId(), 'submission_item_id' => $item->id, 'turn' => count($told) + 1,
+                'state_json' => json_encode(['told' => $told + [$piece => $said['right']]], JSON_THROW_ON_ERROR), 'updated_at' => now()], ['tenant_id', 'submission_item_id'], ['turn', 'state_json', 'updated_at']);
+        }
+
+        return $said;
+    }
+
+    /** @return array<string, bool> las piezas de las que ya se le dijo cómo quedaron */
+    private function told(string $itemId): array
+    {
+        return json_decode((string) DB::table('game_states')->where('submission_item_id', $itemId)->value('state_json'), true)['told'] ?? [];
     }
 
     /**

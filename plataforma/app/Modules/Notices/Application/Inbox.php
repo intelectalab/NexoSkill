@@ -12,15 +12,17 @@ use stdClass;
 /** Los avisos de quien pregunta. */
 final readonly class Inbox
 {
+    private const int SHOWN = 50;
+
     public function __construct(private TenantContext $context, private CurrentPerson $person) {}
 
-    /** @return array{unread: int, items: list<array<string, mixed>>} */
-    public function show(): array
+    /** @return array{unread: int, total: int, items: list<array<string, mixed>>} total: cuántos hay, aunque aquí vaya una parte */
+    public function show(int $page = 1): array
     {
         $mine = DB::table('notifications')->where('user_id', $this->person->id());
 
-        return ['unread' => (clone $mine)->where('status', '<>', 'READ')->count(),
-            'items' => array_values($mine->orderByDesc('created_at')->limit(50)->get(['id', 'template_code', 'severity', 'action_path', 'payload', 'status', 'created_at'])->map(fn (stdClass $n): array => [
+        return ['unread' => (clone $mine)->where('status', '<>', 'READ')->count(), 'total' => (clone $mine)->count(),
+            'items' => array_values($mine->orderByDesc('created_at')->orderBy('id')->forPage($page, self::SHOWN)->get(['id', 'template_code', 'severity', 'action_path', 'payload', 'status', 'created_at'])->map(fn (stdClass $n): array => [
                 'id' => $n->id, 'kind' => $n->template_code, 'path' => $n->action_path, 'at' => $n->created_at, 'read' => $n->status === 'READ', 'severity' => $n->severity,
                 ...array_intersect_key((array) json_decode($n->payload, true), ['title' => 1, 'body' => 1, 'action' => 1]),
             ])->all())];

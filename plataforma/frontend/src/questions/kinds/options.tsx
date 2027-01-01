@@ -4,6 +4,7 @@ import { type ReactNode, useId } from 'react';
 import { Check } from '../../ui/Check';
 import { Field } from '../../ui/Field';
 import { WithFormulas } from '../../ui/RichText';
+import { SaidField } from '../media/SaidField';
 import { columnsOf, type Look, lookOf, toneOf, useFace } from '../presentation';
 import { texts } from '../texts';
 import { type Chip, define, removeAt, replaceAt, textOf } from './define';
@@ -122,11 +123,11 @@ export function OptionsForm({
               </Check>
             )}
             {explain && !row.correct && (
-              <Field
+              <SaidField
                 label={t.feedback}
+                hint={t.feedbackHint}
                 value={row.feedback ?? ''}
-                maxLength={500}
-                onChange={(e) => set(i, { feedback: e.target.value })}
+                onChange={(feedback) => set(i, { feedback })}
                 error={errors[`options.${String(i)}.feedback`]}
               />
             )}
@@ -176,6 +177,8 @@ export function OptionsAnswer({
   const face = useFace(look);
   const tall = face.look === 'TILES';
   const long = lookOf('single', prompt) === 'LIST';
+  /** La opción va pintada entera: apagada se atenúa. */
+  const painted = face.tone === 'INTENSE' || face.tone === 'SOLID';
   return (
     <fieldset
       disabled={disabled}
@@ -184,23 +187,20 @@ export function OptionsAnswer({
       <legend className="text-muted mb-1">{legend}</legend>
       {prompt.options.map((o, i) => {
         const out = discarded.includes(o.id);
-        const tone = toneOf(face.style, i);
-        const dim =
-          face.style === 'INTENSE' && (out || (disabled && !chosen.includes(o.id)))
-            ? 'opacity-60'
-            : '';
+        const tone = toneOf(face.tone, i);
+        const dim = painted && (out || (disabled && !chosen.includes(o.id))) ? 'opacity-60' : '';
         const size = tall
           ? 'relative min-h-32 flex-col justify-center p-4 text-center text-lg sm:text-xl'
-          : `min-h-14 px-4 py-3 ${face.style === 'INTENSE' ? 'text-lg' : ''}`;
+          : `min-h-14 px-4 py-3 ${face.big ? 'text-lg' : ''}`;
         const color = !out
           ? ''
-          : face.style === 'INTENSE'
-            ? 'line-through'
+          : painted || face.tone === 'CARD'
+            ? 'line-through decoration-2'
             : 'text-muted line-through';
         return (
           <label
             key={o.id}
-            className={`has-focus-visible:outline-brand-ink flex items-center gap-3 rounded-xl border-2 has-focus-visible:outline-2 has-focus-visible:outline-offset-4 ${tone.box} ${size} ${color} ${dim} ${out || disabled ? '' : face.style === 'PLAIN' ? 'hover:border-brand-ink cursor-pointer' : 'cursor-pointer'}`}
+            className={`has-focus-visible:outline-brand-ink flex items-center gap-3 rounded-xl border-2 has-focus-visible:outline-2 has-focus-visible:outline-offset-4 ${tone.box} ${size} ${color} ${dim} ${out || disabled ? '' : face.tone === 'PLAIN' ? 'hover:border-brand-ink cursor-pointer' : 'cursor-pointer'}`}
           >
             <input
               type={many ? 'checkbox' : 'radio'}
@@ -219,7 +219,7 @@ export function OptionsAnswer({
             <span className="min-w-0 overflow-x-auto break-words">
               <WithFormulas text={o.text} />
             </span>
-            {face.style !== 'PLAIN' && (
+            {face.tone !== 'PLAIN' && (
               <Mark
                 aria-hidden="true"
                 strokeWidth={3}

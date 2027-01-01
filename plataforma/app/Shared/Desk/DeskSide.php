@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Shared\Desk;
 
 use Illuminate\Database\Connection;
+use Illuminate\Database\Query\Builder;
 
 /** Quién atiende: la administración de una institución, o el equipo de NexoSkill. Lo demás del soporte es igual para los dos. */
 interface DeskSide
@@ -30,8 +31,8 @@ interface DeskSide
      */
     public function names(string $tenantId, array $ids): array;
 
-    /** @return list<string> quienes preguntaron y se llaman así */
-    public function named(string $text): array;
+    /** Deja solo las consultas de quienes se llaman así, dentro de la misma consulta: no hay tope que deje a nadie fuera. */
+    public function named(Builder $query, string $text): Builder;
 
     /**
      * Le avisa a quien atiende.

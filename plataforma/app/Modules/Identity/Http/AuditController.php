@@ -45,9 +45,7 @@ final readonly class AuditController
                 $like = '%'.addcslashes($word, '%_\\').'%';
                 $people->where(fn (Builder $w) => $w->whereLike('first_name', $like)->orWhereLike('last_name', $like));
             }
-            /** @var list<string> $ids */
-            $ids = $people->limit(200)->pluck('id')->all();
-            $query->where(fn (Builder $w) => $w->where(fn (Builder $x) => $x->where('a.subject_type', 'person')->whereIn('a.subject_id', $ids))->orWhereIn(DB::raw("a.changes_json->>'student'"), $ids));
+            $query->where(fn (Builder $w) => $w->where(fn (Builder $x) => $x->where('a.subject_type', 'person')->whereIn('a.subject_id', $people->clone()->select('id')))->orWhereIn(DB::raw("a.changes_json->>'student'"), $people->clone()->selectRaw('id::text')));
         }
         $page = $query->orderByDesc('a.created_at')->orderByDesc('a.id')->paginate(30, ['a.id', 'a.action', 'a.actor_user_id', 'a.platform_admin_id', 'a.subject_type', 'a.subject_id', 'a.changes_json', 'a.created_at', 'a.ip_address', 'u.first_name', 'u.last_name']);
 

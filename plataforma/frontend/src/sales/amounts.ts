@@ -20,6 +20,7 @@ export function inputOf(offer: CourseOffer): ModuleInput | null {
     every: terms.every ?? 1,
     every_unit: terms.every_unit ?? 'MONTH',
     may_advance: terms.may_advance ?? true,
+    due_by: terms.due_by ?? 'DATE',
     samples: terms.modules.filter((m) => m.free).map((m) => m.id),
     full_discount: terms.full_discount,
     sells_to: offer.sells_to,

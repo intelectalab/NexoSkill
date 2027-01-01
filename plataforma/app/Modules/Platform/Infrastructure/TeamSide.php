@@ -11,6 +11,7 @@ use App\Shared\Desk\DeskSide;
 use App\Shared\Desk\TicketDesk;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Database\Connection;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 
@@ -72,10 +73,9 @@ final readonly class TeamSide implements DeskSide
     }
 
     /** Se busca por el nombre de la institución. */
-    public function named(string $text): array
+    public function named(Builder $query, string $text): Builder
     {
-        /** @var list<string> */
-        return $this->db()->table('support_tickets as t')->join('tenants as i', 'i.id', '=', 't.tenant_id')->where('t.scope', 'PLATFORM')->where('i.name', 'ilike', '%'.addcslashes($text, '%_\\').'%')->distinct()->pluck('t.author_id')->all();
+        return $query->whereExists(fn (Builder $i) => $i->from('tenants as i')->whereColumn('i.id', 't.tenant_id')->where('i.name', 'ilike', '%'.addcslashes($text, '%_\\').'%'));
     }
 
     public function tell(array $to, string $why, object $ticket): void

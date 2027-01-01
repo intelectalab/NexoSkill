@@ -27,10 +27,15 @@ final class Calendar
         return Carbon::parse($day)->addMonthsNoOverflow($months)->toDateString();
     }
 
-    private function now(): Carbon
+    public function zone(): string
     {
         $zone = DB::table('tenant_settings')->value('timezone');
 
-        return Carbon::now(is_string($zone) ? $zone : 'America/Lima');
+        return is_string($zone) ? $zone : 'America/Lima';
+    }
+
+    private function now(): Carbon
+    {
+        return Carbon::now($this->zone());
     }
 }

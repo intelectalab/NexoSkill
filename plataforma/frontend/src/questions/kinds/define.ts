@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import type { ComponentType } from 'react';
 
+import { type Clue, isEmpty, type Media } from '../media/clue';
 import type { Stage } from '../stage';
 
 /**
@@ -43,6 +44,8 @@ export interface KindView<C, P, R, S, B = never> {
   Solution?: ComponentType<{ prompt: P; solution: S }>;
   /** Lo que se muestra al cerrar la pregunta, acierte o no. */
   Extra?: ComponentType<{ solution: S }>;
+  /** Suena al colocar cada pieza y al terminar, si el docente no lo apagó. */
+  sounds?: true;
   /** La califica el docente: no hay segundo intento ni pista. */
   byTeacher?: boolean;
   /** Un juego: se responde jugada por jugada, y el tablero lo lleva el servidor. */
@@ -72,7 +75,15 @@ export const defineGame = <C, P, S, B>(
 export interface Chip {
   id: string;
   text: string;
+  media?: Media;
 }
+
+/** Cómo se guarda una ficha: la de puro texto, sola, como siempre. */
+export type Written = string | { text: string; media?: Media };
+export const clueOf = (one: Written | undefined): Clue =>
+  typeof one === 'object' ? one : { text: one ?? '' };
+export const writtenOf = (clue: Clue): Written =>
+  isEmpty(clue.media) ? clue.text : { text: clue.text, media: clue.media as Media };
 
 /** Cambia una fila de una lista sin tocar las demás. */
 export const replaceAt = <T>(list: T[], at: number, next: T) =>

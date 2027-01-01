@@ -222,7 +222,7 @@ it('la ventana de añadir tiene sus tres grupos, busca sin tildes y muestra lo q
     'Actividades para practicar y evaluar Con o sin nota',
   ]);
   expect(screen.queryByRole('button', { name: /Certificado/ })).toBeNull();
-  expect(button(/de \d+ tipos, sin nota/)).toBeVisible();
+  expect(button(/de \d+ tipos\. No pone nota/)).toBeVisible();
   await userEvent.type(screen.getByLabelText('Buscar'), 'practica');
   expect(names()).toEqual(['Actividades para practicar y evaluar Con o sin nota']);
   await userEvent.click(button(/^Práctica por niveles/));

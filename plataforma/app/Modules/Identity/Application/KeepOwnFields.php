@@ -158,9 +158,16 @@ final readonly class KeepOwnFields implements OwnFields
         if ($field === null) {
             return null;
         }
-        $names = DB::table('course_categories')->pluck('name', 'id');
+        $categories = DB::table('course_categories')->get(['id', 'name', 'parent_id']);
+        $links = [];
+        foreach ($field['links'] as $link) {
+            // Una categoría recomienda también los cursos de las que tiene dentro
+            foreach ($categories->filter(fn (stdClass $k): bool => in_array($link['category'], [$k->id, $k->parent_id], true)) as $k) {
+                $links[] = [...$link, 'name' => (string) $k->name];
+            }
+        }
 
-        return ['id' => $field['id'], 'name' => $field['name'], 'choices' => $field['choices'], 'links' => array_map(fn (array $l): array => [...$l, 'name' => (string) $names[$l['category']]], $field['links'])];
+        return ['id' => $field['id'], 'name' => $field['name'], 'choices' => $field['choices'], 'links' => $links];
     }
 
     public function mine(): array

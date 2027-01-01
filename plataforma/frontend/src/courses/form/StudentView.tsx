@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useContext, useState } from 'react';
 
 import type { LearnerTask, QuizCover } from '../../grades/api';
 import { modeOf, questionsIn } from '../../grades/exam';
@@ -20,6 +20,7 @@ import { toScene } from '../../questions/board/lookOnly';
 import { newSeed, Preview } from '../../questions/Preview';
 import { FaceContext, faceOf } from '../../questions/presentation';
 import type { Picked } from '../../questions/QuestionPicker';
+import { useDrawn } from '../../questions/styles';
 import { PackageLook } from '../../scorm/PackageLook';
 import { Cover as ToolCover } from '../../tools/ToolItem';
 import { useSay } from '../../template';
@@ -192,14 +193,20 @@ function Shown({
         </Still>
       );
     }
-    case 'GAME':
+    case 'GAME': {
+      const game = v.shared as SharedSettings['GAME'];
+      const chosen = (game.questions ?? []).length;
       return (
         <Still>
           <GameItem
             {...at}
             sample={{
               staff: false,
-              text: (v.shared as SharedSettings['GAME']).text,
+              text: game.text,
+              mode: game.mode ?? 'CLASS',
+              seconds: game.seconds ?? 20,
+              total: chosen,
+              closes_at: v.rule.closes_at,
               closed: false,
               done: false,
               games: [],
@@ -207,6 +214,7 @@ function Shown({
           />
         </Still>
       );
+    }
     case 'LIVE': {
       const live = v.shared as SharedSettings['LIVE'];
       if (live.starts_at === null) return <Missing>{t.noDate}</Missing>;
@@ -380,6 +388,9 @@ function Questions({ list }: { list: Picked[] }) {
     seed: number;
   } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  // Con el estilo elegido desde que se abre: no hay que buscarlo ni volver a escogerlo
+  const { style } = useContext(FaceContext);
+  const { box } = useDrawn(style);
   if (list.length === 0) return <Missing>{t.noQuestions}</Missing>;
   const open = async (id: string) => {
     setProblem(null);
@@ -413,7 +424,10 @@ function Questions({ list }: { list: Picked[] }) {
   return (
     <div className="grid gap-3">
       {problem && <Notice>{problem}</Notice>}
-      <ol className="grid gap-2">
+      <ol
+        {...box}
+        className="text-ink grid gap-2 rounded-2xl data-[face=INTENSE]:p-4 data-paint:p-4"
+      >
         {list.map((q, i) => (
           <li
             key={q.id}

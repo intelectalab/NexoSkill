@@ -1,7 +1,7 @@
 import { Field } from '../../ui/Field';
 import { FormulaField } from '../../ui/FormulaField';
 import { More } from '../../ui/More';
-import { WithFormulas } from '../../ui/RichText';
+import { SaidText } from '../media/SaidText';
 import { texts } from '../texts';
 import { removeAt, replaceAt } from './define';
 import { Rows } from './rows';
@@ -57,6 +57,7 @@ export function Mistakes({
             />
             <Field
               label={t.message}
+              hint={t.messageHint}
               value={row.message}
               maxLength={500}
               onChange={(e) => set({ message: e.target.value })}
@@ -107,8 +108,8 @@ export function MistakesMore({
 /** Lo que se le dice en una etapa o un inciso, cuando la pregunta ya se cerró. */
 export function PartNote({ text }: { text: string | undefined }) {
   return text === undefined ? null : (
-    <p className="bg-warn-soft rounded-xl p-3">
-      <WithFormulas text={text} />
-    </p>
+    <div className="bg-warn-soft grid gap-2 rounded-xl p-3">
+      <SaidText text={text} />
+    </div>
   );
 }

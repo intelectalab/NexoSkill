@@ -10,6 +10,7 @@ import { Button } from '../ui/Button';
 import { Field } from '../ui/Field';
 import { type Author, type Room, upload } from './api';
 import { texts } from './texts';
+import { useSay } from '../template';
 
 const t = texts;
 
@@ -47,12 +48,13 @@ export function By({
   at?: string;
   children?: ReactNode;
 }) {
+  const say = useSay();
   return (
     <p className="text-muted flex flex-wrap items-center gap-x-2 text-[0.9375rem]">
       <span className="text-ink font-semibold break-words">
         {author === null ? t.someone : author.me ? t.you : author.name}
       </span>
-      {author?.staff && !author.me && <Tag>{t.teacher}</Tag>}
+      {author?.staff && !author.me && <Tag>{say(t.teacher)}</Tag>}
       {at && <span>{when(at)}</span>}
       {children}
     </p>

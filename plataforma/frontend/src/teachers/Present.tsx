@@ -17,6 +17,7 @@ import { type Presentation, type Presentations, type Summary, teacher } from './
 import { CopyLink } from './CopyLink';
 import { SummaryView } from './SummaryView';
 import { texts } from './texts';
+import { Cut } from '../ui/Cut';
 
 const t = texts.present;
 
@@ -32,10 +33,20 @@ export function Present() {
       <Loaded value={data} error={error}>
         {(shown) => (
           <>
-            <Make data={shown} onMade={(p) => setData({ ...shown, sent: [p, ...shown.sent] })} />
+            <Make
+              data={shown}
+              onMade={(p) =>
+                setData({
+                  ...shown,
+                  sent: [p, ...shown.sent],
+                  ...(shown.total !== undefined && { total: shown.total + 1 }),
+                })
+              }
+            />
             {shown.sent.length > 0 && (
               <section className="grid grid-cols-[minmax(0,1fr)] gap-2">
                 <h2 className="text-2xl font-bold">{t.sent}</h2>
+                <Cut shown={shown.sent.length} total={shown.total} last />
                 <ul className="sheet divide-line divide-y">
                   {shown.sent.map((p) => (
                     <Sent key={p.id} of={p} onSent={(sent) => setData({ ...shown, sent })} />

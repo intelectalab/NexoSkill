@@ -16,7 +16,7 @@ final class Reading implements Kind
 
     public function build(array $content, Ids $ids): Built
     {
-        $clean = self::check($content, ['passage' => ['required', 'string', 'max:12000'], ...self::QUESTION_RULES],
+        $clean = self::check($content, ['passage' => ['required', 'string', 'max:12000'], ...self::questionRules()],
             ['passage.*' => 'Escribe la lectura, de hasta 12 000 letras.', ...self::QUESTION_MESSAGES]);
         [$questions, $answers, $feedback] = self::questions($clean, $ids);
 

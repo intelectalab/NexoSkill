@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Modules\LiveGames;
 
+use App\Modules\LiveGames\Application\Contracts\GameSetup;
 use App\Modules\LiveGames\Application\Contracts\PlayedGames;
 use App\Modules\LiveGames\Application\GameItem;
+use App\Modules\LiveGames\Application\GameSettings;
 use App\Modules\LiveGames\Http\GameItemController;
 use App\Modules\LiveGames\Http\HostController;
 use App\Modules\LiveGames\Http\PlayerController;
@@ -18,6 +20,7 @@ final class LiveGamesServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(PlayedGames::class, GameItem::class);
+        $this->app->bind(GameSetup::class, GameSettings::class);
     }
 
     public function boot(): void
@@ -49,6 +52,13 @@ final class LiveGamesServiceProvider extends ServiceProvider
                     Route::post('players', [PlayerController::class, 'join']);
                     Route::post('answers', [PlayerController::class, 'answer']);
                 });
+            });
+
+            // La programada: cada alumno, a su ritmo
+            Route::middleware(['institution', 'person:STUDENT'])->prefix('courses/{course}/game/{item}/run')->whereUuid(['course', 'item'])->group(function (): void {
+                Route::post('/', [GameItemController::class, 'start']);
+                Route::post('answers', [GameItemController::class, 'answer']);
+                Route::post('next', [GameItemController::class, 'next']);
             });
 
             Route::middleware(['institution', 'person:STUDENT,TEACHER,COORDINATOR'])->group(function (): void {

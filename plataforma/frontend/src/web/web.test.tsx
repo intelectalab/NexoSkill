@@ -115,6 +115,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   vi.unstubAllGlobals();
 });
 
@@ -170,6 +171,8 @@ it('pide información por un curso, y lee los términos', async () => {
   expect(screen.queryByRole('button', { name: 'Privacidad' })).toBeNull();
 });
 
+const save = () => userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
 const edit = async (more = {}) => {
   routes['GET /institution/web'] = { data: setup(more) };
   routes['PUT /institution/web'] = { data: { ...state, changed: true } };
@@ -184,6 +187,9 @@ it('lo que se cambia se ve al lado y se guarda como borrador, sin publicarlo', a
   await userEvent.clear(title);
   await userEvent.type(title, 'Matrículas abiertas');
   expect(preview).toHaveTextContent('Matrículas abiertas');
+  // Se ve al lado, pero no se guarda hasta presionar el botón
+  expect(sent.some((s) => s.key === 'PUT /institution/web')).toBe(false);
+  await save();
   await waitFor(() =>
     expect(body('PUT /institution/web').sections?.[0]?.title).toBe('Matrículas abiertas'),
   );
@@ -208,6 +214,7 @@ it('las secciones se ordenan, se encienden, se agregan y se quitan', async () =>
   await userEvent.click(screen.getByRole('button', { name: 'Editar: Cursos destacados' }));
   await userEvent.click(screen.getByRole('button', { name: 'Quitar esta sección' }));
   await userEvent.click(screen.getByRole('button', { name: 'Quitar' }));
+  await save();
   await waitFor(() =>
     expect(body('PUT /institution/web').sections?.map((s) => [s.kind, s.on])).toEqual([
       ['HERO', true],
@@ -240,6 +247,10 @@ it('el contacto y las redes son de toda la página, y lo que está mal lo dice',
     { status: 422 },
   );
   await userEvent.type(screen.getByRole('textbox', { name: 'Facebook (opcional)' }), 'mipagina');
+  // El mismo botón está dentro de la ventana
+  await userEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Guardar cambios' }),
+  );
   expect(await screen.findByText('Copia la dirección completa.')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Publicar', hidden: true })).toBeDisabled();
   expect(screen.getByRole('link', { name: 'Colores y letra', hidden: true })).toHaveAttribute(
@@ -292,6 +303,7 @@ it('se escribe sobre la misma página, se deshace, y un enlace no saca de la pan
   await userEvent.type(title, 'Ven a estudiar');
   await userEvent.type(live.getByRole('textbox', { name: 'Respuesta, 1' }), ', siempre');
   await userEvent.click(live.getByRole('button', { name: 'Agregar pregunta' }));
+  await save();
   await waitFor(() => expect(body('PUT /institution/web').sections?.[1]?.items).toHaveLength(2));
   expect(body('PUT /institution/web').sections?.[0]?.title).toBe('Ven a estudiar');
   expect(body('PUT /institution/web').sections?.[1]?.items[0]?.text).toBe('Sí, siempre');
@@ -330,6 +342,7 @@ it('el diseño se cambia en un solo lugar, y se duplica o se guarda la sección'
   await userEvent.click(design.getByRole('button', { name: 'Tarjetas' }));
   await userEvent.click(design.getByRole('button', { name: 'Tu color' }));
   await userEvent.click(design.getByRole('button', { name: 'Al centro' }));
+  await save();
   await waitFor(() =>
     expect(body('PUT /institution/web').sections?.[1]).toMatchObject({
       look: 'CARDS',
@@ -339,6 +352,7 @@ it('el diseño se cambia en un solo lugar, y se duplica o se guarda la sección'
     }),
   );
   await userEvent.click(design.getByRole('button', { name: 'Duplicar' }));
+  await save();
   await waitFor(() =>
     expect(body('PUT /institution/web').sections?.map((s) => s.id)).toEqual([
       'hero',
@@ -466,6 +480,7 @@ it('en el editor se elige qué mostrar en cada tarjeta, y se ve al momento', asy
   await userEvent.click(box('Precio y cuotas'));
   await userEvent.click(box('Si entrega certificado'));
   expect(within(preview).queryByText('S/ 80.00')).toBeNull();
+  await save();
   await waitFor(() => {
     const show = body('PUT /institution/web').sections?.[1]?.show;
     expect(show).toContain('CERTIFICATE');

@@ -5,6 +5,7 @@ import { when } from '../../dates';
 import { card } from '../../participation/common';
 import { useOpening } from '../../router';
 import { Button } from '../../ui/Button';
+import { Cut } from '../../ui/Cut';
 import { Confirm } from '../../ui/Confirm';
 import { Empty } from '../../ui/Empty';
 import { Loaded } from '../../ui/Loaded';
@@ -49,11 +50,12 @@ export function PopupsPage() {
         <PageActions>{add}</PageActions>
       </header>
       <Loaded value={page} error={error}>
-        {({ data, most }) =>
+        {({ data, most, total }) =>
           data.length === 0 ? (
             <Empty>{t.empty}</Empty>
           ) : (
             <>
+              <Cut shown={data.length} total={total} />
               <ul className="grid gap-4">
                 {data.map((popup) => (
                   <li key={popup.id}>

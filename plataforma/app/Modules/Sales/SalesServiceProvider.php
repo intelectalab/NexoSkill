@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace App\Modules\Sales;
 
+use App\Modules\Assessment\Domain\Events\GradeChanged;
 use App\Modules\Courses\Application\Contracts\CourseSales;
 use App\Modules\Courses\Application\Contracts\PaidModules;
 use App\Modules\Courses\Application\Contracts\SeatHolds;
 use App\Modules\Courses\Domain\Events\CourseCopied;
 use App\Modules\Courses\Domain\Events\EnrolledByHand;
 use App\Modules\Courses\Domain\Events\StudentRemoved;
+use App\Modules\Courses\Domain\Events\WorkFinished;
+use App\Modules\Questions\Domain\Events\AnswersGraded;
 use App\Modules\Sales\Application\CheckOnlinePayments;
 use App\Modules\Sales\Application\Contracts\PastSales;
 use App\Modules\Sales\Application\Contracts\PaymentDates;
@@ -20,6 +23,7 @@ use App\Modules\Sales\Application\LeadMail;
 use App\Modules\Sales\Application\ModuleAccess;
 use App\Modules\Sales\Application\OverduePayments;
 use App\Modules\Sales\Application\RaiseMonthly;
+use App\Modules\Sales\Application\Readiness;
 use App\Modules\Sales\Application\RemindInstallments;
 use App\Modules\Sales\Application\RenewPlans;
 use App\Modules\Sales\Application\Takings;
@@ -70,6 +74,9 @@ final class SalesServiceProvider extends ServiceProvider
     {
         Event::listen(CourseCopied::class, [CopyOffer::class, 'handle']);
         Event::listen(EnrolledByHand::class, [WhenEnrolledByHand::class, 'entered']);
+        foreach ([WorkFinished::class, GradeChanged::class, AnswersGraded::class] as $event) {
+            Event::listen($event, [Readiness::class, 'worked']);
+        }
         Event::listen(StudentRemoved::class, [WhenEnrolledByHand::class, 'left']);
         $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->job(new RemindInstallments)->dailyAt('09:00')->timezone('America/Lima'));
         $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->job(new RaiseMonthly)->dailyAt('08:30')->timezone('America/Lima'));
@@ -156,12 +163,16 @@ final class SalesServiceProvider extends ServiceProvider
             Route::prefix('sales')->middleware(['person:COORDINATOR', 'may:sales.manage'])->group(function (): void {
                 Route::get('/', [SalesController::class, 'index']);
                 Route::post('/', [SalesController::class, 'store']);
+                Route::post('receipts', [CatalogController::class, 'receipt'])->middleware('throttle:uploads');
                 Route::get('summary', [SalesController::class, 'summary']);
+                Route::get('filters', [SalesController::class, 'filters']);
+                Route::get('export', [SalesController::class, 'sheet'])->middleware('throttle:20,1');
                 Route::get('offers', [SalesController::class, 'offers']);
                 Route::get('offers/{course}', [SalesController::class, 'offer'])->whereUuid('course');
                 Route::put('offers/{course}', [SalesController::class, 'price'])->whereUuid('course')->middleware('plan:SALES');
                 Route::put('offers/{course}/modules', [SalesController::class, 'modules'])->whereUuid('course')->middleware('plan:SALES');
                 Route::get('receivables', [SalesController::class, 'receivables']);
+                Route::get('receivables/export', [SalesController::class, 'receivablesSheet'])->middleware('throttle:20,1');
                 Route::prefix('receivables/{due}')->whereUuid('due')->group(function (): void {
                     Route::post('pay', [SalesController::class, 'collect']);
                     Route::post('remind', [SalesController::class, 'remind']);

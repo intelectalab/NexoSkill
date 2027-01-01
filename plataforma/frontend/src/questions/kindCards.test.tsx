@@ -160,6 +160,8 @@ it('los grupos con candado del servidor siguen siendo los del catálogo', () => 
       'memory_pairs',
       'recall_cards',
       'time_attack',
+      'word_wheel',
+      'puzzle',
       'branched_story',
       'paused_scene',
       'find_image',
@@ -179,4 +181,28 @@ it('los grupos con candado del servidor siguen siendo los del catálogo', () => 
       'slider_lab',
     ].sort(),
   );
+});
+
+it('«video quiz», «rosco» y «puzzle» se encuentran al añadir una actividad', async () => {
+  const user = userEvent.setup();
+  render(
+    <AddDialog
+      section="Uno"
+      level="SCHOOL"
+      taken={[]}
+      onPick={vi.fn()}
+      onGame={vi.fn()}
+      onClose={vi.fn()}
+    />,
+  );
+  const search = screen.getByRole('searchbox');
+  for (const [words, name] of [
+    ['Video Quiz', /^Video/],
+    ['rosco', /^Ruleta de palabras/],
+    ['puzzle', /^Rompecabezas/],
+  ] as const) {
+    await user.clear(search);
+    await user.type(search, words);
+    expect(screen.getByRole('button', { name })).toBeInTheDocument();
+  }
 });

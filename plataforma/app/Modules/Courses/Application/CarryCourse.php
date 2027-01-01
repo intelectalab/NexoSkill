@@ -9,6 +9,7 @@ use App\Modules\Certificates\Application\Contracts\CertificateParcels;
 use App\Modules\Courses\Application\Contracts\CourseParcels;
 use App\Modules\MockExams\Application\Contracts\CourseMocks;
 use App\Modules\Questions\Application\Contracts\BankParcels;
+use App\Modules\Questions\Application\Contracts\QuestionStyles;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -18,13 +19,31 @@ final readonly class CarryCourse implements CourseParcels
     /** Lo que describe al curso. Sus fechas, cupos, clave y forma de calificar son de cada institución. */
     private const array TAKEN = ['title', 'summary', 'sequential', 'level', 'drawing', 'world', 'cover', 'category', 'difficulty', 'goals', 'mode', 'hours', 'has_practice'];
 
-    public function __construct(private TenantContext $context, private CourseDraft $draft, private CopyItems $copies, private BankParcels $banks, private CourseMocks $mocks, private CertificateParcels $certificates, private Plan $plan) {}
+    public function __construct(private TenantContext $context, private CourseDraft $draft, private CopyItems $copies, private BankParcels $banks, private CourseMocks $mocks, private CertificateParcels $certificates, private Plan $plan, private Categories $categories, private QuestionStyles $styles) {}
 
     public function pack(string $courseId): array
     {
         $row = (array) DB::table('courses')->where('id', $courseId)->sole(self::TAKEN);
 
-        return ['id' => $courseId, 'course' => $row, 'sections' => $this->draft->read($courseId)['sections'], 'bank' => $this->banks->pack($courseId), 'mocks' => $this->mocks->count($courseId), 'certificates' => $this->certificates->pack($courseId)];
+        return ['id' => $courseId, 'course' => $row, 'sections' => array_map($this->plainStyles(...), $this->draft->read($courseId)['sections']), 'bank' => $this->banks->pack($courseId), 'mocks' => $this->mocks->count($courseId), 'certificates' => $this->certificates->pack($courseId)];
+    }
+
+    /**
+     * Un estilo propio es de esta institución: en la otra se ve con aquel del que partió.
+     *
+     * @param  array<string, mixed>  $section
+     * @return array<string, mixed>
+     */
+    private function plainStyles(array $section): array
+    {
+        $section['items'] = array_map(function (array $item): array {
+            isset($item['style']) && $item['style'] = $this->styles->base($item['style']);
+            isset($item['graded']['style']) && $item['graded']['style'] = $this->styles->base($item['graded']['style']);
+
+            return $item;
+        }, $section['items']);
+
+        return $section;
     }
 
     public function unpack(array $parcel, callable $newId): array
@@ -42,12 +61,17 @@ final readonly class CarryCourse implements CourseParcels
         // Cada curso trae su propia copia de las preguntas, aunque dos cursos compartan alguna
         $own = fn (string $old): string => $newId("{$parcel['id']}|$old");
 
+        $category = $parcel['course']['category'] ?? null;
+        $alike = is_string($category) ? $this->categories->alike($category) : [];
         DB::table('courses')->insert([...$parcel['course'], ...$tenant, 'id' => $id, 'created_by' => $me]);
         DB::table('course_teachers')->insert([...$tenant, 'course_id' => $id, 'user_id' => $me]);
         $map = $this->banks->unpack($parcel['bank'], $id, $me, $own);
 
         // Antes que los elementos: el que muestra un certificado se enlaza al de aquí
         ['certificates' => $certificates, 'left' => $left] = $this->certificates->unpack($parcel['certificates'], $id, $newId);
+        if ($alike !== []) {
+            $left[] = "Su categoría «{$category}» se creó. ".Categories::told($alike).' Si son la misma, únelas en «Cursos», «Categorías».';
+        }
         $new = $after = $sets = $whole = [];
         foreach ($parcel['sections'] as $section) {
             $sectionId = $this->draft->addSection($id, $section['title']);

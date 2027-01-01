@@ -6,6 +6,7 @@ namespace App\Modules\Questions\Application\Import;
 
 use App\Modules\Questions\Application\Banks;
 use App\Modules\Questions\Application\QuestionImages;
+use App\Modules\Questions\Application\SaidMedia;
 use App\Modules\Questions\Domain\KindCatalog;
 use App\Shared\Files\UnreadableFile;
 use Illuminate\Support\Str;
@@ -108,7 +109,8 @@ final class NativeFile
             $path = $this->path($q['category'] ?? []);
             $media = [];
             $audio = null;
-            $content = $this->placed($content, $media, $audio);
+            $clips = [];
+            $content = $this->placed($content, $media, $audio, $clips);
             $figures = [];
             foreach (is_array($q['images'] ?? null) ? array_values($q['images']) : [] as $figure) {
                 $figures[] = $this->picture($figure);
@@ -118,10 +120,21 @@ final class NativeFile
             }
             $level = $q['level'] ?? null;
 
+            $said = [];
+            $named = function (string $written) use (&$said): string {
+                return (string) preg_replace_callback('/(?<=:)archivo-\d+(?=[\s|)])/', function (array $m) use (&$said): string {
+                    $file = $this->audio($m[0], 'said');
+                    $said[$file['id']] = $file;
+
+                    return $file['id'];
+                }, $written);
+            };
+            ['explanation' => $explanation, 'hint' => $hint, 'content' => $content] = SaidMedia::each(['explanation' => $text('explanation'), 'hint' => $text('hint'), 'content' => $content], $named);
+
             return new Found($number, $name, level: is_int($level) && $level >= 1 && $level <= 5 ? $level : null, data: [
-                'kind' => $kind, 'stem' => $text('stem'), 'hint' => $text('hint'), 'explanation' => $text('explanation'), 'content' => $content,
+                'kind' => $kind, 'stem' => $text('stem'), 'hint' => $hint, 'explanation' => $explanation, 'content' => $content,
                 ...(trim($text('case')) === '' ? [] : ['case' => $text('case')]), ...(($q['exam_only'] ?? false) === true ? ['exam_only' => true] : []),
-            ], before: $written, pictures: $figures, path: $path, native: true, media: $media, audio: $audio);
+            ], before: $written, pictures: $figures, path: $path, native: true, media: $media, audio: $audio, clips: $clips, said: $said);
         } catch (NotConverted $e) {
             return new Found($number, $name, error: $e->getMessage(), before: $written, native: true);
         }
@@ -148,11 +161,12 @@ final class NativeFile
      * @param  array<array-key, mixed>  $data
      * @param  array<string, Picture>  $media
      * @param  array{id: string, name: string, bytes: string}|null  $audio
+     * @param  array<string, array{id: string, name: string, bytes: string, video: bool}>  $clips
      * @return array<array-key, mixed>
      *
      * @throws NotConverted si nombra un archivo que no viene
      */
-    private function placed(array $data, array &$media, ?array &$audio): array
+    private function placed(array $data, array &$media, ?array &$audio, array &$clips, bool $inClue = false): array
     {
         foreach ($data as $key => $value) {
             if ($key === 'image' && $value !== null) {
@@ -160,12 +174,19 @@ final class NativeFile
                 $id = self::passing($picture['name']);
                 $media[$id] = $picture;
                 [$width, $height] = getimagesizefromstring($picture['bytes']) ?: [1, 1];
-                $data[$key] = ['id' => $id, 'ratio' => max(0.001, round($width / max(1, $height), 3))];
+                $data[$key] = ['id' => $id, 'ratio' => max(0.001, round($width / max(1, $height), 3)), ...(is_string($value['say'] ?? null) ? ['say' => $value['say']] : [])];
+            } elseif ($inClue && ($key === 'audio' || $key === 'video') && $value !== null) {
+                // Uno de otro sitio va con su dirección: la comprueba el tipo
+                if (! isset($value['url'])) {
+                    $clip = [...$this->audio($value, $key), 'video' => $key === 'video'];
+                    $clips[$clip['id']] = $clip;
+                    $data[$key] = ['id' => $clip['id'], 'name' => $clip['name']];
+                }
             } elseif ($key === 'audio' && $value !== null) {
                 $audio = $this->audio($value);
                 $data[$key] = ['id' => $audio['id'], 'name' => $audio['name']];
             } elseif (is_array($value)) {
-                $data[$key] = $this->placed($value, $media, $audio);
+                $data[$key] = $this->placed($value, $media, $audio, $clips, $inClue || $key === 'media');
             }
         }
 
@@ -216,12 +237,13 @@ final class NativeFile
      *
      * @throws NotConverted
      */
-    private function audio(mixed $named): array
+    private function audio(mixed $named, string $type = 'audio'): array
     {
-        [$name, $file] = $this->file($named, 'audio', 'el audio');
+        $called = $type === 'said' ? 'archivo' : $type;
+        [$name, $file] = $this->file($named, $type, "el $called");
         $bytes = is_string($file['data'] ?? null) ? base64_decode($file['data'], true) : false;
         if ($bytes === false || $bytes === '' || strlen($bytes) > self::AUDIO_BYTES) {
-            throw new NotConverted("El audio «{$name}» no se puede abrir.");
+            throw new NotConverted("El $called «{$name}» no se puede abrir.");
         }
         $title = is_string($file['name'] ?? null) ? Str::squish((string) preg_replace('~[/\\\\]+~', ' ', (string) self::plain($file['name']))) : '';
 

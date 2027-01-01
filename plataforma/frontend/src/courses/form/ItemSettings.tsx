@@ -61,6 +61,18 @@ export function ItemSettings({
       prefix="rule.conditions"
     />
   );
+  // En una partida programada las dos fechas dicen cuándo se juega: van juntas
+  const dated = type === 'GAME' && (v.shared as SharedSettings['GAME']).mode === 'SCHEDULED';
+  const opening = (
+    <Field
+      label={t.opensAt}
+      hint={say(t.opensAtHint)}
+      type="datetime-local"
+      value={toLocal(rule.opens_at)}
+      onChange={(e) => set({ opens_at: fromLocal(e.target.value) })}
+      error={errors['rule.opens_at']}
+    />
+  );
   return (
     <aside
       aria-label={t.settings}
@@ -75,6 +87,7 @@ export function ItemSettings({
         onChange={(e) => onChange({ section: e.target.value })}
         error={errors.section_id}
       />
+      {dated && opening}
       {/* Una tarea tiene su propio plazo, que puede aceptar entregas tardías */}
       {type !== 'TASK' && (
         <Field
@@ -86,7 +99,11 @@ export function ItemSettings({
           error={errors['rule.closes_at']}
         />
       )}
-      <Check checked={rule.visible} onChange={(e) => set({ visible: e.target.checked })}>
+      <Check
+        hint={t.visibleHint}
+        checked={rule.visible}
+        onChange={(e) => set({ visible: e.target.checked })}
+      >
         {say(t.visible)}
       </Check>
       {forSome && rule.visible && (groups.length > 0 || only !== null) && (
@@ -131,7 +148,7 @@ export function ItemSettings({
       {conditioned && conditions}
       <More
         used={
-          rule.opens_at !== null ||
+          (rule.opens_at !== null && !dated) ||
           rule.after !== null ||
           rule.comments === true ||
           (counts && type !== 'LIVE' && !rule.required) ||
@@ -152,14 +169,7 @@ export function ItemSettings({
             errors={errors}
           />
         )}
-        <Field
-          label={t.opensAt}
-          hint={say(t.opensAtHint)}
-          type="datetime-local"
-          value={toLocal(rule.opens_at)}
-          onChange={(e) => set({ opens_at: fromLocal(e.target.value) })}
-          error={errors['rule.opens_at']}
-        />
+        {!dated && opening}
         <Select
           label={t.after}
           hint={say(t.afterHint)}
@@ -175,7 +185,11 @@ export function ItemSettings({
         {counts && (
           <div>
             {counts && only === null && (
-              <Check checked={rule.required} onChange={(e) => set({ required: e.target.checked })}>
+              <Check
+                hint={t.requiredHint}
+                checked={rule.required}
+                onChange={(e) => set({ required: e.target.checked })}
+              >
                 {t.required}
               </Check>
             )}

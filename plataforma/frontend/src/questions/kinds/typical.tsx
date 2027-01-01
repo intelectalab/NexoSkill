@@ -148,6 +148,7 @@ export const caseTrueFalse = define<
       />
       <Field
         label={t.caseMessage}
+        hint={t.caseMessageHint}
         value={value.message}
         maxLength={500}
         onChange={(e) => onChange({ ...value, message: e.target.value })}

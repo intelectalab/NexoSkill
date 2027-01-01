@@ -18,7 +18,7 @@ final readonly class NewsStore
     /** @return list<array{id: string, title: string, body: string, visible: bool, at: string}> */
     public function all(): array
     {
-        return $this->told($this->db()->table('platform_news')->orderByDesc('created_at')->orderBy('id')->limit(200)->get()->all());
+        return $this->told($this->db()->table('platform_news')->orderByDesc('created_at')->orderBy('id')->get()->all());
     }
 
     /** @return list<array{id: string, title: string, body: string, visible: bool, at: string}> */

@@ -92,7 +92,7 @@ final class LandingStore
     {
         return array_values($this->db()->table('tenants')->join('tenant_settings', 'tenant_settings.tenant_id', '=', 'tenants.id')
             ->where('tenants.status', 'ACTIVE')->where('tenants.listed', true)
-            ->orderBy('tenants.name')->orderBy('tenants.id')->limit(1000)
+            ->orderBy('tenants.name')->orderBy('tenants.id')
             ->get(['tenants.name', 'tenants.slug', 'tenant_settings.level', 'tenant_settings.brand_color', 'tenant_settings.logo_file_id'])
             ->map(fn (object $row): array => [
                 'name' => $row->name,

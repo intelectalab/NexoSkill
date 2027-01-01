@@ -8,6 +8,7 @@ import { Closed } from '../questions/Player';
 import { FaceContext, faceOf } from '../questions/presentation';
 import { StageContext } from '../questions/stage';
 import { Stem } from '../questions/Stem';
+import { useDrawn } from '../questions/styles';
 import { Button } from '../ui/Button';
 import { Field } from '../ui/Field';
 import { Notice } from '../ui/Notice';
@@ -18,6 +19,7 @@ import { examTexts } from './examTexts';
 import { ReviewNote } from './ReviewNote';
 import { Running } from './Running';
 import { texts } from './texts';
+import { useSay } from '../template';
 
 const t = texts.quiz;
 const x = examTexts.cover;
@@ -114,6 +116,7 @@ export function Cover({
   onStart: (code: string | null) => Promise<void>;
   onSee: (id: string) => Promise<void>;
 }) {
+  const say = useSay();
   const [code, setCode] = useState('');
   const start = useSubmit(() => onStart(cover.needs_code ? code : null));
   const can = cover.attempts_left > 0 && !cover.closed;
@@ -126,7 +129,7 @@ export function Cover({
     rules.question_seconds ? x.each(rules.question_seconds) : false,
     rules.behaviour !== 'DEFERRED' && x[rules.behaviour],
     rules.wrong_penalty > 0 && x.penalty(rules.wrong_penalty),
-    rules.max_exits === null ? x.noted : x.exits(rules.max_exits),
+    rules.max_exits === null ? say(x.noted) : x.exits(rules.max_exits),
   ].filter((text) => typeof text === 'string');
   return (
     <section className={card}>
@@ -187,11 +190,12 @@ export function Cover({
               <li key={a.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <div>
                   <p className="font-semibold">
-                    {t.attempt(a.number)} · {scoreOf(a)}
+                    {t.attempt(a.number)} · {say(scoreOf(a))}
                   </p>
                   <p className="text-muted">
                     {when(a.finished_at)}
-                    {examTexts.reasons[a.reason] && ` · ${String(examTexts.reasons[a.reason])}`}
+                    {examTexts.reasons[a.reason] &&
+                      ` · ${say(String(examTexts.reasons[a.reason]))}`}
                   </p>
                 </div>
                 <Button
@@ -219,17 +223,22 @@ const scoreOf = (a: { percent: number | null; reason: EndReason | null }) =>
       : t.good(a.percent);
 
 function Finished({ attempt }: { attempt: QuizAttempt }) {
+  const say = useSay();
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => title.current?.focus(), []);
+  const { style } = faceOf(attempt.rules);
+  const { base, box } = useDrawn(style);
+  /** Quien necesita contraste alto lo necesita también al revisar. */
+  const strong = base === 'CONTRAST';
   return (
-    <div className="grid gap-5">
+    <div className="grid gap-5" {...(strong && box)}>
       <section className={card}>
         <h2 ref={title} tabIndex={-1} className="text-2xl font-bold outline-none">
           {t.result} · {t.attempt(attempt.number)}
         </h2>
-        <p className="text-3xl font-bold tabular-nums">{scoreOf(attempt)}</p>
+        <p className="text-3xl font-bold tabular-nums">{say(scoreOf(attempt))}</p>
         {attempt.reason && examTexts.reasons[attempt.reason] && (
-          <p>{examTexts.reasons[attempt.reason]}</p>
+          <p>{say(examTexts.reasons[attempt.reason] ?? '')}</p>
         )}
         {attempt.message && (
           <div className="text-lg">
@@ -237,14 +246,14 @@ function Finished({ attempt }: { attempt: QuizAttempt }) {
           </div>
         )}
         {!attempt.answers_shown && attempt.reason !== 'DISCARDED' && (
-          <p className="text-muted">{t.hidden[attempt.answers]}</p>
+          <p className="text-muted">{say(t.hidden[attempt.answers])}</p>
         )}
       </section>
       <FaceContext
         value={{
           ...faceOf(attempt.rules),
           // Aquí el veredicto va junto a la opción: sin verde ni rojo que se confundan con él
-          style: faceOf(attempt.rules).style === 'PLAIN' ? 'PLAIN' : 'VIVID',
+          style: strong || base === 'PLAIN' ? style : 'VIVID',
         }}
       >
         {attempt.questions.map((q) => (

@@ -27,8 +27,8 @@ final class QuestionSheet
         'kind' => 'Tipo', 'unit' => 'Materia', 'topic' => 'Tema', 'level' => 'Nivel', 'stem' => 'Enunciado',
         'option_a' => 'Opción A', 'option_b' => 'Opción B', 'option_c' => 'Opción C', 'option_d' => 'Opción D', 'option_e' => 'Opción E', 'option_f' => 'Opción F',
         'correct' => 'Correcta',
-        'feedback_a' => 'Mensaje A', 'feedback_b' => 'Mensaje B', 'feedback_c' => 'Mensaje C', 'feedback_d' => 'Mensaje D', 'feedback_e' => 'Mensaje E', 'feedback_f' => 'Mensaje F',
-        'hint' => 'Pista', 'explanation' => 'Explicación', 'image' => 'Imagen', 'variables' => 'Variables', 'formula' => 'Fórmula', 'tolerance' => 'Tolerancia',
+        'feedback_a' => 'Retroalimentación A', 'feedback_b' => 'Retroalimentación B', 'feedback_c' => 'Retroalimentación C', 'feedback_d' => 'Retroalimentación D', 'feedback_e' => 'Retroalimentación E', 'feedback_f' => 'Retroalimentación F',
+        'hint' => 'Pista', 'explanation' => 'Retroalimentación', 'image' => 'Imagen', 'variables' => 'Variables', 'formula' => 'Fórmula', 'tolerance' => 'Tolerancia',
         'rules' => 'Reglas', 'measure' => 'Unidad',
     ];
 
@@ -501,8 +501,10 @@ final class QuestionSheet
             $fields[SheetReader::plain($title)] = $field;
         }
         foreach (range('a', 'f') as $letter) {
-            $fields["feedback $letter"] = "feedback_$letter";
+            $fields["feedback $letter"] = $fields["mensaje $letter"] = "feedback_$letter";
         }
+        // Como se llamaba antes: las hojas que ya tienen siguen sirviendo
+        $fields['explicacion'] = 'explanation';
         $columns = [];
         foreach ($titles as $index => $title) {
             $field = $fields[SheetReader::plain($title)] ?? null;

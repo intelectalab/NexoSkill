@@ -122,7 +122,12 @@ export function Register({
         )}
         {plan ? (
           <>
-            <PlanTable parts={plan.calendar} total={plan.total} />
+            <PlanTable
+              parts={plan.calendar}
+              total={plan.total}
+              by={plan.due_by}
+              advance={plan.may_advance}
+            />
             <Select
               label={moduleTexts.register.paid}
               options={Object.fromEntries(

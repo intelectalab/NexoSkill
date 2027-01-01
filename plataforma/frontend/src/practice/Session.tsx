@@ -102,6 +102,7 @@ function Run({
             return String(fresh.questions.find((q) => q.id === question)?.prompt.audio);
           },
           voice: '',
+          piece: (piece, to) => practice.piece(session.id, question, piece, to),
         })}
         onAnswer={async (question, key, response) => {
           const outcome = await practice.answer(session.id, question, key, response);

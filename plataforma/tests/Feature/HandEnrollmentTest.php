@@ -100,7 +100,7 @@ it('matriculado a mano debe sus cuotas, y en efectivo se abren una por una', fun
     ($this->pay)(0)->assertNoContent();
     expect(($this->open)($course))->toBe(['Bienvenida', 'Módulo 1']);
     $lock = ($this->learn)($course)['sections'][2]['module'];
-    expect($lock)->toBe(['reason' => 'MODULE', 'at' => '2027-02-04', 'company' => false, 'part' => 1, 'paid' => false]);
+    expect($lock)->toMatchArray(['reason' => 'MODULE', 'at' => '2027-02-04', 'company' => false, 'part' => 1, 'paid' => false, 'amount' => '150.00', 'order' => $orders[1]->id, 'needs' => null]);
 
     // Con todo lo abierto terminado, el avance no llega a 100
     ($this->as)('luis');
@@ -251,7 +251,7 @@ it('pagar antes abre antes, salvo que el curso lleve su propio ritmo', function 
     ($this->pay)(1, 'eva');
     expect(($this->open)($course, 'eva'))->toBe(['Bienvenida', 'Módulo 1']);
     // Y se le dice por qué
-    expect(($this->learn)($course, 'eva')['sections'][2]['module'])->toBe(['reason' => 'MODULE', 'at' => '2027-02-04', 'company' => false, 'part' => 1, 'paid' => true]);
+    expect(($this->learn)($course, 'eva')['sections'][2]['module'])->toMatchArray(['reason' => 'MODULE', 'at' => '2027-02-04', 'company' => false, 'part' => 1, 'paid' => true, 'order' => null, 'needs' => ['item' => null, 'on' => '2027-02-04', 'any' => false]]);
     // A Luis no le cambia lo que ya tenía
     expect(($this->open)($course))->toBe(['Bienvenida', 'Módulo 1', 'Módulo 2']);
     $this->travelTo('2027-02-04 15:00:00');

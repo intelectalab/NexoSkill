@@ -11,7 +11,7 @@ export const lasting = (n: number) =>
 
 export const examTexts = {
   form: {
-    presets: 'Más reglas: parte de…',
+    presets: 'Más reglas ya listas',
     presetsHint: 'Llena las opciones de abajo. Después cambias lo que quieras.',
     presetNames: {
       free: 'Práctica libre',
@@ -53,7 +53,7 @@ export const examTexts = {
       ALL: 'Todas en una página',
       FORWARD: 'Una por una, sin volver',
     },
-    modeOther: 'A tu manera',
+    modeOther: 'Personalizado',
     modeHints: {
       BACK: 'Para un examen normal: revisa todo antes de entregar.',
       ALL: 'Para una práctica corta: baja y responde.',
@@ -67,7 +67,7 @@ export const examTexts = {
     sequential: 'No puede volver a una página que ya pasó',
     sequentialHint:
       'Lo que dejó en blanco se queda así. Sin marcar, revisa todo antes de entregar.',
-    behaviour: 'Sabe cómo le fue',
+    behaviour: 'Cuándo sabe si acertó',
     behaviourHint: 'Para un examen, al entregar. Pregunta por pregunta sirve para practicar.',
     behaviours: {
       DEFERRED: 'Al entregar',
@@ -90,11 +90,11 @@ export const examTexts = {
     penaltyHint: 'Del puntaje de esa pregunta. En blanco no resta.',
     partial: 'Vale lo que acertó a medias',
     partialHint: 'En las de varias respuestas o de relacionar. Sin marcar, es todo o nada.',
-    bands: 'Mensaje según la nota (opcional)',
-    bandsHint: 'Lo lee el alumno junto a su resultado. Sin ninguno, ve solo su nota.',
-    addBand: 'Agregar un mensaje',
+    bands: 'Retroalimentación según la nota (opcional)',
+    bandsHint: 'La lee el alumno junto a su resultado. Sin ninguna, ve solo su nota.',
+    addBand: 'Agregar una retroalimentación',
     from: 'Desde, en %',
-    message: 'Mensaje',
+    message: 'Retroalimentación',
     access: 'Quién puede entrar',
     accessNow: 'La clave, las redes y las salidas valen apenas guardas, sin publicar otra vez.',
     hasCode: 'Pide una clave para empezar',

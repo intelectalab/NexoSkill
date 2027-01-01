@@ -24,13 +24,14 @@ final class RemindInstallments implements ShouldBeUnique, ShouldQueue
 
     public int $uniqueFor = 600;
 
-    public function handle(TenantContext $context, Calendar $calendar, CompanyCharges $charges): void
+    public function handle(TenantContext $context, Calendar $calendar, CompanyCharges $charges, Readiness $readiness): void
     {
         /** @var list<object{id: string}> $tenants */
         $tenants = DB::select('select id from app.active_tenants() as t(id)');
         foreach ($tenants as $tenant) {
             try {
-                $context->runForTenant($tenant->id, fn () => $context->elevate(function () use ($calendar, $charges): void {
+                $context->runForTenant($tenant->id, fn () => $context->elevate(function () use ($calendar, $charges, $readiness): void {
+                    $readiness->settleAll();
                     $this->remind($calendar);
                     $charges->remindAll();
                 }));

@@ -19,6 +19,9 @@ final readonly class KindRules
     /** Los ejemplos del editor. Una prueba de la interfaz los mantiene iguales. */
     private const string SAMPLES = 'frontend/src/questions/samples.json';
 
+    /** Lo que acompaña a una pista, o la reemplaza. Lo de otro sitio va con su dirección. */
+    private const string MEDIA = 'opcional, objeto con una imagen de «files», un audio o un video: {"image": {"file": "imagen-1"}, "audio": {"url": "https://….mp3"}, "video": {"url": "https://…"}}. Si la pregunta tiene dos lados, uno por lado';
+
     /** @return array{fields: array<string, string>, rules: list<string>} por el nombre de cada campo, y cada comprobación en una línea */
     public function of(string $kind): array
     {
@@ -31,6 +34,11 @@ final readonly class KindRules
             $name = self::name($at);
             // Un archivo se nombra: su identificador y sus medidas los pone el sistema
             if ($name === '' || preg_match('/(?:^|\.)(?:image|audio)\./', $name) === 1) {
+                continue;
+            }
+            if (preg_match('/(?:^|\.)media$/', $name) === 1) {
+                $fields[$name] = self::MEDIA;
+
                 continue;
             }
             $fields[$name] = preg_match('/(?:^|\.)(image|audio)$/', $name, $m) === 1
@@ -102,6 +110,7 @@ final readonly class KindRules
         $parts = [match (true) {
             isset($of['required']) => 'obligatorio',
             isset($of['required_if']) => 'obligatorio si '.$field(explode(',', $of['required_if'], 2)[0]).' es '.str_replace(',', ' o ', explode(',', $of['required_if'], 2)[1] ?? ''),
+            isset($of['required_without']) => 'obligatorio si no lleva '.$field($of['required_without']),
             isset($of['required_with']) => 'obligatorio si hay '.$field($of['required_with']),
             default => 'opcional',
         }, match (true) {

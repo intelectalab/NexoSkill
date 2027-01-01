@@ -26,6 +26,11 @@ final readonly class Tickets
 {
     public function __construct(private TenantContext $context, private CurrentPerson $person, private InstitutionSide $side, private CourseDirectory $courses, private DatedItems $dated) {}
 
+    public function count(): int
+    {
+        return DB::table('support_tickets')->where('author_id', $this->person->id())->whereNull('merged_into')->count();
+    }
+
     /** @return list<array<string, mixed>> */
     public function mine(): array
     {

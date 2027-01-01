@@ -1,4 +1,5 @@
 import { request } from '../../http';
+import { listed } from '../../ui/listed';
 
 export interface Turn {
   id: string;
@@ -67,5 +68,7 @@ export const limits = {
   chat: (on: boolean) =>
     request<Data<Limits>>('PUT', '/ai/limits/chat', { body: { on } }).then(only),
   alerts: (signal?: AbortSignal) =>
-    request<Data<Alert[]>>('GET', '/ai/alerts', signal ? { signal } : {}).then(only),
+    request<Data<Alert[]> & { total?: number }>('GET', '/ai/alerts', signal ? { signal } : {}).then(
+      listed,
+    ),
 };

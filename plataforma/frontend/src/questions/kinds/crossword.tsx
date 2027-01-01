@@ -2,6 +2,9 @@ import { Grid3x3 } from 'lucide-react';
 import { type KeyboardEvent, useRef, useState } from 'react';
 
 import { Field } from '../../ui/Field';
+import { type Media, nameOf } from '../media/clue';
+import { ClueField, mediaErrorOf } from '../media/ClueField';
+import { ClueView } from '../media/ClueView';
 import { texts } from '../texts';
 import { define, removeAt, replaceAt } from './define';
 import { Rows } from './rows';
@@ -11,6 +14,7 @@ const t = texts.crossword;
 interface Word {
   answer: string;
   clue: string;
+  media?: Media;
 }
 interface Entry {
   id: string;
@@ -20,6 +24,7 @@ interface Entry {
   down: boolean;
   length: number;
   text: string;
+  media?: Media;
 }
 interface Prompt {
   rows: number;
@@ -100,6 +105,8 @@ function Board({
     }
   };
 
+  const said = (e: Entry) => nameOf(e, e.number - 1);
+
   const clues = (down: boolean, title: string) => {
     const list = prompt.entries.filter((e) => e.down === down);
     if (list.length === 0) return null;
@@ -116,9 +123,15 @@ function Board({
                 onClick={() => choose(e)}
                 className="aria-pressed:bg-soft enabled:hover:bg-soft min-h-11 w-full rounded-lg px-3 py-1.5 text-left"
               >
-                <strong className="tabular-nums">{e.number}.</strong> {e.text}{' '}
+                <strong className="tabular-nums">{e.number}.</strong> {e.text || said(e)}{' '}
                 <span className="text-muted">({t.letters(e.length)})</span>
               </button>
+              {/* Debajo del botón que la elige: verla o oírla no cambia de palabra */}
+              {e.media && (
+                <div className="px-3 pb-2">
+                  <ClueView clue={{ text: '', media: e.media }} label={said(e)} />
+                </div>
+              )}
             </li>
           ))}
         </ul>
@@ -161,7 +174,7 @@ function Board({
                 spellCheck={false}
                 aria-label={
                   own &&
-                  `${String(own.number)} ${t.direction(own.down)}: ${own.text}, ${t.cell(cellsOf(own).indexOf(key) + 1, own.length)}`
+                  `${String(own.number)} ${t.direction(own.down)}: ${said(own)}, ${t.cell(cellsOf(own).indexOf(key) + 1, own.length)}`
                 }
                 value={cells[key] ?? ''}
                 onChange={(e) => type(key, e.target.value)}
@@ -230,23 +243,26 @@ export const crossword = define<
     >
       {(i) => {
         const row = value.words[i] ?? blank;
-        const set = (change: Partial<Word>) =>
-          onChange({ words: replaceAt(value.words, i, { ...row, ...change }) });
+        const set = (next: Word) => onChange({ words: replaceAt(value.words, i, next) });
         return (
           <div className="grid gap-3 sm:grid-cols-[2fr_3fr]">
             <Field
               label={t.word(i + 1)}
               value={row.answer}
               maxLength={20}
-              onChange={(e) => set({ answer: e.target.value })}
+              onChange={(e) => set({ ...row, answer: e.target.value })}
               error={errors[`words.${String(i)}.answer`]}
             />
-            <Field
+            <ClueField
               label={t.clue(i + 1)}
-              value={row.clue}
+              value={{ text: row.clue, media: row.media }}
+              answer={row.answer}
               maxLength={200}
-              onChange={(e) => set({ clue: e.target.value })}
+              onChange={({ text, media }) =>
+                set({ answer: row.answer, clue: text, ...(media && { media }) })
+              }
               error={errors[`words.${String(i)}.clue`]}
+              mediaError={mediaErrorOf(errors, `words.${String(i)}.media`)}
             />
           </div>
         );

@@ -2,6 +2,7 @@
  * El texto con formato se guarda como texto simple con marcas, nunca como HTML. Bloques, separados por una línea en blanco:
  *   # Título · ## Subtítulo · - lista · 1. lista · > cita · | tabla | · ![qué se ve](imagen:…) · [[archivo:…|nombre]]
  *   [[video:https://…]] · [[sitio:https://…]] lo de otro sitio, de los permitidos
+ *   [[video:…|nombre]] un video subido · [[audio:https://…|nombre]] un audio que está en otro sitio
  *   ::: aviso … ::: · ::: aviso informacion … ::: · ::: columnas … +++ … ::: · ``` código ```
  * Dentro de una línea:
  *   \(\frac{1}{2}\) una fórmula de LaTeX · **negrita** · *cursiva* · {_subrayado_} · [texto](https://…) · `x^2 + 1` · {br} · \* para escribir el signo tal cual
@@ -30,7 +31,9 @@ export interface ImageBlock {
   credit: string;
 }
 export interface FileBlock {
-  type: 'file' | 'audio';
+  /** «movie»: un video subido. Uno de otro sitio es «video». */
+  type: 'file' | 'audio' | 'movie';
+  /** De un audio enlazado, su dirección. */
   id: string;
   name: string;
 }
@@ -205,7 +208,9 @@ const IMAGE = new RegExp(
   `^!\\[((?:\\\\.|[^\\\\\\]])*)\\]\\((imagen:${ID}|dibujo:[a-z-]+)(?: (chica|mediana|grande))?(?: (izquierda|centro|derecha))?(?: "([^"]*)")?\\)$`,
   'u',
 );
-const FILE = new RegExp(`^\\[\\[(archivo|audio):(${ID})\\|([^\\]\\n]*)\\]\\]$`);
+const FILE = new RegExp(
+  `^\\[\\[(?:(archivo|audio|video):(${ID})|(audio):(https:\\/\\/[^\\s\\]|]+))\\|([^\\]\\n]*)\\]\\]$`,
+);
 const SITE = /^\[\[sitio:(https:\/\/[^\s\]]+)\]\]$/;
 const VIDEO = /^\[\[video:(https:\/\/[^\s\]]+)\]\]$/;
 const unescape = (text: string) => text.replace(new RegExp(`\\\\([${ESCAPABLE}])`, 'g'), '$1');
@@ -228,9 +233,9 @@ function readBlock(text: string): Block {
   const file = FILE.exec(text);
   if (file)
     return {
-      type: file[1] === 'audio' ? 'audio' : 'file',
-      id: file[2] ?? '',
-      name: file[3] ?? '',
+      type: file[1] === 'archivo' ? 'file' : file[1] === 'video' ? 'movie' : 'audio',
+      id: file[2] ?? file[4] ?? '',
+      name: file[5] ?? '',
     };
   const video = VIDEO.exec(text);
   if (video) return { type: 'video', url: video[1] ?? '' };
@@ -334,6 +339,7 @@ const plainBlock = (b: Block): string => {
       return b.alt;
     case 'file':
     case 'audio':
+    case 'movie':
       return b.name;
     case 'video':
     case 'site':

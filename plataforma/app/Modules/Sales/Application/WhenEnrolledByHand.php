@@ -22,8 +22,11 @@ final readonly class WhenEnrolledByHand
         if ($plan === null) {
             return;
         }
-        if ($event->pay->charge === 'PAID' && ! in_array($event->pay->method, PayMethods::all(), true)) {
+        if (in_array($event->pay->charge, ['PAID', 'UNTIL'], true) && ! in_array($event->pay->method, PayMethods::all(), true)) {
             throw ValidationException::withMessages(['method' => 'Elige cómo pagó.']);
+        }
+        if ($event->pay->paid > count($plan->amounts)) {
+            throw ValidationException::withMessages(['paid' => 'Este curso no tiene tantas cuotas.']);
         }
         $title = $this->courses->titles([$id])[$id] ?? '';
         $this->orders->enterByHand(new Product($id, false, $title, [$id => $title], $plan->total(), count($plan->amounts), $plan), $event->studentIds, $event->pay, $event->startsOn);

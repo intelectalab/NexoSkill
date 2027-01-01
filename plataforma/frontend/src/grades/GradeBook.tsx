@@ -42,7 +42,7 @@ export function GradeBook({ courseId }: { courseId: string }) {
   return (
     <div className="grid gap-4">
       <p className="text-muted">
-        {t.detail} {book.scale && t.pass(book.scale.pass)}
+        {say(t.detail)} {book.scale && t.pass(book.scale.pass)}
       </p>
       <Button
         look="plain"

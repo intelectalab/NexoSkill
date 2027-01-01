@@ -1,5 +1,5 @@
 import { Empty } from '../ui/Empty';
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 
 import { texts as course } from '../courses/texts';
 import { HowToButton } from '../institution/HowTo';
@@ -12,10 +12,12 @@ import { Field } from '../ui/Field';
 import { More } from '../ui/More';
 import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
+import { SavePageContext, useSavePart } from '../ui/saving';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { grading, type Scale, scales, type Weights as Settings } from './api';
 import { texts } from './texts';
+import { useSay } from '../template';
 
 const t = texts.weights;
 
@@ -56,11 +58,26 @@ function WeightsForm({
   scaleList: Scale[];
   onSaved: () => void;
 }) {
-  const [value, setValue] = useState(initial);
+  const say = useSay();
+  // En los ajustes del curso se guarda con el botón de toda la pantalla
+  const page = useContext(SavePageContext);
+  const [value, setValue] = useState(
+    () => page?.peek<{ value: Settings }>('weights').value ?? initial,
+  );
+  const part = useSavePart<{ value: Settings }>(
+    page,
+    'weights',
+    async ({ value: next = initial }) => {
+      setValue(await grading.saveWeights(courseId, next));
+      onSaved();
+    },
+    { together: true },
+  );
   const [affected, setAffected] = useState<number | null>(null);
   const [saved, setSaved] = useState(false);
   const change = (next: Partial<Settings>) => {
     setValue({ ...value, ...next });
+    part.change({ value: { ...value, ...next } });
     setAffected(null);
     setSaved(false);
   };
@@ -70,7 +87,7 @@ function WeightsForm({
     onSaved();
   });
   const preview = useSubmit(async () => setAffected(await grading.preview(courseId, value)));
-  const fields = { ...preview.fields, ...save.fields };
+  const fields = { ...preview.fields, ...save.fields, ...part.fields };
   const message = save.message ?? preview.message ?? fields.items;
   const grouped = value.mode === 'GROUPED';
   const newGroup = (name = '') => ({
@@ -81,9 +98,13 @@ function WeightsForm({
   });
 
   return (
-    <form className="grid gap-6" onSubmit={save.onSubmit} noValidate>
+    <form
+      className="grid gap-6"
+      onSubmit={part.inPage ? (e) => e.preventDefault() : save.onSubmit}
+      noValidate
+    >
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <p className="text-muted">{t.detail}</p>
+        <p className="text-muted">{say(t.detail)}</p>
         <HowToButton guide={toolGuides.weights} name={course.editor.views.weights} />
       </div>
       <Check
@@ -273,15 +294,17 @@ function WeightsForm({
 
       {message && <Notice>{message}</Notice>}
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={save.busy}>
-          {texts.save}
-        </Button>
+        {!part.inPage && (
+          <Button type="submit" disabled={save.busy}>
+            {texts.save}
+          </Button>
+        )}
         <Button look="plain" onClick={preview.run} disabled={preview.busy}>
-          {t.preview}
+          {say(t.preview)}
         </Button>
       </div>
       <p role="status" className="font-semibold empty:hidden">
-        {saved ? t.saved : affected !== null && t.affected(affected)}
+        {saved ? t.saved : affected !== null && say(t.affected(affected))}
       </p>
     </form>
   );

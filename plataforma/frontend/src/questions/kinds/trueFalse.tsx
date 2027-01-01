@@ -4,7 +4,9 @@ import { useId } from 'react';
 import { Field } from '../../ui/Field';
 import { plain } from '../../ui/plain';
 import { WithFormulas } from '../../ui/RichText';
-import { lookOf, type Style, toneOf, useFace } from '../presentation';
+import { lookOf, toneOf, useFace } from '../presentation';
+import type { Tone } from '../styles';
+import { SaidField } from '../media/SaidField';
 import { texts } from '../texts';
 import { type Chip, define, removeAt, replaceAt } from './define';
 import { Rows } from './rows';
@@ -29,7 +31,7 @@ export function Pair({
   onChange,
   disabled = false,
   tall = false,
-  style = 'PLAIN',
+  tone: drawn = 'PLAIN',
 }: {
   label: string;
   value: boolean | null;
@@ -37,18 +39,19 @@ export function Pair({
   disabled?: boolean;
   /** Con la marca encima, para una sola afirmación. */
   tall?: boolean;
-  style?: Style;
+  /** Con qué colores. */
+  tone?: Tone;
 }) {
   const name = useId();
   return (
     <div role="radiogroup" aria-label={label} className="grid grid-cols-2 gap-3">
       {[true, false].map((side) => {
         const Icon = side ? Check : X;
-        const tone = toneOf(style, side ? 0 : 1);
+        const tone = toneOf(drawn, side ? 0 : 1);
         return (
           <label
             key={String(side)}
-            className={`has-focus-visible:outline-brand-ink flex items-center justify-center gap-2 rounded-xl border-2 px-2 font-semibold has-focus-visible:outline-2 has-focus-visible:outline-offset-2 ${tone.box} ${tall ? 'min-h-37 flex-col text-lg sm:text-[1.375rem]' : 'min-h-14'} ${disabled ? '' : style === 'PLAIN' ? 'hover:border-brand-ink cursor-pointer' : 'cursor-pointer'}`}
+            className={`has-focus-visible:outline-brand-ink flex items-center justify-center gap-2 rounded-xl border-2 px-2 font-semibold has-focus-visible:outline-2 has-focus-visible:outline-offset-2 ${tone.box} ${tall ? 'min-h-37 flex-col text-lg sm:text-[1.375rem]' : 'min-h-14'} ${disabled ? '' : drawn === 'PLAIN' ? 'hover:border-brand-ink cursor-pointer' : 'cursor-pointer'}`}
           >
             <input
               type="radio"
@@ -62,7 +65,7 @@ export function Pair({
               aria-hidden="true"
               className={
                 tall
-                  ? `${style === 'PLAIN' ? 'bg-soft text-muted' : tone.badge} size-14 shrink-0 rounded-full p-3`
+                  ? `${drawn === 'PLAIN' ? 'bg-soft text-muted' : tone.badge} size-14 shrink-0 rounded-full p-3`
                   : 'size-5 shrink-0'
               }
             />
@@ -135,11 +138,11 @@ export const trueFalse = define<
                 onChange={(value) => set(i, { value })}
               />
               {valueError && <p className="text-bad font-semibold">{valueError}</p>}
-              <Field
+              <SaidField
                 label={t.feedback}
+                hint={t.feedbackHint}
                 value={row.feedback}
-                maxLength={500}
-                onChange={(e) => set(i, { feedback: e.target.value })}
+                onChange={(feedback) => set(i, { feedback })}
                 error={errors[`statements.${String(i)}.feedback`]}
               />
             </>
@@ -149,7 +152,7 @@ export const trueFalse = define<
     );
   },
   Answer: ({ prompt, value, onChange, disabled }) => {
-    const { look, style } = useFace(lookOf('tf', prompt));
+    const { look, tone } = useFace(lookOf('tf', prompt));
     const tall = look === 'TILES';
     return (
       <ol className="grid gap-5">
@@ -161,7 +164,7 @@ export const trueFalse = define<
             <Pair
               label={plain(s.text)}
               tall={tall}
-              style={style}
+              tone={tone}
               value={value?.values[s.id] ?? null}
               disabled={disabled}
               onChange={(side) => onChange({ values: { ...value?.values, [s.id]: side } })}

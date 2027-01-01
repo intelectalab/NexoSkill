@@ -9,6 +9,10 @@ export interface Template {
   stem?: string;
   /** Parte de una foto: al elegirla, lo que sigue es ponerla. */
   photo?: boolean;
+  /** Lo que sigue después de poner la foto. Sin decirlo, lo de siempre. */
+  hint?: string;
+  /** A los adultos les sale primero. */
+  first?: boolean;
   make: () => Draft;
 }
 

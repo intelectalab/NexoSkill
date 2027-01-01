@@ -25,3 +25,14 @@ it('sabe qué archivos muestra un texto', function (): void {
         ->and(Marks::shows('[[audio:'.SOME_FILE.'|voz]]', SOME_FILE))->toBeTrue()
         ->and(Marks::shows('Solo el número: '.SOME_FILE, SOME_FILE))->toBeFalse();
 });
+
+it('separa lo subido de lo enlazado, y a la IA solo le llega el texto con el nombre de cada cosa', function (): void {
+    $text = "Mira \\(x\\).\n\n[[audio:".SOME_FILE."|voz.mp3]]\n\n[[video:".SOME_FILE."|clase.mp4]]\n\n[[audio:https://cdn.test/a.mp3|otra voz]]\n\n[[video:https://youtu.be/abcdefghijk]]";
+    expect(Marks::embeds($text))->toHaveCount(4)->and(Marks::files($text))->toBe([SOME_FILE])
+        ->and(Marks::links($text))->toBe(['https://cdn.test/a.mp3', 'https://youtu.be/abcdefghijk'])
+        ->and(Marks::named($text))->toBe("Mira \\(x\\).\n\nvoz.mp3\n\nclase.mp4\n\notra voz\n\nhttps://youtu.be/abcdefghijk")
+        ->and(Marks::plain('[[video:'.SOME_FILE.'|clase.mp4]]'))->toBe('clase.mp4')
+        ->and(Marks::shows('[[video:'.SOME_FILE.'|clase.mp4]]', SOME_FILE))->toBeTrue()
+        // Escrito en medio de una frase es texto
+        ->and(Marks::embeds('Usa [[audio:x|y]] así'))->toBe([]);
+});

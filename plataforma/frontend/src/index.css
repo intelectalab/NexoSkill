@@ -62,6 +62,10 @@
   --color-opt-6: light-dark(#4a5a78, #b3c2dc);
   --color-on-opt: light-dark(#ffffff, #14181d);
   --color-show: #2a1a66;
+  /* La tarjeta de una opción en un estilo con tarjetas, su letra, y ella misma ya elegida. Los pone questions/styles.ts */
+  --color-face: var(--color-surface);
+  --color-face-ink: var(--color-ink);
+  --color-face-on: var(--color-soft);
   --color-world-1: #b8283d;
   --color-world-2: #1b57ad;
   --color-world-3: #965200;
@@ -1098,7 +1102,25 @@ select:not([multiple]) {
 }
 
 /* «Vivo intenso»: el fondo de color ocupa toda la caja, y lo de adentro usa los colores de noche. Fuera de las capas, para pesar más que el fondo de la caja */
-[data-face='INTENSE'] {
+/* Un estilo de pregunta hecho de valores: sus colores llegan como variables, desde questions/styles.ts */
+[data-paint] {
+  background: linear-gradient(135deg, var(--face-from), var(--face-to));
+  border-color: var(--color-line);
+  color: var(--color-ink);
+}
+[data-paint='DARK'] {
+  color-scheme: dark;
+  border-color: transparent;
+}
+[data-paint='LIGHT'] {
+  color-scheme: light;
+}
+
+@utility face-weight {
+  font-weight: var(--face-weight, 700);
+}
+
+[data-face='INTENSE']:not([data-paint]) {
   color-scheme: dark;
   background: var(--color-show);
   border-color: transparent;

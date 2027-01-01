@@ -2,7 +2,7 @@ import { X } from 'lucide-react';
 import { useState } from 'react';
 
 import { say, useSay } from '../say';
-import { sounds } from '../sound';
+import { sounds } from '../../ui/sound';
 import type { Won } from './api';
 import { art, isSticker, stickers } from './art';
 import { Build, Order, Pairs, Pop, Shadow, Sort } from './Mechanics';

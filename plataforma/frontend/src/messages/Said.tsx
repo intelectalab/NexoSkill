@@ -12,17 +12,18 @@ export function Said({
   you: string;
 }) {
   const end = useRef<HTMLLIElement>(null);
-  const count = messages.length;
+  const last = messages.at(-1)?.id;
   useEffect(() => {
     // Entre llaves: hay navegadores que devuelven una promesa, y React la tomaría por limpieza
     end.current?.scrollIntoView({ block: 'center' });
-  }, [count]);
+    // Ver los anteriores no mueve a nadie de donde está leyendo
+  }, [last]);
   return (
     <ul className="grid gap-3">
-      {messages.map((m, i) => (
+      {messages.map((m) => (
         <li
           key={m.id}
-          ref={i === count - 1 ? end : undefined}
+          ref={m.id === last ? end : undefined}
           className={`grid max-w-[85%] gap-1 rounded-2xl px-4 py-3 ${
             m.mine ? 'bg-soft justify-self-end' : 'border-line bg-surface justify-self-start border'
           }`}

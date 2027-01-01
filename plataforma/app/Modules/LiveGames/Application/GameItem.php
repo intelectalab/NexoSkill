@@ -34,18 +34,30 @@ final readonly class GameItem implements PlayedGames
             $done = array_any($this->standing->of($courseId, $me), fn (array $s): bool => in_array($itemId, $s['done'], true));
 
             // El código no hace falta: se entra desde aquí
-            return ['staff' => false, 'text' => $open['content']['text'] ?? '', 'done' => $done, 'closed' => $open['closed'], 'games' => array_map(fn (array $g): array => ['id' => $g['id'], 'title' => $g['title'], 'players' => $g['players']], $games)];
+            return ['staff' => false, 'text' => $open['content']['text'] ?? '', 'done' => $done, 'closed' => $open['closed'], 'games' => array_map(fn (array $g): array => ['id' => $g['id'], 'title' => $g['title'], 'players' => $g['players']], $games), ...self::kind($open['content'], $open['closes_at'])];
         }
         $this->courses->authorize($courseId);
         $item = $this->published($courseId, $itemId);
 
-        return ['staff' => true, 'text' => $item['content']['text'] ?? '', 'closed' => self::isOver($item), 'games' => $games, 'people' => $this->attendance($courseId, $itemId, $item)];
+        return ['staff' => true, 'text' => $item['content']['text'] ?? '', 'closed' => self::isOver($item), 'games' => $games, 'people' => $this->attendance($courseId, $itemId, $item), ...self::kind($item['content'], $item['closes_at'])];
+    }
+
+    /**
+     * @param  array<string, mixed>  $content
+     * @return array<string, mixed>
+     */
+    private static function kind(array $content, ?string $closes): array
+    {
+        return GameSettings::isScheduled($content) ? ['mode' => GameSettings::SCHEDULED, 'seconds' => (int) $content['seconds'], 'total' => count($content['questions']), 'closes_at' => $closes] : ['mode' => 'CLASS'];
     }
 
     /** El título para la partida. Se detiene si no es una partida de este curso o si sus fechas no lo permiten. */
     public function toPlay(string $courseId, string $itemId): string
     {
         $item = $this->published($courseId, $itemId);
+        if (GameSettings::isScheduled($item['content'])) {
+            Games::refuse('SCHEDULED', 'Esta partida es programada: cada alumno la juega solo, cuando puede. Para jugarla en clase, cámbialo en la actividad.');
+        }
         if ($item['hidden'] || self::isOver($item) || ($item['opens_at'] !== null && now()->lt(Carbon::parse($item['opens_at'])))) {
             Games::refuse('ITEM_NOT_OPEN', $item['hidden'] ? 'Esta actividad está oculta. Muéstrala a tus alumnos para jugarla.' : (self::isOver($item) ? 'Esta actividad ya cerró. Cambia su fecha de cierre para jugarla.' : 'Esta actividad todavía no se abre. Cambia su fecha para jugarla.'));
         }
@@ -82,7 +94,8 @@ final readonly class GameItem implements PlayedGames
 
     public function played(array $itemIds): bool
     {
-        return $itemIds !== [] && $this->context->elevate(fn (): bool => DB::table('live_game_answers as a')->join('live_games as g', 'g.id', '=', 'a.game_id')->whereIn('g.activity_id', $itemIds)->exists());
+        return $itemIds !== [] && $this->context->elevate(fn (): bool => DB::table('live_game_answers as a')->join('live_games as g', 'g.id', '=', 'a.game_id')->whereIn('g.activity_id', $itemIds)->exists()
+            || DB::table('game_runs')->whereIn('activity_id', $itemIds)->exists());
     }
 
     /**
@@ -93,7 +106,8 @@ final readonly class GameItem implements PlayedGames
     {
         $standing = array_column($this->standing->of($courseId), 'done', 'student_id');
         $ids = $this->standing->among($item['groups'] ?? null, array_map(strval(...), array_keys($standing)));
-        $played = $this->context->elevate(fn (): array => DB::table('live_game_answers as a')->join('live_games as g', 'g.id', '=', 'a.game_id')->where('g.activity_id', $itemId)->distinct()->pluck('a.user_id')->flip()->all());
+        $played = $this->context->elevate(fn (): array => DB::table('live_game_answers as a')->join('live_games as g', 'g.id', '=', 'a.game_id')->where('g.activity_id', $itemId)->distinct()->pluck('a.user_id')
+            ->merge(DB::table('game_runs')->where('activity_id', $itemId)->pluck('user_id'))->flip()->all());
         $rows = [];
         foreach ($this->people->describe($ids) as $id => $p) {
             $rows[] = ['id' => $id, 'name' => trim("{$p['first_name']} {$p['last_name']}"), 'state' => ! in_array($itemId, $standing[$id], true) ? 'MISSING' : (isset($played[$id]) ? 'PLAYED' : 'MARKED')];

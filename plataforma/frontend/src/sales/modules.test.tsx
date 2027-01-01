@@ -1,12 +1,14 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import type { Draft } from '../courses/api';
 import { Sale } from '../courses/setup/Sale';
 import { InstitutionPage } from '../institution/InstitutionPage';
 import { PLAIN } from '../template';
+import { SaveButton } from '../ui/SaveButton';
+import { SavePageContext, useSavePage } from '../ui/saving';
 import type { CourseOffer, ModuleInput } from './api';
 import { EmptyParts } from './EmptyParts';
 
@@ -107,6 +109,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   vi.unstubAllGlobals();
 });
 
@@ -124,6 +127,7 @@ const offer: CourseOffer = {
   may_modules: true,
   modules: null,
   suggested: 3,
+  count: 4,
 };
 /** Lo que responde el servidor a lo que se acaba de enviar. */
 const answered = () => {
@@ -131,6 +135,7 @@ const answered = () => {
   return {
     data: {
       ...offer,
+      price: '550.00',
       mode: 'MODULES',
       listed: true,
       modules: {
@@ -148,16 +153,36 @@ const answered = () => {
     },
   };
 };
+/** La pantalla que contiene a «Venta y pagos», con su botón. */
+function Saving({ children }: { children: ReactNode }) {
+  const page = useSavePage('prueba');
+  return (
+    <SavePageContext value={page}>
+      <SaveButton page={page} />
+      {children}
+    </SavePageContext>
+  );
+}
+const save = () => userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
 function Page() {
   const [now, setNow] = useState(offer);
-  return <Sale free={false} onFree={() => undefined} offer={now} onChange={setNow} />;
+  return (
+    <Saving>
+      <Sale free={false} onFree={() => undefined} offer={now} onChange={setNow} />
+    </Saving>
+  );
 }
 
-it('se configura por módulos: propone una cuota por módulo, guarda solo y avisa lo que conviene mirar', async () => {
+it('se configura por módulos: propone una cuota por módulo, muestra cómo queda antes de guardar y avisa lo que conviene mirar', async () => {
   routes['PUT /sales/offers/c1/modules'] = answered;
   render(<Page />);
   await userEvent.click(screen.getByRole('button', { name: /^Por módulos/ }));
   expect(screen.getByLabelText('Número de cuotas')).toHaveValue(3);
+  // Un curso nuevo propone lo que ocurra primero, y dice qué pasará con la llave de cada módulo
+  expect(screen.getByLabelText('Qué habilita la siguiente cuota')).toHaveValue('FIRST');
+  expect(screen.getByText(/Se agregará la condición de pago a los 4 módulos/)).toBeVisible();
+  expect(screen.getByText(/todo lo obligatorio que lleva: la misma regla/)).toBeVisible();
   expect(screen.getByText('Escribe los montos para ver cómo queda.')).toBeVisible();
   await userEvent.type(screen.getByLabelText('Pago inicial (S/)'), '100');
   await userEvent.type(screen.getByLabelText('Cada cuota (S/)'), '150');
@@ -173,7 +198,10 @@ it('se configura por módulos: propone una cuota por módulo, guarda solo y avis
     amounts: ['150', '150', '150'],
     first_part: 'NEXT_MONTH',
     opens: null,
+    due_by: 'FIRST',
     listed: true,
+    // Se ve cómo queda, pero todavía no se guardó
+    preview: true,
   });
   expect(screen.getByText(/no tendrá qué estudiar/)).toBeVisible();
   expect(screen.getByText('«Módulo 3» no se abre con ningún pago.')).toBeVisible();
@@ -192,7 +220,21 @@ it('se configura por módulos: propone una cuota por módulo, guarda solo y avis
       }),
     { timeout: 3000 },
   );
-});
+  await save();
+  await waitFor(() =>
+    expect(body('PUT /sales/offers/c1/modules')).toMatchObject({ initial: '100', listed: true }),
+  );
+  expect(body('PUT /sales/offers/c1/modules')).not.toHaveProperty('preview');
+  expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeDisabled();
+  expect(screen.queryByText(/Se agregará la condición/)).toBeNull();
+
+  // Sin fechas: se advierte, y ya no se pregunta cuándo se paga la primera
+  await userEvent.selectOptions(screen.getByLabelText('Qué habilita la siguiente cuota'), 'DONE');
+  expect(screen.getByText(/quien nunca termina el módulo 1 nunca debe/)).toBeVisible();
+  expect(screen.queryByLabelText('La primera cuota se paga')).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: /^No se vende/ }));
+  expect(screen.getByText(/Se quitará la condición de pago de los 4 módulos/)).toBeVisible();
+}, 20000);
 
 it('en un colegio no se ofrece', () => {
   render(
@@ -279,7 +321,14 @@ it('cada módulo dice cómo está, una sola vez', async () => {
     lock,
     text: null,
   });
-  const mine = { reason: 'MODULE', at: '2027-03-12', company: false, part: 3 };
+  const mine = {
+    reason: 'MODULE',
+    at: '2027-03-12',
+    company: false,
+    part: 3,
+    amount: '150.00',
+    order: 'o4',
+  };
   const early = { reason: 'MODULE', at: '2027-05-12', company: false, part: 4, paid: true };
   const theirs = { reason: 'MODULE', at: '2027-04-12', company: true };
   const before = { reason: 'PREVIOUS', item: 'Módulo 1' };
@@ -311,11 +360,20 @@ it('cada módulo dice cómo está, una sola vez', async () => {
   expect(await screen.findByText('Aprobado')).toBeVisible();
   expect(screen.getByText('Abierto')).toBeVisible();
   expect(screen.getByText('Primero termina «Módulo 1»')).toBeVisible();
-  expect(screen.getByText(/^Paga la cuota 3 y sigue\. Vence el 12 de mar/)).toBeVisible();
-  expect(screen.getByText(/^Se abre cuando tu empresa pague\. Vence el 12 de abr/)).toBeVisible();
-  expect(screen.getByText(/^Ya pagaste la cuota 4\. Se abre el 12 de may/)).toBeVisible();
+  expect(screen.getByText(/^Cuota 3 · S\/\s150\.00$/)).toBeVisible();
+  expect(
+    screen.getByText(/^Se abre apenas la pagues\. Tienes plazo hasta el 12 de mar/),
+  ).toBeVisible();
+  expect(
+    screen.getByText(/^Lo paga tu empresa\. Se abre apenas pague\. Tiene plazo hasta el 12 de abr/),
+  ).toBeVisible();
+  expect(screen.getByText(/^Ya la pagaste\. Se abre el 12 de may/)).toBeVisible();
   // Lo de la empresa no lo paga quien estudia, ni lo que ya está pagado
-  expect(screen.getAllByRole('link', { name: /^Pagar:/ })).toHaveLength(1);
+  expect(screen.getAllByRole('link', { name: /^Pagar/ })).toHaveLength(1);
+  expect(screen.getByRole('link', { name: /^Pagar S\/\s150\.00: D$/ })).toHaveAttribute(
+    'href',
+    expect.stringMatching(/\/catalogo\/compras\/o4$/),
+  );
 });
 
 const due = (id: string, more = {}) => ({
@@ -486,7 +544,9 @@ it('al subir las cuotas se crean los módulos que faltan, y «Deshacer» deja to
     const now = body('PUT /sales/offers/c1/modules') as ModuleInput & {
       create?: boolean;
       undo?: string[];
+      preview?: boolean;
     };
+    const before = modules;
     modules = modules.filter((m) => !now.undo?.includes(m.id));
     const created: string[] = [];
     while (now.create && modules.length < now.amounts.length) {
@@ -495,6 +555,7 @@ it('al subir las cuotas se crean los módulos que faltan, y «Deshacer» deja to
       created.push(`s${n}`);
     }
     const data = { ...offer, mode: 'MODULES', price: '1', listed: now.listed, modules: terms(now) };
+    if (now.preview) modules = before;
     return { data, created, kept: 0 };
   };
   const start = {
@@ -513,12 +574,22 @@ it('al subir las cuotas se crean los módulos que faltan, y «Deshacer» deja to
   const reload = vi.fn();
   function Selling() {
     const [now, setNow] = useState(start);
-    return <Sale free={false} onFree={vi.fn()} offer={now} onChange={setNow} onModules={reload} />;
+    return (
+      <Saving>
+        <Sale free={false} onFree={vi.fn()} offer={now} onChange={setNow} onModules={reload} />
+      </Saving>
+    );
   }
   render(<Selling />);
   const count = () => screen.getByLabelText('Número de cuotas');
   await userEvent.clear(count());
   await userEvent.type(count(), '5');
+  // Antes de guardar ya se ve qué se creará, y todavía no se creó nada
+  expect(await screen.findByRole('row', { name: /^Cuota 4/ }, { timeout: 3000 })).toHaveTextContent(
+    'Módulo 4 (nuevo)',
+  );
+  expect(reload).not.toHaveBeenCalled();
+  await save();
   expect(
     await screen.findByText('Se crearon 4 módulos', undefined, { timeout: 3000 }),
   ).toBeVisible();

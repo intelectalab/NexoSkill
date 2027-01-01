@@ -7,6 +7,8 @@ import { Confirm } from '../ui/Confirm';
 import { Field } from '../ui/Field';
 import { courses, type Person } from './api';
 import { texts } from './texts';
+import { Cut } from '../ui/Cut';
+import type { Listed } from '../ui/listed';
 
 /** Buscar a alguien por nombre, correo o código y elegirlo. */
 export function PersonPicker({
@@ -23,7 +25,7 @@ export function PersonPicker({
   onPick: (person: Person) => void;
 }) {
   const [query, setQuery] = useState('');
-  const [found, setFound] = useState<Person[] | null>(null);
+  const [found, setFound] = useState<Listed<Person> | null>(null);
   const [asking, setAsking] = useState<Person | null>(null);
   const say = useSay();
 
@@ -55,34 +57,39 @@ export function PersonPicker({
       {shown !== null &&
         (shown.length === 0 ? (
           <p className="text-muted" role="status">
-            {texts.people.noMatch}
+            {say(texts.people.noMatch)}
           </p>
         ) : (
-          <ul className="border-line divide-line max-h-64 divide-y overflow-y-auto rounded-xl border">
-            {shown.map((person) => (
-              <li
-                key={person.id}
-                className="flex flex-wrap items-center justify-between gap-2 px-4 py-2"
-              >
-                <span className="min-w-0">
-                  <span className="block font-semibold break-words">
-                    {person.last_name}, {person.first_name}
-                  </span>
-                  <span className="text-muted block break-all">{person.code ?? person.email}</span>
-                  {person.needs_role && (
-                    <span className="text-muted block">{say(texts.people.onlyStudent)}</span>
-                  )}
-                </span>
-                <Button
-                  look="plain"
-                  aria-label={`${action}: ${person.first_name} ${person.last_name}`}
-                  onClick={() => (person.needs_role ? setAsking(person) : onPick(person))}
+          <>
+            <ul className="border-line divide-line max-h-64 divide-y overflow-y-auto rounded-xl border">
+              {shown.map((person) => (
+                <li
+                  key={person.id}
+                  className="flex flex-wrap items-center justify-between gap-2 px-4 py-2"
                 >
-                  {action}
-                </Button>
-              </li>
-            ))}
-          </ul>
+                  <span className="min-w-0">
+                    <span className="block font-semibold break-words">
+                      {person.last_name}, {person.first_name}
+                    </span>
+                    <span className="text-muted block break-all">
+                      {person.code ?? person.email}
+                    </span>
+                    {person.needs_role && (
+                      <span className="text-muted block">{say(texts.people.onlyStudent)}</span>
+                    )}
+                  </span>
+                  <Button
+                    look="plain"
+                    aria-label={`${action}: ${person.first_name} ${person.last_name}`}
+                    onClick={() => (person.needs_role ? setAsking(person) : onPick(person))}
+                  >
+                    {action}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+            <Cut shown={found?.length ?? 0} total={found?.total} narrows />
+          </>
         ))}
       {asking && (
         <Confirm

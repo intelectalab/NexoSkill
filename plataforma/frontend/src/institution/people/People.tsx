@@ -1,4 +1,3 @@
-import { ArrowUp } from 'lucide-react';
 import { type CSSProperties, useEffect, useState } from 'react';
 
 import { day, plainDay } from '../../dates';
@@ -10,14 +9,16 @@ import { useOpening } from '../../router';
 import { useFeature, useSay } from '../../template';
 import { Button } from '../../ui/Button';
 import { Check } from '../../ui/Check';
-import { Columns } from '../../ui/Columns';
 import { Field } from '../../ui/Field';
 import { Avatar } from '../../ui/Avatar';
+import { ListBar } from '../../ui/ListBar';
+import { MoreFilters } from '../../ui/MoreFilters';
 import { Notice } from '../../ui/Notice';
 import { Status, type Tone } from '../../ui/Status';
 import { tabLook, tabRow } from '../../ui/tab';
 import { csv, download } from '../../ui/csv';
 import { Select } from '../../ui/Select';
+import { SortHead } from '../../ui/SortHead';
 import { ownColumn, ownColumnId, useColumns } from '../../ui/useColumns';
 import { useLoad } from '../../ui/useLoad';
 import { useSubmit } from '../../ui/useSubmit';
@@ -211,19 +212,13 @@ export function People({
     sort === null ? (
       <span key={name}>{name}</span>
     ) : (
-      <button
+      <SortHead
         key={name}
-        type="button"
-        aria-label={t.sortBy(name)}
-        aria-pressed={filter.sort === sort}
-        onClick={() => set({ sort, down: filter.sort === sort && !filter.down })}
-        className="hover:text-ink aria-pressed:text-ink inline-flex min-h-9 items-center gap-1 text-left font-semibold"
-      >
-        {name}
-        {filter.sort === sort && (
-          <ArrowUp aria-hidden="true" className={`size-4 ${filter.down ? 'rotate-180' : ''}`} />
-        )}
-      </button>
+        name={name}
+        on={filter.sort === sort}
+        down={filter.down}
+        onSort={() => set({ sort, down: filter.sort === sort && !filter.down })}
+      />
     );
 
   return (
@@ -281,57 +276,52 @@ export function People({
           onChange={(e) => set({ seen: e.target.value as PeopleFilter['seen'] })}
         />
       </div>
-      <details open={more} className="-mt-3">
-        <summary className="text-brand-ink min-h-11 cursor-pointer content-center justify-self-start font-semibold">
-          {t.filters}
-        </summary>
-        <div className="tools pt-2">
-          {custom && (
-            <Select
-              label={t.role}
-              options={{
-                '': t.allRoles,
-                ...Object.fromEntries(
-                  custom.data
-                    .filter((r) => role === '' || r.base_role === role)
-                    .map((r) => [r.id, r.name]),
-                ),
-              }}
-              value={filter.role_id}
-              onChange={(e) => set({ role_id: e.target.value })}
-            />
-          )}
-          <Field
-            label={t.since}
-            type="date"
-            value={filter.since}
-            onChange={(e) => set({ since: e.target.value })}
+      <MoreFilters used={more}>
+        {custom && (
+          <Select
+            label={t.role}
+            options={{
+              '': t.allRoles,
+              ...Object.fromEntries(
+                custom.data
+                  .filter((r) => role === '' || r.base_role === role)
+                  .map((r) => [r.id, r.name]),
+              ),
+            }}
+            value={filter.role_id}
+            onChange={(e) => set({ role_id: e.target.value })}
           />
-          {fields.map((f) =>
-            f.kind === 'CHOICE' ? (
-              <Select
-                key={f.id}
-                label={f.name}
-                options={{
-                  '': t.anyValue,
-                  ...Object.fromEntries(f.choices.map((c) => [c, c])),
-                }}
-                value={filter.own[f.id] ?? ''}
-                onChange={(e) => set({ own: { ...filter.own, [f.id]: e.target.value } })}
-              />
-            ) : (
-              <Field
-                key={f.id}
-                label={f.name}
-                type={f.kind === 'DATE' ? 'date' : 'text'}
-                value={filter.own[f.id] ?? ''}
-                maxLength={100}
-                onChange={(e) => set({ own: { ...filter.own, [f.id]: e.target.value } })}
-              />
-            ),
-          )}
-        </div>
-      </details>
+        )}
+        <Field
+          label={t.since}
+          type="date"
+          value={filter.since}
+          onChange={(e) => set({ since: e.target.value })}
+        />
+        {fields.map((f) =>
+          f.kind === 'CHOICE' ? (
+            <Select
+              key={f.id}
+              label={f.name}
+              options={{
+                '': t.anyValue,
+                ...Object.fromEntries(f.choices.map((c) => [c, c])),
+              }}
+              value={filter.own[f.id] ?? ''}
+              onChange={(e) => set({ own: { ...filter.own, [f.id]: e.target.value } })}
+            />
+          ) : (
+            <Field
+              key={f.id}
+              label={f.name}
+              type={f.kind === 'DATE' ? 'date' : 'text'}
+              value={filter.own[f.id] ?? ''}
+              maxLength={100}
+              onChange={(e) => set({ own: { ...filter.own, [f.id]: e.target.value } })}
+            />
+          ),
+        )}
+      </MoreFilters>
 
       {role === 'PARENT' && (
         <Check checked={filter.pending} onChange={(e) => set({ pending: e.target.checked })}>
@@ -350,34 +340,31 @@ export function People({
           </Button>
         </div>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p role="status" className="text-muted">
-          {list === null
-            ? error === null && texts.loading
-            : list.meta.total > 0
-              ? `${String(list.meta.total)} ${list.meta.total === 1 ? one : many}`
-              : filter.pending
-                ? t.noneToConfirm
-                : narrowed
-                  ? t.noResults
-                  : t.empty}
-        </p>
-        <div className="flex flex-wrap gap-2.5">
-          {narrowed && (
-            <Button look="plain" onClick={() => set({ ...NONE, role })}>
-              {t.clear}
-            </Button>
-          )}
-          {list !== null && list.meta.total > 0 && (
-            <Columns options={options} chosen={chosen} onChange={setChosen} />
-          )}
-          {list !== null && list.meta.total > 0 && (
+      <ListBar
+        narrowed={narrowed}
+        onClear={() => set({ ...NONE, role })}
+        columns={
+          list !== null && list.meta.total > 0 ? { options, chosen, onChange: setChosen } : null
+        }
+        more={
+          list !== null &&
+          list.meta.total > 0 && (
             <Button look="plain" disabled={save.busy} onClick={save.run}>
               {save.busy ? t.downloading : t.download}
             </Button>
-          )}
-        </div>
-      </div>
+          )
+        }
+      >
+        {list === null
+          ? error === null && texts.loading
+          : list.meta.total > 0
+            ? `${String(list.meta.total)} ${list.meta.total === 1 ? one : many}`
+            : filter.pending
+              ? t.noneToConfirm
+              : narrowed
+                ? t.noResults
+                : t.empty}
+      </ListBar>
       {save.message && <Notice>{save.message}</Notice>}
 
       {list !== null && list.data.length > 0 && (

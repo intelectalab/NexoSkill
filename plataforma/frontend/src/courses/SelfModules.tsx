@@ -1,5 +1,6 @@
 import { Check, ChevronDown, Lock } from 'lucide-react';
 
+import { isMineToPay, ModuleToPay, PayButton } from '../sales/PayModule';
 import { useFeature } from '../template';
 import { Bar } from '../ui/Bar';
 import { Button } from '../ui/Button';
@@ -60,7 +61,6 @@ function Module({
   const whole = module?.reason === 'MODULE' || module?.reason === 'PREVIOUS' ? module : null;
   const lock = whole ?? (total > 0 && steps.every((i) => i.lock) ? (steps[0]?.lock ?? null) : null);
   const passed = module?.reason === 'DONE' || (total > 0 && done === total);
-  const pays = lock?.reason === 'MODULE' && !lock.company && !lock.paid;
   const go = next ?? steps.find((i) => !i.lock);
   const label = passed ? s.again : done > 0 ? s.resume : s.start;
   return (
@@ -84,18 +84,23 @@ function Module({
           <p className="text-muted text-[0.9375rem] tabular-nums">{t.counted(done, total)}</p>
         </div>
       )}
-      {lock && <p>{lock.reason === 'TRIAL' && earn ? s.earn(earn, sells) : t.locked(lock)}</p>}
+      {lock?.reason === 'MODULE' ? (
+        <ModuleToPay lock={lock} more={t.alsoAsks(lock)} of={null} />
+      ) : (
+        lock && <p>{lock.reason === 'TRIAL' && earn ? s.earn(earn, sells) : t.locked(lock)}</p>
+      )}
       {lock ? (
-        sells &&
-        (pays || lock.reason === 'TRIAL') && (
+        sells && isMineToPay(lock) ? (
+          <PayButton lock={lock} of={section.title} />
+        ) : sells && lock.reason === 'TRIAL' ? (
           <Link
-            to={pays ? '/catalogo/compras' : '/catalogo'}
-            aria-label={`${pays ? t.payModule : s.buy}: ${section.title}`}
+            to="/catalogo"
+            aria-label={`${s.buy}: ${section.title}`}
             className="rounded-button bg-brand text-on-brand inline-flex min-h-12 items-center justify-self-start px-5 font-semibold no-underline hover:brightness-110"
           >
-            {pays ? t.payModule : s.buy}
+            {s.buy}
           </Link>
-        )
+        ) : null
       ) : go ? (
         <Button
           look={passed ? 'plain' : 'main'}

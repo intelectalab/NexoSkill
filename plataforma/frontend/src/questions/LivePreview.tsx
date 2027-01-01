@@ -7,6 +7,7 @@ import { Player } from './Player';
 import { FaceContext, PlainContext } from './presentation';
 import { SAMPLE_FILE, StageContext } from './stage';
 import { Stem } from './Stem';
+import { useDrawn } from './styles';
 import { texts } from './texts';
 
 const t = texts.editor;
@@ -22,6 +23,7 @@ export function LivePreview({ input, seed }: { input: QuestionInput; seed: numbe
   } | null>(null);
   const [level] = useState(levelOfStudents);
   const { style } = useContext(FaceContext);
+  const { box } = useDrawn(level === 'KINDER' ? 'PLAIN' : style);
   const [waits, setWaits] = useState(false);
   // Aún sin explicación ya se puede ver
   const key = JSON.stringify({ ...input, explanation: '', unexplained: true });
@@ -64,7 +66,7 @@ export function LivePreview({ input, seed }: { input: QuestionInput; seed: numbe
         <p className="text-muted">{texts.loading}</p>
       ) : (
         <>
-          <Sheet data-level={level} data-face={level === 'KINDER' ? 'PLAIN' : style} inert>
+          <Sheet data-level={level} {...box} inert>
             <PlainContext value={level === 'KINDER'}>
               <StageContext
                 value={{ record: () => Promise.resolve(SAMPLE_FILE), renewAudio: null, voice: '' }}

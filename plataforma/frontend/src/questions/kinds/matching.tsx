@@ -1,18 +1,26 @@
 import { Cable } from 'lucide-react';
 
-import { Field } from '../../ui/Field';
-import { WithFormulas } from '../../ui/RichText';
+import { type Clue, isEmpty, type Media, nameOf } from '../media/clue';
+import { ClueField, mediaErrorOf } from '../media/ClueField';
+import { ChipFace, ChipOf, ClueView, Owed } from '../media/ClueView';
 import { texts } from '../texts';
 import { Pool, Slot } from './chips';
-import { type Chip, define, removeAt, replaceAt, textOf } from './define';
+import { type Chip, clueOf, define, removeAt, replaceAt, type Written, writtenOf } from './define';
 import { Rows } from './rows';
 import { useChips } from './useChips';
 
 const t = texts.match;
 
+interface Pair {
+  left: string;
+  right: string;
+  /** Solo si alguno de los dos lados lleva algo. */
+  media?: { left?: Media; right?: Media };
+}
 interface Content {
-  pairs: { left: string; right: string }[];
-  extras: string[];
+  pairs: Pair[];
+  /** Una de puro texto va escrita sola. */
+  extras: Written[];
 }
 interface Prompt {
   left: Chip[];
@@ -22,7 +30,19 @@ interface Pairs {
   pairs: Record<string, string>;
 }
 
-const blank = { left: '', right: '' };
+const blank: Pair = { left: '', right: '' };
+
+/** Cambia un lado y, si no queda nada que acompañe, no deja su sitio vacío. */
+function withSide(row: Pair, side: 'left' | 'right', next: Clue): Pair {
+  const media = { ...row.media, [side]: next.media };
+  const kept = Object.fromEntries(Object.entries(media).filter(([, m]) => !isEmpty(m)));
+  return {
+    left: row.left,
+    right: row.right,
+    [side]: next.text,
+    ...(Object.keys(kept).length > 0 ? { media: kept } : {}),
+  };
+}
 
 export const matching = define<Content, Prompt, Pairs, Pairs>({
   name: 'Relacionar',
@@ -57,24 +77,28 @@ export const matching = define<Content, Prompt, Pairs, Pairs>({
       >
         {(i) => {
           const row = value.pairs[i] ?? blank;
-          const set = (change: Partial<typeof blank>) =>
-            onChange({ ...value, pairs: replaceAt(value.pairs, i, { ...row, ...change }) });
           return (
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field
-                label={t.left(i + 1)}
-                value={row.left}
-                maxLength={300}
-                onChange={(e) => set({ left: e.target.value })}
-                error={errors[`pairs.${String(i)}.left`]}
-              />
-              <Field
-                label={t.right(i + 1)}
-                value={row.right}
-                maxLength={300}
-                onChange={(e) => set({ right: e.target.value })}
-                error={errors[`pairs.${String(i)}.right`]}
-              />
+              {(['left', 'right'] as const).map((side) => (
+                <ClueField
+                  key={side}
+                  label={t[side](i + 1)}
+                  value={{ text: row[side], media: row.media?.[side] }}
+                  answer={side === 'left' ? row.right : row.left}
+                  maxLength={300}
+                  onChange={(next) =>
+                    onChange({
+                      ...value,
+                      pairs: replaceAt(value.pairs, i, withSide(row, side, next)),
+                    })
+                  }
+                  error={errors[`pairs.${String(i)}.${side}`]}
+                  mediaError={
+                    mediaErrorOf(errors, `pairs.${String(i)}.media.${side}`) ??
+                    mediaErrorOf(errors, `pairs.${String(i)}.${side}.media`)
+                  }
+                />
+              ))}
             </div>
           );
         }}
@@ -91,14 +115,15 @@ export const matching = define<Content, Prompt, Pairs, Pairs>({
         onRemove={(i) => onChange({ ...value, extras: removeAt(value.extras, i) })}
       >
         {(i) => (
-          <Field
+          <ClueField
             label={t.extra(i + 1)}
-            value={value.extras[i] ?? ''}
+            value={clueOf(value.extras[i])}
             maxLength={300}
-            onChange={(e) =>
-              onChange({ ...value, extras: replaceAt(value.extras, i, e.target.value) })
+            onChange={(next) =>
+              onChange({ ...value, extras: replaceAt(value.extras, i, writtenOf(next)) })
             }
             error={errors[`extras.${String(i)}`]}
+            mediaError={mediaErrorOf(errors, `extras.${String(i)}.media`)}
           />
         )}
       </Rows>
@@ -110,15 +135,15 @@ export const matching = define<Content, Prompt, Pairs, Pairs>({
     return (
       <div className="grid gap-4">
         <ul className="grid gap-3">
-          {prompt.left.map((l) => (
+          {prompt.left.map((l, i) => (
             <li key={l.id} className="grid items-center gap-2 sm:grid-cols-2 sm:gap-4">
               <span className="font-semibold break-words">
-                <WithFormulas text={l.text} />
+                <ClueView clue={l} label={nameOf(l, i)} />
               </span>
               <Slot
                 chips={chips}
                 id={l.id}
-                label={l.text}
+                label={nameOf(l, i)}
                 chip={pairs[l.id]}
                 all={prompt.right}
                 disabled={disabled}
@@ -127,6 +152,7 @@ export const matching = define<Content, Prompt, Pairs, Pairs>({
           ))}
         </ul>
         <Pool chips={chips} all={prompt.right} used={Object.values(pairs)} disabled={disabled} />
+        <Owed images={prompt.right.map((r) => r.media?.image)} />
       </div>
     );
   },
@@ -134,10 +160,10 @@ export const matching = define<Content, Prompt, Pairs, Pairs>({
   Solution: ({ prompt, solution }) => (
     <ul className="grid gap-1">
       {prompt.left.map((l) => (
-        <li key={l.id}>
-          <WithFormulas text={l.text} /> →{' '}
+        <li key={l.id} className="flex flex-wrap items-center gap-x-2">
+          <ChipFace clue={l} /> <span>→</span>
           <strong>
-            <WithFormulas text={textOf(prompt.right, solution.pairs[l.id])} />
+            <ChipOf chips={prompt.right} id={solution.pairs[l.id]} />
           </strong>
         </li>
       ))}

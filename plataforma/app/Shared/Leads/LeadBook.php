@@ -24,6 +24,12 @@ final readonly class LeadBook
     /** Llegaron hace poco, nadie les habla hace una semana, lo que sigue está atrasado o no hay nada previsto. */
     public const array WHEN = ['NEW7', 'NEW30', 'QUIET7', 'TODAY', 'LATE', 'NONE'];
 
+    /** Por qué columna se puede ordenar la lista, siempre sobre todos los que cumplen el filtro. */
+    private const array SORTS = ['name' => 'lower(l.name)', 'size' => 'l.size', 'amount' => 'l.amount', 'stage' => 's.position', 'next' => 'n.due_on', 'source' => 'l.source', 'close' => 'l.close_on', 'last' => 'c.last_at'];
+
+    /** Los que entran en un Excel. */
+    public const int SHEET = 10000;
+
     private const int PER_COLUMN = 50;
 
     public LeadStages $stages;
@@ -48,7 +54,8 @@ final readonly class LeadBook
             'others' => $this->side->own() === null ? [] : $this->wished()->limit(100)->pluck('interest')->all(),
             'products' => $this->side->products(),
             'fields' => $this->side->own()?->all('LEAD') ?? [],
-            'areas' => $this->side->own() === null ? [] : $this->side->db()->table('course_categories')->orderBy('position')->orderBy('name')->get(['id', 'name'])->all(),
+            'areas' => $this->side->own() === null ? [] : $this->side->db()->table('course_categories as k')->leftJoin('course_categories as m', 'm.id', '=', 'k.parent_id')
+                ->orderByRaw('coalesce(m.position, k.position), coalesce(m.name, k.name), k.parent_id is not null, k.position, k.name')->selectRaw("k.id, concat_ws(' › ', m.name, k.name) as name")->get()->all(),
             'campaigns' => $this->query()->whereNotNull('l.utm_campaign')->groupByRaw('lower(l.utm_campaign)')->orderByRaw('max(l.created_at) desc')->limit(100)->selectRaw('min(l.utm_campaign) AS campaign')->pluck('campaign')->all(),
             'country' => $this->side->country(),
             'countries' => $this->countries(),
@@ -63,9 +70,10 @@ final readonly class LeadBook
     /** @return array{data: list<array<string, mixed>>, meta: array{total: int, page: int, pages: int}} */
     public function page(Request $request): array
     {
-        $request->validate(['page' => ['nullable', 'integer', 'between:1,100000']]);
-        // Primero, a quien hay que escribir antes
-        $page = $this->filtered($request)->orderByRaw('n.due_on NULLS LAST, n.due_time NULLS LAST')->orderByDesc('l.created_at')->orderBy('l.id')->paginate(25);
+        $request->validate(['page' => ['nullable', 'integer', 'between:1,100000'], 'sort' => ['nullable', Rule::in(array_keys(self::SORTS))], 'down' => ['nullable', 'boolean']]);
+        $by = self::SORTS[$request->string('sort')->value()] ?? null;
+        // Si no se elige una columna: primero, a quien hay que escribir antes
+        $page = $this->filtered($request)->when($by !== null, fn (Builder $q) => $q->orderByRaw($by.($request->boolean('down') ? ' desc' : ' asc').' nulls last'))->orderByRaw('n.due_on NULLS LAST, n.due_time NULLS LAST')->orderByDesc('l.created_at')->orderBy('l.id')->paginate(25);
 
         return ['data' => $this->shown(new Collection($page->items())), 'meta' => ['total' => $page->total(), 'page' => $page->currentPage(), 'pages' => $page->lastPage()]];
     }
@@ -77,7 +85,12 @@ final readonly class LeadBook
         /** @var list<string> $ids */
         $ids = $request->array('ids');
 
-        return $this->shown($this->filtered($request)->when($ids !== [], fn (Builder $q) => $q->whereIn('l.id', $ids))->orderByDesc('l.created_at')->orderBy('l.id')->limit(10000)->get());
+        return $this->shown($this->filtered($request)->when($ids !== [], fn (Builder $q) => $q->whereIn('l.id', $ids))->orderByDesc('l.created_at')->orderBy('l.id')->limit(self::SHEET)->get());
+    }
+
+    public function count(Request $request): int
+    {
+        return $this->filtered($request)->count();
     }
 
     /** @return list<array{id: string, count: int, amount: string, data: list<array<string, mixed>>}> una columna por etapa */
@@ -96,7 +109,7 @@ final readonly class LeadBook
     public function agenda(Request $request): array
     {
         $tasks = $this->filtered($request)->select([])->join("{$this->side->table()}_tasks as k", 'k.lead_id', '=', 'l.id')->whereNull('k.done_at')->where('k.due_on', '<=', $this->today()->addDays(60)->toDateString())
-            ->orderBy('k.due_on')->orderByRaw('k.due_time NULLS LAST')->orderBy('k.id')->limit(300)->select(['k.id', 'k.kind', 'k.title', 'k.due_on', 'k.due_time', 'k.url', 'l.id as lead_id', 'l.name', 'l.interest'])->get();
+            ->orderBy('k.due_on')->orderByRaw('k.due_time NULLS LAST')->orderBy('k.id')->select(['k.id', 'k.kind', 'k.title', 'k.due_on', 'k.due_time', 'k.url', 'l.id as lead_id', 'l.name', 'l.interest'])->get();
 
         return array_values($tasks->map(fn (stdClass $k): array => [...self::task($k), 'lead' => ['id' => $k->lead_id, 'name' => $k->name, 'interest' => $k->interest]])->all());
     }
@@ -147,8 +160,8 @@ final readonly class LeadBook
         return [
             ...$this->shown(new Collection([$lead]))[0],
             'message' => $lead->message, 'origin' => $lead->origin ?? null, 'ruc' => $lead->ruc, 'city' => $lead->city, 'uses_now' => $lead->uses_now, 'consented' => $lead->consented_at !== null, 'lost_reason' => $lead->lost_reason,
-            'notes' => $of('notes')->orderByDesc('x.created_at')->limit(200)->get()->map(fn (stdClass $n): array => ['id' => $n->id, 'kind' => $n->kind, 'minutes' => $n->minutes, 'author' => $n->author, 'body' => $n->body, 'at' => $n->created_at])->all(),
-            'tasks' => $of('tasks')->orderByRaw('x.done_at DESC NULLS FIRST, x.due_on, x.due_time NULLS LAST')->limit(200)->get()->map(self::task(...))->all(),
+            'notes' => $of('notes')->orderByDesc('x.created_at')->get()->map(fn (stdClass $n): array => ['id' => $n->id, 'kind' => $n->kind, 'minutes' => $n->minutes, 'author' => $n->author, 'body' => $n->body, 'at' => $n->created_at])->all(),
+            'tasks' => $of('tasks')->orderByRaw('x.done_at DESC NULLS FIRST, x.due_on, x.due_time NULLS LAST')->get()->map(self::task(...))->all(),
             'contacts' => $of('contacts')->orderBy('x.name')->get(['x.id', 'x.name', 'x.job', 'x.email', 'x.phone', 'x.part', 'x.phone_full'])->all(),
             'campaign' => array_filter(['source' => $lead->utm_source ?? null, 'medium' => $lead->utm_medium ?? null, 'campaign' => $lead->utm_campaign ?? null, 'content' => $lead->utm_content ?? null, 'term' => $lead->utm_term ?? null]) ?: null,
             'proposals' => $of('proposals')->orderByDesc('x.sent_on')->get(['x.id', 'x.title', 'x.amount', 'x.sent_on', 'x.valid_until', 'x.status', 'x.note'])->all(),
@@ -248,10 +261,12 @@ final readonly class LeadBook
             is_string($value) && trim($value) !== '' && Str::isUuid($field) && $query->whereExists(fn (Builder $v) => $v->from('own_values as v')->whereColumn('v.lead_id', 'l.id')->where('v.field_id', $field)->whereLike('v.value', '%'.addcslashes(trim($value), '%_\\').'%'));
         }
 
+        // La elegida y las que tiene dentro
+        $area = fn (Builder $k) => $k->from('course_categories')->where(fn (Builder $w) => $w->where('id', $is('area'))->orWhere('parent_id', $is('area')))->select('id');
         // A quién anunciarle un curso de esa categoría: quien la eligió en el dato que recomienda, o ya preguntó por uno de sus cursos
         $query->when(! $platform && $is('area') !== '', fn (Builder $q) => $q->where(fn (Builder $w) => $w
-            ->whereExists(fn (Builder $v) => $v->from('own_values as i')->join('own_choice_categories as k', fn ($j) => $j->on('k.field_id', '=', 'i.field_id')->on('k.choice', '=', 'i.value'))->whereColumn('i.lead_id', 'l.id')->where('k.category_id', $is('area')))
-            ->orWhereExists(fn (Builder $c) => $c->from('courses as o')->join('course_categories as g', 'g.name', '=', 'o.category')->whereColumn('o.id', 'l.course_id')->where('g.id', $is('area')))));
+            ->whereExists(fn (Builder $v) => $v->from('own_values as i')->join('own_choice_categories as k', fn ($j) => $j->on('k.field_id', '=', 'i.field_id')->on('k.choice', '=', 'i.value'))->whereColumn('i.lead_id', 'l.id')->whereIn('k.category_id', $area))
+            ->orWhereExists(fn (Builder $c) => $c->from('courses as o')->join('course_categories as g', 'g.name', '=', 'o.category')->whereColumn('o.id', 'l.course_id')->whereIn('g.id', $area))));
 
         $query->when($is('campaign') !== '', fn (Builder $q) => $q->whereRaw('lower(l.utm_campaign) = lower(?)', [$is('campaign')]))
             ->when($is('country') !== '', fn (Builder $q) => $q->whereRaw('l.phone_full ~ ?', [Country::pattern($is('country'))]))
@@ -280,6 +295,11 @@ final readonly class LeadBook
     private function unsure(): Builder
     {
         return $this->query()->whereNotNull('l.phone')->whereNull('l.phone_full');
+    }
+
+    public function countUnsure(): int
+    {
+        return $this->unsure()->count();
     }
 
     /** @return list<array{id: string, name: string, phone: string}> */

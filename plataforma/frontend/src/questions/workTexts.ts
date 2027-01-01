@@ -13,8 +13,8 @@ export const work = {
   },
   sceneStem: (place: string, n: number) =>
     `Encuentra los ${String(n)} peligros de este lugar: ${place.toLowerCase()}.`,
-  why: 'Por qué (opcional)',
-  whyHint: 'El alumno lo lee al terminar, si falla aquí.',
+  why: 'Retroalimentación',
+  whyHint: 'Opcional. Por qué. El alumno lo lee al terminar, si falla aquí.',
   calc: {
     unit: 'Unidad',
     unitHint: 'Es parte de la respuesta: el número solo no vale. Como mg, S/, kg o gotas/min.',
@@ -48,7 +48,8 @@ export const work = {
     step: (n: number) => `Paso ${String(n)}`,
     add: 'Agregar paso',
     critical: 'Es un paso crítico',
-    why: 'Por qué es crítico',
+    why: 'Retroalimentación de este paso',
+    whyHint: 'Por qué es crítico.',
     extras: 'Pasos que no van (opcional)',
     extrasHint: 'Se mezclan con los demás, y el alumno tiene que sacarlos.',
     extra: (n: number) => `Paso de más ${String(n)}`,
@@ -64,7 +65,8 @@ export const work = {
     hint: 'Al alumno le llegan desordenados. El primer lugar es el que más puntos vale.',
     item: (n: number) => `Lugar ${String(n)}`,
     add: 'Agregar caso',
-    why: 'Por qué va en este lugar (opcional)',
+    why: 'Retroalimentación de este lugar',
+    whyHint: 'Opcional. Por qué va aquí.',
     rule: 'Pon arriba lo que se atiende primero. Los primeros lugares valen más puntos.',
   },
   range: {
@@ -80,7 +82,7 @@ export const work = {
     criticalLow: 'Crítico desde ahí hacia abajo',
     criticalHigh: 'Crítico desde ahí hacia arriba',
     add: 'Agregar medición',
-    limits: 'Límites críticos y explicación',
+    limits: 'Límites críticos y retroalimentación',
     show: 'Mostrar al alumno los límites críticos',
     showHint: 'Sin marcar, tiene que saberlos.',
     normal: 'Normal:',
@@ -100,6 +102,10 @@ export const work = {
     extra: (n: number) => `Nombre de más ${String(n)}`,
     addExtra: 'Agregar nombre de más',
     point: (n: number) => `Punto ${String(n)}`,
+    feedback: 'Retroalimentación de este nombre',
+    feedbackHint: 'Opcional. Qué decirle a quien lo ponga en otro punto.',
+    other:
+      'Aquí se llevan nombres a sus puntos. Si quieres arrastrar fotos o dibujos, usa «Lámina interactiva».',
   },
   docs: {
     left: 'Primer documento',

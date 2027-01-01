@@ -18,7 +18,9 @@ final readonly class GuestLinkController
     {
         $request->validate(['course' => ['nullable', 'uuid']]);
 
-        return new JsonResponse(['data' => $this->links->all($request->string('course')->value() ?: null)]);
+        $course = $request->string('course')->value() ?: null;
+
+        return new JsonResponse(['data' => $this->links->all($course), 'total' => $this->links->count($course)]);
     }
 
     public function show(string $link): JsonResponse

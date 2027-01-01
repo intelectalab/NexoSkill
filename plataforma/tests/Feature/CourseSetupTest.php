@@ -281,5 +281,6 @@ it('el nombre corto no se repite, no se copia y sirve para buscar', function ():
     $this->school->call('PUT', "/courses/$two", ['short_name' => 'mat 3a'])->assertUnprocessable()->assertJsonValidationErrors('short_name');
     $this->school->call('GET', '/courses?q=mat%203a')->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $one);
     $this->school->call('POST', "/courses/$one/copy", ['title' => 'Otra'])->assertCreated()->assertJsonPath('data.short_name', null);
-    $this->school->call('PUT', "/courses/$one", ['short_name' => null])->assertOk()->assertJsonPath('data.short_name', null);
+    // Una vez puesto se cambia, pero no se quita
+    $this->school->call('PUT', "/courses/$one", ['short_name' => null])->assertJsonValidationErrorFor('short_name');
 });

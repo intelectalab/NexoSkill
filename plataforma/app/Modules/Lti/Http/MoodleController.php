@@ -41,7 +41,7 @@ final readonly class MoodleController
     {
         DB::table('lti_platforms')->where('id', $platform)->exists() || abort(404);
 
-        return new JsonResponse(['data' => $this->scores->log($platform)]);
+        return new JsonResponse(['data' => $this->scores->log($platform), 'total' => $this->scores->countLog($platform)]);
     }
 
     public function again(string $platform): JsonResponse

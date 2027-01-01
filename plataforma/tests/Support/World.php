@@ -175,10 +175,13 @@ final class World
         $this->add('question_versions', 'version', ['question_id' => $this->id['pregunta'], 'version_number' => 1, 'kind' => 'single', 'prompt_json' => '{}']);
         $this->add('question_version_secrets', null, ['question_version_id' => $this->id['version'], 'answer_key_json' => '{"correct":"c"}', 'explanation_text' => 'x']);
         $this->platform()->table('question_versions')->where('id', $this->id['version'])->update(['is_frozen' => true]);
+        $this->add('question_styles', 'estilo', ['name' => 'Aniversario', 'base' => 'NEON', 'paint_json' => '{}', 'created_by' => $this->id['docente']]);
         $this->add('live_games', 'partida', ['course_id' => $this->id['curso'], 'host_id' => $this->id['docente'], 'code' => '123456', 'title' => 'Partida', 'seconds' => 20]);
         $this->add('live_game_questions', 'pregunta_partida', ['game_id' => $this->id['partida'], 'position' => 1, 'question_version_id' => $this->id['version'], 'seed' => 1]);
         $this->add('live_game_players', null, ['game_id' => $this->id['partida'], 'user_id' => $this->id['ana']]);
         $this->add('live_game_answers', null, ['game_id' => $this->id['partida'], 'question_id' => $this->id['pregunta_partida'], 'user_id' => $this->id['ana'], 'response_json' => '{}', 'fraction' => 1, 'spent_ms' => 900, 'points' => 900]);
+        $this->add('game_runs', 'partida_programada', ['course_id' => $this->id['curso'], 'activity_id' => $this->id['foro'], 'user_id' => $this->id['ana'], 'total' => 1, 'seconds' => 20, 'opens_ms' => 1, 'closes_ms' => 2]);
+        $this->add('game_run_questions', null, ['run_id' => $this->id['partida_programada'], 'position' => 1, 'question_version_id' => $this->id['version'], 'seed' => 1]);
         $this->platform()->table('questions')->where('id', $this->id['pregunta'])->update(['current_version_id' => $this->id['version'], 'status' => 'PUBLISHED']);
         $this->add('course_bank_questions', null, ['course_id' => $this->id['curso'], 'question_id' => $this->id['pregunta']]);
         $this->add('course_resources', 'actividad', ['course_id' => $this->id['curso'], 'section_id' => $this->id['unidad'], 'type' => 'ACTIVITY', 'title' => 'Actividad']);

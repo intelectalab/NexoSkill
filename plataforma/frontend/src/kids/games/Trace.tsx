@@ -1,6 +1,6 @@
 import { type PointerEvent, useRef, useState } from 'react';
 
-import { sounds } from '../sound';
+import { sounds } from '../../ui/sound';
 import type { Question } from './generators';
 import { BigButton, type Moves } from './parts';
 import { texts } from './texts';

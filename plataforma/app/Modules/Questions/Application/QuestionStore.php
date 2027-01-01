@@ -9,12 +9,14 @@ use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Questions\Domain\Built;
 use App\Modules\Questions\Domain\Calculated;
+use App\Modules\Questions\Domain\Clued;
 use App\Modules\Questions\Domain\FormulaError;
 use App\Modules\Questions\Domain\FormulaText;
 use App\Modules\Questions\Domain\Ids;
 use App\Modules\Questions\Domain\KindCatalog;
 use App\Modules\Questions\Domain\Variants;
 use App\Shared\Tenancy\TenantContext;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -30,7 +32,7 @@ use stdClass;
  */
 final readonly class QuestionStore
 {
-    public function __construct(private TenantContext $context, private CurrentPerson $person, private CourseDirectory $courses, private Banks $banks, private QuestionAudio $audio, private QuestionImages $images, private MathService $math, private Plan $plan) {}
+    public function __construct(private TenantContext $context, private CurrentPerson $person, private CourseDirectory $courses, private Banks $banks, private QuestionAudio $audio, private QuestionImages $images, private MathService $math, private Plan $plan, private SaidMedia $said) {}
 
     /**
      * Valida y separa lo visible de lo secreto, sin guardar nada. También arma la vista previa.
@@ -58,7 +60,7 @@ final readonly class QuestionStore
             'hint.*' => 'La pista admite hasta 1000 letras.',
             'case.*' => 'El caso admite hasta 4000 letras.',
             'figures.*' => 'Una pregunta admite hasta 4 imágenes. Elígelas de la biblioteca.',
-            'explanation.*' => 'Escribe la explicación: el alumno la lee al terminar la pregunta.',
+            'explanation.*' => 'Escribe la retroalimentación general, de hasta 4000 letras: el alumno la lee al terminar la pregunta.',
         ]);
 
         // Los errores de las dos partes juntos: el docente los corrige de una vez
@@ -66,7 +68,12 @@ final readonly class QuestionStore
         $built = null;
         if (! isset($errors['kind']) && ! isset($errors['content'])) {
             try {
-                $built = KindCatalog::get($data['kind'])->build($data['content'], new Ids($seed));
+                $kind = KindCatalog::get($data['kind']);
+                $built = $kind->build($data['content'], new Ids($seed));
+                if ($kind instanceof Clued) {
+                    $answers = $kind->answers($built->prompt, $built->secret);
+                    $built = new Built($this->images->quiet($built->prompt, $answers), $this->images->quiet($built->secret, $answers), $built->feedback, $built->maxPoints);
+                }
             } catch (ValidationException $e) {
                 $errors = [...$errors, ...$e->errors()];
             }
@@ -168,6 +175,8 @@ final readonly class QuestionStore
             }
             $clean = $place->validate();
             $this->audio->check($composed['version']['prompt'], (bool) ($clean['publish'] ?? false));
+            $this->audio->checkClips($data['content'], (bool) ($clean['publish'] ?? false));
+            $this->said->check($data);
             $this->images->check($data['content'], sample: false);
             $this->images->check($composed['version']['prompt']['figures'] ?? [], sample: false);
 
@@ -215,7 +224,7 @@ final readonly class QuestionStore
             'explanation' => $version['explanation'],
             'case' => $version['prompt']['case'] ?? '',
             'figures' => $this->images->linked(array_values($version['prompt']['figures'] ?? []), $this->person->id()),
-            'content' => $this->images->linked(KindCatalog::get($version['kind'])->form($version['prompt'], $version['secret'], $version['feedback']), $this->person->id()),
+            'content' => $this->images->linked(QuestionImages::whole(KindCatalog::get($version['kind'])->form($version['prompt'], $version['secret'], $version['feedback'])), $this->person->id()),
         ];
     }
 
@@ -256,6 +265,11 @@ final readonly class QuestionStore
                 foreach ($latest->whereNotNull('audio') as $version) {
                     $this->audio->check(['audio' => (array) json_decode($version->audio, true, flags: JSON_THROW_ON_ERROR)], true);
                 }
+                $clips = DB::table('question_versions as v')->join('question_version_secrets as s', 's.question_version_id', '=', 'v.id')->whereIn('v.id', $latest->pluck('id')->all())
+                    ->where(fn ($q) => $q->whereRaw("v.prompt_json::text like '%\"media\"%'")->orWhereRaw("s.answer_key_json::text like '%\"media\"%'"))->get(['v.prompt_json', 's.answer_key_json']);
+                foreach ($clips as $version) {
+                    $this->audio->checkClips([json_decode($version->prompt_json, true, flags: JSON_THROW_ON_ERROR), json_decode($version->answer_key_json, true, flags: JSON_THROW_ON_ERROR)], true);
+                }
                 DB::table('question_versions')->whereIn('id', $latest->where('is_frozen', false)->pluck('id')->all())->update(['is_frozen' => true]);
                 DB::update("update questions q set status = 'PUBLISHED', current_version_id = v.id from question_versions v where v.id = any (?::uuid[]) and q.id = v.question_id", ['{'.$latest->pluck('id')->implode(',').'}']);
                 DB::table('audit_events')->insert(array_values($latest->map(fn (stdClass $v): array => [
@@ -277,7 +291,7 @@ final readonly class QuestionStore
         $this->audit('question.published', $questionId, ['version' => $latest->version_number]);
     }
 
-    /** Una que nunca se publicó se borra; las demás se archivan, porque puede haber respuestas. */
+    /** Una que nunca se publicó ni se jugó se borra; las demás se archivan, porque puede haber respuestas. */
     public function remove(string $questionId): void
     {
         DB::transaction(function () use ($questionId): void {
@@ -287,7 +301,7 @@ final readonly class QuestionStore
                 throw ValidationException::withMessages(['question' => 'Está en uso. Quítala antes de: '.implode(', ', $used).'.']);
             }
             DB::table('course_bank_questions')->where('question_id', $questionId)->delete();
-            if ($question->current_version_id === null) {
+            if ($question->current_version_id === null && $this->keepPlayed([$questionId]) === []) {
                 DB::table('question_versions')->where('question_id', $questionId)->delete();
                 DB::table('questions')->where('id', $questionId)->delete();
 
@@ -309,10 +323,34 @@ final readonly class QuestionStore
             DB::table('course_bank_questions')->whereIn('question_id', $chunk)->delete();
             /** @var list<string> $never */
             $never = DB::table('questions')->whereIn('id', $chunk)->whereNull('current_version_id')->pluck('id')->all();
+            $never = array_values(array_diff($never, $this->keepPlayed($never)));
             DB::table('question_versions')->whereIn('question_id', $never)->delete();
             DB::table('questions')->whereIn('id', $never)->delete();
             DB::table('questions')->whereIn('id', $chunk)->update(['status' => 'ARCHIVED']);
         }
+    }
+
+    /**
+     * De esos borradores, los que se jugaron en una partida o ya están en una publicada: quien la jugó todavía la mira.
+     * Su última versión queda como la suya, así al recuperarlos se pueden usar.
+     *
+     * @param  list<string>  $drafts
+     * @return list<string>
+     */
+    private function keepPlayed(array $drafts): array
+    {
+        if ($drafts === []) {
+            return [];
+        }
+        /** @var list<string> $played */
+        $played = $this->context->elevate(fn (): array => DB::table('question_versions as v')->whereIn('v.question_id', $drafts)
+            ->where(fn (Builder $w) => $w->where('v.is_frozen', true)
+                ->orWhereExists(fn (Builder $q) => $q->from('live_game_questions as g')->whereColumn('g.tenant_id', 'v.tenant_id')->whereColumn('g.question_version_id', 'v.id'))
+                ->orWhereExists(fn (Builder $q) => $q->from('game_run_questions as r')->whereColumn('r.tenant_id', 'v.tenant_id')->whereColumn('r.question_version_id', 'v.id')))
+            ->distinct()->pluck('v.question_id')->all());
+        $played === [] || DB::update('update questions q set current_version_id = (select v.id from question_versions v where v.tenant_id = q.tenant_id and v.question_id = q.id order by v.version_number desc limit 1) where q.id = any (?::uuid[])', ['{'.implode(',', $played).'}']);
+
+        return $played;
     }
 
     public function restore(string $questionId): void

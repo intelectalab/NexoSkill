@@ -115,7 +115,11 @@ export function EnrollWorkers({
         {!deal && plan && (
           <div className="grid gap-2">
             <p className="font-semibold">{moduleTexts.company.each}</p>
-            <PlanTable parts={plan.calendar} total={plan.total} />
+            <PlanTable
+              parts={plan.by_date ?? plan.calendar}
+              total={plan.total}
+              advance={plan.may_advance}
+            />
             <p className="text-muted">{moduleTexts.company.oneCharge}</p>
           </div>
         )}

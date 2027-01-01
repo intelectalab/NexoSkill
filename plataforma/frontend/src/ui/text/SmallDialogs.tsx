@@ -1,6 +1,5 @@
 import { useContext, useState } from 'react';
 
-import { readSource } from '../../participation/players';
 import { Recorder } from '../../questions/audio';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
@@ -9,8 +8,9 @@ import { toLatex } from '../formula/toLatex';
 import { VisualFormula } from '../formula/VisualFormula';
 import { FormulaField } from '../FormulaField';
 import { Select } from '../Select';
+import { readLinked } from './linked';
 import { TextCourse } from './place';
-import type { SiteBlock, VideoBlock } from './read';
+import type { FileBlock, SiteBlock, VideoBlock } from './read';
 import { addressIn, hosts, readSite, siteNames, SitesContext } from './sites';
 import { texts } from './texts';
 
@@ -135,33 +135,27 @@ export function LinkDialog({
   );
 }
 
-/** Un video, o algo de otro sitio permitido. Qué es se reconoce por lo que se pega: da igual con qué botón se abrió. */
+/** Un video, un audio, o algo de otro sitio permitido. Qué es se reconoce por lo que se pega: da igual con qué botón se abrió. */
 export function OutsideDialog({
   what,
   url: saved,
   onDone,
   onClose,
 }: {
-  what: 'video' | 'site';
+  what: 'video' | 'site' | 'media';
   url: string;
-  onDone: (block: VideoBlock | SiteBlock) => void;
+  onDone: (block: VideoBlock | SiteBlock | FileBlock) => void;
   onClose: () => void;
 }) {
-  const t = texts[what === 'video' ? 'videos' : 'sites'];
+  const t = texts[({ video: 'videos', site: 'sites', media: 'medias' } as const)[what]];
   const sites = useContext(SitesContext);
   const [url, setUrl] = useState(saved);
   const [bad, setBad] = useState<string | null>(null);
   const save = () => {
+    const linked = readLinked(url, sites);
+    if (linked) return onDone(linked);
+    if (what !== 'site') return setBad(texts[what === 'video' ? 'videos' : 'medias'].bad);
     const site = readSite(url);
-    if (site && sites.includes(site.site)) return onDone({ type: 'site', url: site.url });
-    // También sirve el código de inserción que dan esos sitios
-    const found = (/<iframe[^>]*\ssrc=["']([^"']+)["']/i.exec(url)?.[1] ?? url.trim()).replaceAll(
-      '&amp;',
-      '&',
-    );
-    if (readSource(found) !== null && !/[\s\]]/.test(found) && found.startsWith('https://'))
-      return onDone({ type: 'video', url: found });
-    if (what === 'video') return setBad(texts.videos.bad);
     const host = addressIn(url)?.hostname.replace(/^www\./, '');
     if (site) return setBad(texts.sites.refused(siteNames[site.site]));
     const known = sites.find((one) => host !== undefined && hosts[one].test(host));
@@ -179,8 +173,8 @@ export function OutsideDialog({
         <Field
           label={t.address}
           hint={
-            what === 'video'
-              ? texts.videos.hint
+            what !== 'site'
+              ? texts[what === 'video' ? 'videos' : 'medias'].hint
               : texts.sites.hint(sites.map((one) => siteNames[one]).join(', '))
           }
           value={url}

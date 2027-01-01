@@ -1,11 +1,11 @@
 import { ArrowDown, ArrowUp, GripVertical, ListOrdered, X } from 'lucide-react';
 import { type PointerEvent, useRef, useState } from 'react';
 
-import { Field } from '../../ui/Field';
-import { plain } from '../../ui/plain';
-import { WithFormulas } from '../../ui/RichText';
+import { chipName } from '../media/clue';
+import { ClueField, mediaErrorOf } from '../media/ClueField';
+import { ChipFace, ChipOf, ClipButtons, Owed } from '../media/ClueView';
 import { texts } from '../texts';
-import { type Chip, define, removeAt, replaceAt, textOf } from './define';
+import { type Chip, clueOf, define, removeAt, replaceAt, type Written, writtenOf } from './define';
 import { PartNote } from './mistakes';
 import { moved, Rows } from './rows';
 
@@ -72,7 +72,8 @@ export function SortList({
   return (
     <ol className="grid gap-2">
       {sequence.map((id, i) => {
-        const text = textOf(items, id);
+        const chip = items.find((c) => c.id === id) ?? { id, text: '' };
+        const name = chipName(items, id);
         return (
           <li
             key={id}
@@ -88,15 +89,16 @@ export function SortList({
               )}
               <span className="text-muted tabular-nums">{i + 1}.</span>
               <span className="min-w-0 font-semibold break-words">
-                <WithFormulas text={text} />
+                <ChipFace clue={chip} />
               </span>
             </span>
+            <ClipButtons media={chip.media} label={name} />
             {!disabled && (
               <span className="ml-auto flex shrink-0">
                 <button
                   type="button"
                   className={icon}
-                  aria-label={t.up(plain(text))}
+                  aria-label={t.up(name)}
                   disabled={i === 0}
                   onClick={() => step(id, i - 1)}
                 >
@@ -105,7 +107,7 @@ export function SortList({
                 <button
                   type="button"
                   className={icon}
-                  aria-label={t.down(plain(text))}
+                  aria-label={t.down(name)}
                   disabled={i === sequence.length - 1}
                   onClick={() => step(id, i + 1)}
                 >
@@ -115,7 +117,7 @@ export function SortList({
                   <button
                     type="button"
                     className={icon}
-                    aria-label={t.leave(plain(text))}
+                    aria-label={t.leave(name)}
                     disabled={sequence.length === 1}
                     onClick={() => onLeave(id)}
                   >
@@ -136,7 +138,7 @@ export function SortList({
   );
 }
 
-export const ordering = define<{ items: string[] }, { items: Chip[] }, Sequence, Sequence>({
+export const ordering = define<{ items: Written[] }, { items: Chip[] }, Sequence, Sequence>({
   name: 'Ordenar',
   detail: 'Poner los pasos o hechos en su orden',
   icon: ListOrdered,
@@ -162,23 +164,27 @@ export const ordering = define<{ items: string[] }, { items: Chip[] }, Sequence,
       onMove={(from, to) => onChange({ items: moved(items, from, to) })}
     >
       {(i) => (
-        <Field
+        <ClueField
           label={t.item(i + 1)}
-          value={items[i] ?? ''}
+          value={clueOf(items[i])}
           maxLength={300}
-          onChange={(e) => onChange({ items: replaceAt(items, i, e.target.value) })}
+          onChange={(next) => onChange({ items: replaceAt(items, i, writtenOf(next)) })}
           error={errors[`items.${String(i)}`]}
+          mediaError={mediaErrorOf(errors, `items.${String(i)}.media`)}
         />
       )}
     </Rows>
   ),
   Answer: ({ prompt, value, onChange, disabled }) => (
-    <SortList
-      items={prompt.items}
-      sequence={value?.sequence ?? prompt.items.map((c) => c.id)}
-      onChange={(sequence) => onChange({ sequence })}
-      disabled={disabled}
-    />
+    <div className="grid gap-3">
+      <SortList
+        items={prompt.items}
+        sequence={value?.sequence ?? prompt.items.map((c) => c.id)}
+        onChange={(sequence) => onChange({ sequence })}
+        disabled={disabled}
+      />
+      <Owed images={prompt.items.map((c) => c.media?.image)} />
+    </div>
   ),
   start: (prompt) => ({ sequence: prompt.items.map((c) => c.id) }),
   ready: () => true,
@@ -186,7 +192,7 @@ export const ordering = define<{ items: string[] }, { items: Chip[] }, Sequence,
     <ol className="list-decimal pl-6">
       {solution.sequence.map((id) => (
         <li key={id}>
-          <WithFormulas text={textOf(prompt.items, id)} />
+          <ChipOf chips={prompt.items} id={id} />
         </li>
       ))}
     </ol>

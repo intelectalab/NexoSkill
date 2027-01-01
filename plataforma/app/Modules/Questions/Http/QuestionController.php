@@ -160,6 +160,7 @@ final readonly class QuestionController
             if (($version['prompt']['audio']['id'] ?? null) !== QuestionAudio::SAMPLE) {
                 $audio->check($version['prompt'], false);
             }
+            $audio->checkClips((array) $request->input('content'), false, sample: true);
             $images->check($request->input('content'), sample: true);
             $images->check($version['prompt']['figures'] ?? [], sample: true);
         }, fn (array $shown): array => $images->linked($audio->linked($shown, $person->id()), $person->id()))]);

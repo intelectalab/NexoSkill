@@ -75,6 +75,11 @@ final readonly class Presentations
         return self::shown(DB::table('teacher_presentations')->where('id', $id)->sole());
     }
 
+    public function count(): int
+    {
+        return DB::table('teacher_presentations')->count();
+    }
+
     /** @return list<array<string, mixed>> */
     public function all(): array
     {

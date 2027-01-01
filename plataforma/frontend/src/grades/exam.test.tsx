@@ -492,7 +492,7 @@ const form = (start: Partial<QuizSettings>, errors: Record<string, string> = {})
 it('el mensaje según la nota se escribe con el editor y conserva los textos de antes', async () => {
   const now = form({ bands: [{ from: 0, text: 'Repasa el capítulo 2' }] });
   await userEvent.click(screen.getByText('Más opciones'));
-  const box = await screen.findByLabelText('Mensaje');
+  const box = await screen.findByLabelText('Retroalimentación');
   expect(box.localName).toBe('textarea');
   expect(box).toHaveValue('Repasa el capítulo 2');
   await userEvent.type(box, ' **hoy**');
@@ -570,5 +570,5 @@ it('el orden al azar y las preguntas por página están a la vista, y «Cómo lo
   expect(now.value).toMatchObject({ per_page: 0, sequential: false });
   await userEvent.clear(screen.getByLabelText('Preguntas por página'));
   await userEvent.type(screen.getByLabelText('Preguntas por página'), '10');
-  expect(mode).toHaveDisplayValue('A tu manera');
+  expect(mode).toHaveDisplayValue('Personalizado');
 });

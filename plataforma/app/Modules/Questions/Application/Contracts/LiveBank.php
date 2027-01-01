@@ -27,6 +27,28 @@ interface LiveBank
     public function deal(string $courseId, array $quizIds, array $topicIds, int $count): array;
 
     /**
+     * De esas, las que ese curso puede jugar: publicadas o en borrador, en el orden pedido.
+     *
+     * @param  list<string>  $questionIds
+     * @param  bool  $mine  quien las elige además estudia: sin las que le pueden tomar
+     * @return array<string, array{version: string, kind: string, stem: string}> por pregunta, con la versión que se jugaría hoy
+     */
+    public function chosen(string $courseId, array $questionIds, bool $mine = false): array;
+
+    /**
+     * @param  list<string>  $versionIds
+     * @return list<string> la pregunta de cada una
+     */
+    public function questionsOf(array $versionIds): array;
+
+    /**
+     * Ya no cambian: corregir la pregunta escribe otra versión y todos juegan la misma.
+     *
+     * @param  list<string>  $versionIds
+     */
+    public function freeze(array $versionIds): void;
+
+    /**
      * La pregunta sin su respuesta, con las imágenes enlazadas para esa persona.
      *
      * @return array{kind: string, prompt: array<string, mixed>}

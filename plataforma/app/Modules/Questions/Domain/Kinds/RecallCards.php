@@ -71,6 +71,9 @@ final class RecallCards implements Game
         $shown = ['known' => $state['known'], 'front' => $card['front'] ?? null, 'back' => $state['flipped'] ? ($card['back'] ?? null) : null];
         $pictures = array_intersect_key($card['pictures'] ?? [], $state['flipped'] ? ['front' => 1, 'back' => 1] : ['front' => 1]);
 
+        $clips = array_filter(array_map(fn (string $side): array => self::faceClip($card ?? [], $side)['media'] ?? [], $state['flipped'] ? ['front' => 'front', 'back' => 'back'] : ['front' => 'front']));
+        $shown = $clips === [] ? $shown : [...$shown, 'media' => $clips];
+
         return $pictures === [] ? $shown : [...$shown, 'pictures' => array_map(fn (array $p): array => ['image' => self::small($p['image'])], $pictures)];
     }
 

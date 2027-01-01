@@ -1,5 +1,7 @@
 import { type SelectHTMLAttributes, useId } from 'react';
 
+import { useSay } from '../template';
+
 export function Select({
   label,
   options,
@@ -13,11 +15,12 @@ export function Select({
   hint?: string | undefined;
   error?: string | undefined;
 }) {
+  const say = useSay();
   const id = useId();
   return (
     <div className="grid gap-1">
       <label htmlFor={id} className="font-semibold">
-        {label}
+        {say(label)}
       </label>
       <select
         id={id}
@@ -46,7 +49,7 @@ export function Select({
       </select>
       {hint && (
         <p id={`${id}-hint`} className="text-muted">
-          {hint}
+          {say(hint)}
         </p>
       )}
       {error && (

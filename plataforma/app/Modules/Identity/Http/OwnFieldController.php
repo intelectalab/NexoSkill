@@ -21,7 +21,7 @@ final readonly class OwnFieldController
 
     public function index(string $about): JsonResponse
     {
-        return new JsonResponse(['data' => $this->fields->all(self::ABOUT[$about]), 'asks_birth_date' => $this->people->asksBirthDate(), 'categories' => array_map(fn (array $c): array => ['id' => $c['id'], 'name' => $c['name']], $this->categories->all())]);
+        return new JsonResponse(['data' => $this->fields->all(self::ABOUT[$about]), 'asks_birth_date' => $this->people->asksBirthDate(), 'categories' => array_map(fn (array $c): array => ['id' => $c['id'], 'name' => $c['path']], $this->categories->all())]);
     }
 
     /** Lo que la propia persona ve en su perfil. */

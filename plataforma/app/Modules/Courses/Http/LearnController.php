@@ -130,6 +130,14 @@ final readonly class LearnController
         return new JsonResponse(['data' => $this->courses->move($this->person->id(), $course, $item, $question, $request->integer('turn'), $move)]);
     }
 
+    /** Una pieza colocada o tocada en una lámina: cómo quedó, si ahí se corrige al momento. */
+    public function piece(Request $request, string $course, string $item, string $question): JsonResponse
+    {
+        $request->validate(['piece' => ['required', 'string', 'max:40'], 'to' => ['nullable', 'string', 'max:40']]);
+
+        return new JsonResponse(['data' => $this->courses->piece($this->person->id(), $course, $item, $question, $request->string('piece')->value(), $request->string('to')->value())]);
+    }
+
     /** Sube la voz del alumno. Después la envía como respuesta. */
     public function record(Request $request, string $course, string $item, string $question): JsonResponse
     {

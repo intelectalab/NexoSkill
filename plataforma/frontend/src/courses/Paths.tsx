@@ -1,3 +1,4 @@
+import { within } from './areas';
 import { Cancel } from '../ui/Cancel';
 import { Empty } from '../ui/Empty';
 import { ArrowDown, ArrowLeft, ArrowUp, X } from 'lucide-react';
@@ -132,7 +133,9 @@ function Edit({
   onClose: () => void;
 }) {
   const say = useSay();
-  const [all, error] = useLoad((signal) => courses.list('', signal), 'courses');
+  const [found, error] = useLoad((signal) => courses.every('', signal), 'courses');
+  const all = found?.data.filter((c) => !c.archived);
+  const areas = found?.areas ?? [];
   const [draft, setDraft] = useState<PathInput>({
     name: path?.name ?? '',
     audience: path?.audience ?? '',
@@ -142,13 +145,20 @@ function Edit({
   const change = (next: Partial<PathInput>) => setDraft((now) => ({ ...now, ...next }));
   const form = useSubmit(async () => onDone(await paths.save(path?.id ?? null, draft)));
   const problem = form.message ?? error;
-  // El listado de cursos tiene un tope: los que ya están en la ruta se conocen de antes
+  // Mientras llega la lista, los que ya están en la ruta se conocen de antes
   const known = new Map(path?.courses.map((c) => [c.id, c] as const));
   for (const c of all ?? []) known.set(c.id, c);
   const rest = (all ?? []).filter((c) => !draft.courses.includes(c.id));
   // Una categoría pone de una vez los cursos que tiene hoy: después se ordenan a mano
-  const categories = [...new Set(rest.map((c) => c.category).filter((c) => c != null))].map(
-    (name): [string, string[]] => [name, rest.filter((c) => c.category === name).map((c) => c.id)],
+  const used = [...new Set(rest.map((c) => c.category).filter((c) => c != null))];
+  const mothers = areas.filter((a) => used.some((x) => within(areas, a.name).includes(x)));
+  const categories = (areas.length > 0 ? mothers.map((a) => a.name) : used).map(
+    (name): [string, string[]] => [
+      name,
+      rest
+        .filter((c) => c.category != null && within(areas, name).includes(c.category))
+        .map((c) => c.id),
+    ],
   );
   const move = (from: number, by: number) => {
     const next = [...draft.courses];

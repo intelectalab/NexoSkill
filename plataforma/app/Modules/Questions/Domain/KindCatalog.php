@@ -42,6 +42,7 @@ use App\Modules\Questions\Domain\Kinds\Ordering;
 use App\Modules\Questions\Domain\Kinds\PaintParts;
 use App\Modules\Questions\Domain\Kinds\PausedScene;
 use App\Modules\Questions\Domain\Kinds\PriorityOrder;
+use App\Modules\Questions\Domain\Kinds\Puzzle;
 use App\Modules\Questions\Domain\Kinds\Quantity;
 use App\Modules\Questions\Domain\Kinds\RangeCheck;
 use App\Modules\Questions\Domain\Kinds\Reading;
@@ -67,6 +68,7 @@ use App\Modules\Questions\Domain\Kinds\TypicalOptions;
 use App\Modules\Questions\Domain\Kinds\UnitCalculation;
 use App\Modules\Questions\Domain\Kinds\ValueSet;
 use App\Modules\Questions\Domain\Kinds\WordSearch;
+use App\Modules\Questions\Domain\Kinds\WordWheel;
 use App\Modules\Questions\Domain\Kinds\WorkedSolution;
 use InvalidArgumentException;
 
@@ -138,13 +140,15 @@ final class KindCatalog
         'priority_order' => PriorityOrder::class,
         'range_check' => RangeCheck::class,
         'label_image' => LabelImage::class,
+        'word_wheel' => WordWheel::class,
+        'puzzle' => Puzzle::class,
     ];
 
     /** Los que calcula el servicio de matemática: el plan puede no traerlos. */
     public const array MATH = ['symbolic', 'stepwise', 'quantity', 'split_quantity', 'multi_stage', 'param_single', 'param_tf', 'letter_formula', 'integral', 'matrix', 'value_set', 'multi_part', 'time_function', 'satisfies', 'interval'];
 
     /** Para jugar, explorar y decidir. */
-    public const array GAMES = ['drag_classify', 'mark_words', 'crossword', 'wordsearch', 'memory_pairs', 'recall_cards', 'time_attack', 'branched_story', 'paused_scene', 'find_image', 'compare_slider', 'timeline', 'build_chart', 'board'];
+    public const array GAMES = ['drag_classify', 'mark_words', 'crossword', 'wordsearch', 'memory_pairs', 'recall_cards', 'time_attack', 'word_wheel', 'puzzle', 'branched_story', 'paused_scene', 'find_image', 'compare_slider', 'timeline', 'build_chart', 'board'];
 
     public const array HEALTH = ['hotspot', 'trace_mark', 'heart_sound', 'trace_measure', 'branched_clinical', 'slider_lab'];
 

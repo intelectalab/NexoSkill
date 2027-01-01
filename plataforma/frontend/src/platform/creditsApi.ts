@@ -49,6 +49,8 @@ export interface CreditDesk {
   month_usd: number;
   month_credits: number;
   purchases: Purchase[];
+  /** Cuántas hay, aunque lleguen las últimas. */
+  purchases_total?: number;
   clients: CreditClient[];
 }
 

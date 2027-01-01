@@ -26,6 +26,7 @@ import {
   type ReactNode,
   useContext,
   useEffect,
+  useId,
   useRef,
   useState,
 } from 'react';
@@ -36,6 +37,8 @@ import { Button } from '../../ui/Button';
 import { Check as CheckBox } from '../../ui/Check';
 import { Field } from '../../ui/Field';
 import { Select } from '../../ui/Select';
+import { SoundCheck } from '../kinds/soundCheck';
+import { SaidField } from '../media/SaidField';
 import { texts } from '../texts';
 import { type Align, aligned, type Extent, type Guide, snapped } from './arrange';
 import { colorOf, inks } from './catalog';
@@ -48,6 +51,15 @@ import { Tools } from './Tools';
 const t = texts.board;
 
 const MAX = 40;
+/** Desde cuántas conviene avisar que ya casi no caben. */
+const NEAR = 32;
+
+type Goal = keyof typeof t.goals;
+/** Qué papeles tiene cada actividad. */
+const ROLES: Record<Goal, Role[]> = {
+  touch: ['correct', 'wrong', 'decor'],
+  drag: ['move', 'target', 'wrong', 'decor'],
+};
 /** Más chico no se acierta con el dedo en un teléfono. El servidor pide lo mismo. */
 const smallest = (piece: Pick<Piece, 'type' | 'role' | 'field'>) =>
   piece.role === 'decor' ? 1 : isWritten(piece) ? 6 : 12;
@@ -112,12 +124,25 @@ export function Editor({
   /** El texto que se está escribiendo sobre la lámina. */
   const [writing, setWriting] = useState<string | null>(null);
   const [full, setFull] = useState(false);
+  const goalName = useId();
   const [said, setSaid] = useState('');
   const stage = useRef<HTMLDivElement>(null);
   /** El foco que da un clic no cambia lo elegido: eso ya lo hizo el clic. */
   const pressing = useRef(false);
 
   const elements = value.elements;
+  // Qué actividad es lo dicen sus cosas; una que todavía no lo dice, lo que se eligió arriba
+  const [picked, setPicked] = useState<Goal | null>(null);
+  const drags = elements.some((e) => e.role === 'move' || e.role === 'target');
+  const touches = elements.some((e) => e.role === 'correct');
+  const mixed = drags && touches;
+  const goal: Goal | null = drags
+    ? touches
+      ? null
+      : 'drag'
+    : touches
+      ? 'touch'
+      : (picked ?? (elements.some((e) => e.role === 'wrong') ? 'touch' : null));
   const targets = elements.filter((e) => e.role === 'target');
   const group = elements.filter((e) => chosen.includes(e.key));
   const current = group.length === 1 ? group[0] : undefined;
@@ -231,6 +256,24 @@ export function Editor({
         return role !== 'target' && e.to === piece.key ? { ...e, to: null } : e;
       }),
     );
+  /** Cambiar de actividad acomoda los papeles: lo que se tocaba bien ahora se arrastra, y al revés. */
+  const setGoal = (next: Goal) => {
+    setPicked(next);
+    if (next === 'drag' ? !touches : !drags) return;
+    setElements(
+      elements.map((e) =>
+        next === 'drag'
+          ? e.role === 'correct'
+            ? { ...e, role: 'move', to: null }
+            : e
+          : e.role === 'move'
+            ? { ...e, role: 'correct', to: null }
+            : e.role === 'target'
+              ? { ...e, role: 'decor' }
+              : e,
+      ),
+    );
+  };
   const order = (front: boolean) => {
     const rest = elements.filter((e) => !chosen.includes(e.key));
     setElements(front ? [...rest, ...group] : [...group, ...rest]);
@@ -460,6 +503,29 @@ export function Editor({
               )}
             </div>
           </div>
+          {!still && (
+            <fieldset className="grid gap-2">
+              <legend className="mb-2 font-semibold">{t.goal}</legend>
+              <div className="flex flex-wrap gap-2">
+                {(Object.keys(t.goals) as Goal[]).map((one) => (
+                  <label
+                    key={one}
+                    className="border-line has-checked:border-brand-ink has-checked:bg-soft has-focus-visible:outline-brand-ink flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border-2 px-4 font-semibold has-focus-visible:outline-2 has-focus-visible:outline-offset-2"
+                  >
+                    <input
+                      type="radio"
+                      name={goalName}
+                      checked={goal === one}
+                      onChange={() => setGoal(one)}
+                      className="accent-brand size-5"
+                    />
+                    {t.goals[one]}
+                  </label>
+                ))}
+              </div>
+              {mixed && <p className="text-warn font-semibold">{t.goalMixed}</p>}
+            </fieldset>
+          )}
           <Stage
             ref={stage}
             background={value.background}
@@ -572,6 +638,12 @@ export function Editor({
           <p role="status" className={said === t.full ? 'font-semibold' : 'sr-only'}>
             {said}
           </p>
+          {!still && elements.length > 0 && (
+            <p className={elements.length >= NEAR ? 'text-warn font-semibold' : 'text-muted'}>
+              {t.count(elements.length, MAX)}
+              {elements.length >= NEAR && ` ${t.nearly(MAX - elements.length)}`}
+            </p>
+          )}
           {(general ?? problems.length > 0) && (
             <div className="text-bad grid gap-1 font-semibold" aria-invalid="true">
               {general && <p>{general}</p>}
@@ -609,7 +681,11 @@ export function Editor({
               letters={still ? 200 : 60}
               words={wordsOf(current)}
               edit={(next, tag) => patch({ [current.key]: next }, tag)}
-              {...(!still && { onRole: (role: Role) => setRole(current, role) })}
+              {...(!still && {
+                onRole: (role: Role) => setRole(current, role),
+                roles: mixed ? (Object.keys(t.roles) as Role[]) : goal === null ? [] : ROLES[goal],
+                feedbackError: errors[`elements.${String(elements.indexOf(current))}.feedback`],
+              })}
               onCopy={() => paste([current])}
               onOrder={order}
               onRemove={() => remove([current])}
@@ -653,6 +729,9 @@ export function Editor({
               <p className="bg-soft rounded-xl p-4">{still ? t.pickStill : t.pick}</p>
             )
           )}
+          {!still && (
+            <SoundCheck value={value.sound} onChange={(sound) => change({ ...value, sound })} />
+          )}
         </div>
         <div className="grid min-w-0 gap-4">
           {still && (
@@ -675,7 +754,7 @@ export function Editor({
             {...(still?.level && { level: still.level })}
             onAdd={add}
             onDraft={(next, stem) => {
-              change(next);
+              change({ ...next, ...(value.sound === undefined ? {} : { sound: value.sound }) });
               look();
               if (stem !== undefined || next.elements !== elements) setChosen([]);
               if (stem !== undefined) onStem?.(stem);
@@ -765,6 +844,8 @@ function Properties({
   words,
   edit,
   onRole,
+  roles = [],
+  feedbackError,
   onCopy,
   onOrder,
   onRemove,
@@ -778,6 +859,9 @@ function Properties({
   edit: (patch: Partial<Piece>, tag?: string) => void;
   /** Sin él, solo adorna. */
   onRole?: (role: Role) => void;
+  /** Los de la actividad elegida. Ninguno: todavía no se elige. */
+  roles?: Role[];
+  feedbackError?: string | undefined;
   onCopy: () => void;
   onOrder: (front: boolean) => void;
   onRemove: () => void;
@@ -814,12 +898,25 @@ function Properties({
       </div>
       {onRole && (
         <div className="grid gap-4 sm:grid-cols-2">
-          <Select
-            label={t.role}
-            options={{ ...t.roles, ...(dragging && { wrong: t.spare }) }}
-            value={piece.role}
-            onChange={(e) => onRole(e.target.value as Role)}
-          />
+          {roles.length === 0 ? (
+            <p>{t.goalFirst}</p>
+          ) : (
+            <Select
+              label={t.role}
+              options={Object.fromEntries(
+                [...new Set([...roles, piece.role])].map((role) => [
+                  role,
+                  role === 'wrong' &&
+                  (dragging || roles.includes('target')) &&
+                  !roles.includes('correct')
+                    ? t.spare
+                    : t.roles[role],
+                ]),
+              )}
+              value={piece.role}
+              onChange={(e) => onRole(e.target.value as Role)}
+            />
+          )}
           {piece.role === 'move' &&
             (targets.length > 1 ? (
               <Select
@@ -835,6 +932,15 @@ function Properties({
               targets.length === 0 && <p className="self-end pb-2">{t.noTarget}</p>
             ))}
         </div>
+      )}
+      {onRole && (piece.role === 'move' || piece.role === 'wrong') && (
+        <SaidField
+          label={texts.pieces.feedback}
+          hint={texts.pieces.feedbackHint}
+          value={piece.feedback ?? ''}
+          onChange={(feedback) => edit({ feedback }, 'feedback')}
+          error={feedbackError}
+        />
       )}
       {(written || piece.type === 'shape') && (
         <div className="grid gap-4 sm:grid-cols-2">

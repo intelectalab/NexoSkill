@@ -24,7 +24,7 @@ final readonly class TicketController
 
     public function index(): JsonResponse
     {
-        return new JsonResponse(['data' => $this->tickets->mine()]);
+        return new JsonResponse(['data' => $this->tickets->mine(), 'total' => $this->tickets->count()]);
     }
 
     /** Lo que más se pregunta, según quién es. Lo escribe el equipo de NexoSkill. */

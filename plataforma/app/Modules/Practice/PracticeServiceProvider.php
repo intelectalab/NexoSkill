@@ -39,6 +39,7 @@ final class PracticeServiceProvider extends ServiceProvider
             Route::post('errors/sessions', [PracticeController::class, 'drill']);
             Route::get('sessions/{practice}', [PracticeController::class, 'show'])->whereUuid('practice');
             Route::post('sessions/{practice}/questions/{question}', [PracticeController::class, 'answer'])->whereUuid(['practice', 'question']);
+            Route::post('sessions/{practice}/questions/{question}/pieces', [PracticeController::class, 'piece'])->whereUuid(['practice', 'question']);
         });
     }
 }

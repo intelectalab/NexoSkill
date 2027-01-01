@@ -202,6 +202,7 @@ function Grade({
       />
       <TextArea
         label={say(texts.work.feedback)}
+        hint={texts.work.feedbackHint}
         rows={4}
         maxLength={4000}
         value={feedback}

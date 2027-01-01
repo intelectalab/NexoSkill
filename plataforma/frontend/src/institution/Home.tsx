@@ -25,6 +25,7 @@ import { StaffItem } from '../participation/SharedView';
 import { inCourse, MY_PATH } from '../practice/place';
 import { isWhole, PracticePages } from '../practice/PracticePages';
 import { BankView } from '../questions/BankView';
+import { StylesPage } from '../questions/StylesPage';
 import { TypesPage } from '../questions/TypesPage';
 import { CoursesReport } from '../reports/CourseReport';
 import { FollowUp, OnePerson } from '../reports/FollowUp';
@@ -46,7 +47,7 @@ import { Sales } from '../sales/Sales';
 import { MyMonths, PayMonth } from '../sales/MyMonths';
 import { TEST_PAY_PATH } from '../sales/texts';
 import { allows, Office, Permissions, PersonId } from '../permissions';
-import { hrefOf, navigate, usePath } from '../router';
+import { hrefOf, leaving, navigate, usePath } from '../router';
 import { institutionBook, institutionDesk } from '../support/api';
 import { Complaints } from '../support/Complaints';
 import { Desk } from '../support/Desk';
@@ -131,10 +132,11 @@ export function Home({
     ai: institution.ai === true,
     level: institution.level,
     place: { name: institution.name, logo: institution.logo ?? null },
+    me: { id: me.id, email: me.email, role: me.role },
   };
   const item = itemFor(me, path, template);
   const { places, waiting } = useRightRole(me, path, template, onTurn);
-  const signOut = () => void api.signOut().then(onLeave, onLeave);
+  const signOut = () => leaving(() => void api.signOut().then(onLeave, onLeave));
 
   const may = (permission: Parameters<typeof allows>[1]) =>
     me.role === 'COORDINATOR' && allows(me.permissions, permission);
@@ -250,7 +252,7 @@ export function Home({
     if (at === '/calendario') return <Calendar role={me.role} />;
     if (at === '/catalogo') {
       if (courseId === 'pagar' && itemId) return <Pay key={itemId} id={itemId} />;
-      if (courseId === 'compras') return <Purchases />;
+      if (courseId === 'compras') return <Purchases key={itemId ?? ''} wanted={itemId ?? null} />;
       if (courseId === 'nivel' && itemId)
         return <LevelTest key={itemId} category={decodeURIComponent(itemId)} />;
       return <Catalog area={courseId === 'area' && itemId ? decodeURIComponent(itemId) : null} />;
@@ -261,6 +263,7 @@ export function Home({
       ) : (
         <MyCertificates teaches={me.role === 'TEACHER'} />
       );
+    if (at === '/estilos') return <StylesPage />;
     if (at === '/correos') return <Mails />;
     if (at === '/plan-y-consumo') return <PlanPage personal={personal} />;
     if (at === '/creditos-ia')
@@ -364,11 +367,13 @@ export function Home({
                   me={me}
                   current={outside ? path : item.path}
                   onSignOut={signOut}
-                  onTurn={(role) => {
-                    // El curso abierto es del otro rol: se empieza por el inicio
-                    navigate('/');
-                    void api.turn(role).then(onTurn, onLeave);
-                  }}
+                  onTurn={(role) =>
+                    leaving(() => {
+                      // El curso abierto es del otro rol: se empieza por el inicio
+                      navigate('/');
+                      void api.turn(role).then(onTurn, onLeave);
+                    })
+                  }
                 >
                   {!outside && item.feature && template.beyond?.includes(item.feature) && (
                     <BeyondPlan name={item.label} plan={may('institution.manage')} />

@@ -87,7 +87,7 @@ final class MemoryPairs implements Game
             $side = $card % 2 === 0 ? 'a' : 'b';
             $image = self::faceImage($pair, $side);
 
-            return ['found' => $found, 'text' => $pair[$side], ...($image === null ? [] : ['image' => self::small($image)])];
+            return ['found' => $found, 'text' => $pair[$side], ...($image === null ? [] : ['image' => self::small($image)]), ...self::faceClip($pair, $side)];
         }, $state['order'], array_keys($state['order']))];
     }
 

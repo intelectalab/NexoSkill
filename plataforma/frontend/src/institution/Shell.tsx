@@ -199,8 +199,8 @@ function useWaiting(me: Me, items: MenuItem[]): Waiting {
         institutionDesk.list({ tray: 'ALL', page: 1 }, signal).then((p) => p.waiting),
       ),
       count('/reclamaciones', () => institutionBook.list(false, 1, signal).then((p) => p.waiting)),
-      count('/ventas', () => sales.list('REVIEW', '', 1, signal).then((p) => p.waiting)),
-      count('/ventas/cuotas', () => sales.dues('LATE', '', 1, signal).then((p) => p.meta.total)),
+      count('/ventas', () => sales.list('status=REVIEW', signal).then((p) => p.waiting)),
+      count('/ventas/cuotas', () => sales.dues('show=LATE', signal).then((p) => p.meta.total)),
     ]);
     return {
       '/por-calificar': grades,

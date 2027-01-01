@@ -15,9 +15,6 @@ use Illuminate\Validation\ValidationException;
 /** El docente: la abre desde su curso, la lleva y la proyecta. */
 final readonly class HostController
 {
-    /** Cuánto puede durar cada pregunta. */
-    private const array SECONDS = [10, 20, 30, 60, 90, 120];
-
     public function __construct(private Games $games, private GameView $view) {}
 
     public function index(string $course): JsonResponse
@@ -27,7 +24,7 @@ final readonly class HostController
 
     public function store(Request $request, string $course): JsonResponse
     {
-        return $this->open($request, $course, '');
+        return $this->open($request, $course, null);
     }
 
     /** Con las que se escribieron en el momento, solas o junto a otras. */
@@ -39,17 +36,20 @@ final readonly class HostController
     /** Mientras se escriben o al pegarlas: cuántas entran y qué les falta a las demás. */
     public function check(Request $request, string $course, LiveWriting $writing): JsonResponse
     {
-        return new JsonResponse(['data' => $writing->look($course, $this->written($request))]);
+        return new JsonResponse(['data' => $writing->look($course, ...$this->written($request))]);
     }
 
-    private function written(Request $request): string
+    /** @return array{string, array<array-key, mixed>} lo pegado y las del formulario */
+    private function written(Request $request): array
     {
-        $request->validate(['written' => ['required', 'string', 'max:60000']], ['written.max' => 'Es demasiado texto junto. Deja hasta '.Games::QUESTIONS_MAX.' preguntas.', 'written.*' => 'Escribe al menos una pregunta.']);
+        $request->validate(['written' => ['nullable', 'required_without:cards', 'string', 'max:60000'], 'cards' => ['nullable', 'array', 'list', 'max:'.Games::QUESTIONS_MAX]],
+            ['written.max' => 'Es demasiado texto junto. Deja hasta '.Games::QUESTIONS_MAX.' preguntas.', 'written.*' => 'Escribe al menos una pregunta.', 'cards.*' => 'Van de 1 a '.Games::QUESTIONS_MAX.' preguntas.']);
 
-        return $request->string('written')->value();
+        return [$request->string('written')->value(), (array) $request->input('cards', [])];
     }
 
-    private function open(Request $request, string $course, string $written): JsonResponse
+    /** @param array{string, array<array-key, mixed>}|null $written null: no escribió ninguna */
+    private function open(Request $request, string $course, ?array $written): JsonResponse
     {
         // Una sola también se puede decir con «quiz» o «topic»
         $request->mergeIfMissing(['quizzes' => array_filter([$request->input('quiz')]), 'topics' => array_filter([$request->input('topic')])]);
@@ -58,7 +58,8 @@ final readonly class HostController
             'topics' => ['array', 'list', 'max:20'], 'topics.*' => ['uuid', 'distinct'],
             'item' => ['nullable', 'uuid'],
             'count' => ['nullable', 'integer', 'between:1,'.Games::QUESTIONS_MAX],
-            'seconds' => ['required', 'integer', Rule::in(self::SECONDS)],
+            'seconds' => ['required', 'integer', Rule::in(Games::SECONDS)],
+            'style' => ['nullable', 'string'],
         ], [
             'quizzes.max' => 'Elige hasta 20 cuestionarios.',
             'topics.max' => 'Elige hasta 20 categorías.',
@@ -67,10 +68,10 @@ final readonly class HostController
             'count.*' => 'Van de 1 a '.Games::QUESTIONS_MAX.' preguntas.',
             'seconds.*' => 'Elige cuánto dura cada pregunta.',
         ]);
-        if ($written === '' && $data['quizzes'] === [] && $data['topics'] === []) {
+        if ($written === null && $data['quizzes'] === [] && $data['topics'] === []) {
             throw ValidationException::withMessages(['quizzes' => 'Elige un cuestionario o una categoría.']);
         }
-        $id = $this->games->open($course, $data['quizzes'], $data['topics'], $request->integer('count', 10), $request->integer('seconds'), $written, $data['item'] ?? null);
+        $id = $this->games->open($course, $data['quizzes'], $data['topics'], $request->integer('count', 10), $request->integer('seconds'), $written, $data['item'] ?? null, $data['style'] ?? 'INTENSE');
 
         return new JsonResponse(['data' => ['id' => $id]], 201);
     }

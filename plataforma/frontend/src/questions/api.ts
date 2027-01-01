@@ -171,7 +171,12 @@ export type Result =
       notes?: Record<string, string>;
       solution: unknown;
       explanation: string;
+      /** Las imágenes cuya fuente se calló mientras se respondía. */
+      owed?: { image: Image }[];
     };
+
+/** Cómo quedó una sola pieza de una lámina. Null: aquí no se dice, y se sabrá al comprobar. */
+export type PieceTold = { right: boolean; feedback: string; hint: string } | null;
 
 /** Lo que puso el docente en una respuesta abierta. */
 export interface Review {
@@ -490,15 +495,29 @@ export const questions = {
   preview: (
     input: QuestionInput,
     seed: number,
-    answer?: { response: unknown; try: number } | { moves: { move: object; at: number }[] },
+    answer?:
+      | { response: unknown; try: number }
+      | { moves: { move: object; at: number }[] }
+      | { piece: { id: string; to: string } },
   ) =>
-    request<Data<{ kind: string; prompt: Prompt; result: Result | null; board?: Board }>>(
-      'POST',
-      '/questions/preview',
-      {
-        body: { ...input, seed, ...answer },
-      },
-    ).then(data),
+    request<
+      Data<{
+        kind: string;
+        prompt: Prompt;
+        result: Result | null;
+        board?: Board;
+        piece?: PieceTold;
+      }>
+    >('POST', '/questions/preview', {
+      body: { ...input, seed, ...answer },
+    }).then(data),
+  /** Cuántos audios y videos de sus preguntas están en otro sitio. */
+  linked: (course: string, signal?: AbortSignal) =>
+    request<Data<{ links: number }>>(
+      'GET',
+      `/courses/${course}/linked-media`,
+      signal ? { signal } : {},
+    ).then((d) => d.data.links),
   audio: (id: string) =>
     request<Data<{ url: string }>>('GET', `/question-audio/${id}`).then((d) => d.data.url),
 };
@@ -514,6 +533,12 @@ export const activity = {
       'POST',
       `/learn/courses/${course}/items/${item}/questions/${question}/moves`,
       { body: { turn, move } },
+    ).then(data),
+  piece: (course: string, item: string, question: string, piece: string, to: string) =>
+    request<Data<PieceTold>>(
+      'POST',
+      `/learn/courses/${course}/items/${item}/questions/${question}/pieces`,
+      { body: { piece, to } },
     ).then(data),
   record: (course: string, item: string, question: string, audio: Blob) => {
     const body = new FormData();

@@ -7,6 +7,8 @@ import { Button } from '../ui/Button';
 import { Check } from '../ui/Check';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
+import { Cut } from '../ui/Cut';
+import { listed } from '../ui/listed';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
 import { Select } from '../ui/Select';
@@ -334,11 +336,11 @@ export function Phones({
   const [wrong, setWrong] = useState(0);
   const [found, error] = useLoad(
     (signal) =>
-      request<{ data: { id: string; name: string; phone: string }[] }>(
+      request<{ data: { id: string; name: string; phone: string }[]; total?: number }>(
         'GET',
         `${api.base}/phones`,
         { signal },
-      ).then((r) => r.data),
+      ).then(listed),
     String(version),
   );
   const ids = (found ?? []).map((one) => one.id).filter((id) => !off.includes(id));
@@ -367,30 +369,33 @@ export function Phones({
         {wrong > 0 && <Notice>{p.wrong(wrong)}</Notice>}
         <Loaded value={found} error={error}>
           {(list) => (
-            <ul className="border-line max-h-72 overflow-y-auto rounded-xl border px-4 py-2">
-              <li className="border-line border-b">
-                <Check
-                  checked={off.length === 0}
-                  onChange={(e) => setOff(e.target.checked ? [] : list.map((one) => one.id))}
-                >
-                  <b>{p.all}</b>
-                </Check>
-              </li>
-              {list.map((one) => (
-                <li key={one.id}>
+            <>
+              <Cut shown={list.length} total={list.total} />
+              <ul className="border-line max-h-72 overflow-y-auto rounded-xl border px-4 py-2">
+                <li className="border-line border-b">
                   <Check
-                    checked={!off.includes(one.id)}
-                    onChange={() =>
-                      setOff((now) =>
-                        now.includes(one.id) ? now.filter((x) => x !== one.id) : [...now, one.id],
-                      )
-                    }
+                    checked={off.length === 0}
+                    onChange={(e) => setOff(e.target.checked ? [] : list.map((one) => one.id))}
                   >
-                    {one.phone} <span className="text-muted">{one.name}</span>
+                    <b>{p.all}</b>
                   </Check>
                 </li>
-              ))}
-            </ul>
+                {list.map((one) => (
+                  <li key={one.id}>
+                    <Check
+                      checked={!off.includes(one.id)}
+                      onChange={() =>
+                        setOff((now) =>
+                          now.includes(one.id) ? now.filter((x) => x !== one.id) : [...now, one.id],
+                        )
+                      }
+                    >
+                      {one.phone} <span className="text-muted">{one.name}</span>
+                    </Check>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
         </Loaded>
         <Button

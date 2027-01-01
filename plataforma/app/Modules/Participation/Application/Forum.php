@@ -60,6 +60,7 @@ final readonly class Forum
         return [...$post($t), 'title' => $t->title, 'mode' => self::mode($room), 'answer' => $t->answer_id, 'can_solve' => self::mode($room) === 'QA' && ($room->staff || $t->author_id === $room->personId),
             'pinned' => $t->is_pinned, 'locked' => $t->is_locked, 'files' => $this->files->of($room, 'topic_id', [$topicId])[$topicId] ?? [],
             'likes' => $likes->count(), 'liked' => $likes->contains($room->personId), 'staff' => $room->staff, 'open' => $room->staff || (! $room->closed && ! $t->is_locked),
+            'replies_total' => $replies->count() < self::REPLIES ? $replies->count() : DB::table('forum_posts')->where('topic_id', $topicId)->count(),
             'replies' => $replies->map($post)->values()->all()];
     }
 

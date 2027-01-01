@@ -10,6 +10,7 @@ import type { ActivityQuestion, Played, Result } from './api';
 import { Player } from './Player';
 import { type Face, FaceContext, faceOf } from './presentation';
 import { type Stage, StageContext } from './stage';
+import { useDrawn } from './styles';
 import { texts } from './texts';
 
 const t = texts.activity;
@@ -91,12 +92,14 @@ export function QuestionRun({
   const total = questions.length;
   const last = finished && at === total - 1;
 
+  const { box } = useDrawn(face.style);
+
   const sheet = (
     <Sheet
       key={at}
       ref={view}
       tabIndex={-1}
-      data-face={question && !child ? face.style : undefined}
+      {...(question && !child && box)}
       className={`grid gap-4 outline-none ${question || at === -2 ? '' : 'justify-items-start'}`}
     >
       {question ? (

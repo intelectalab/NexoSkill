@@ -46,7 +46,7 @@ export interface ChildAreas {
 }
 export interface Overview extends Child {
   /** Null: no está en ningún curso de kinder. */
-  kinder: { days: ChildDay[]; areas: ChildAreas[] } | null;
+  kinder: { days: ChildDay[]; days_total?: number; areas: ChildAreas[] } | null;
   attendance: Counts;
   pending: PendingWork[];
   courses: ChildCourse[];

@@ -7,6 +7,7 @@ import { hrefOf, navigate, useOpening, usePath } from '../router';
 import { Pager } from '../support/Tabs';
 import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
+import { texts as listTexts } from '../ui/listTexts';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
 import { TextFiles } from '../ui/text/place';
@@ -61,6 +62,7 @@ export function Leads({
   const [q, setQ] = useState('');
   const search = useDeferredValue(q.trim());
   const [page, setPage] = useState(1);
+  const [sort, setSort] = useState({ by: '', down: false });
   const [changes, setChanges] = useState(0);
   const [showing, setShowing] = useState<Showing | null>(null);
   useOpening(true, () => setShowing('add'));
@@ -80,14 +82,14 @@ export function Leads({
         case 'board':
           return { look, data: await api.board(wanted, signal) } as const;
         case 'list':
-          return { look, data: await api.list(wanted, page, signal) } as const;
+          return { look, data: await api.list(wanted, page, signal, sort) } as const;
         case 'calendar':
           return { look, data: await api.agenda(wanted, signal) } as const;
         case 'forecast':
           return { look, data: await api.forecast(wanted, signal) } as const;
       }
     },
-    `${key}/${String(look === 'list' ? page : 1)}`,
+    `${key}/${look === 'list' ? `${String(page)}/${sort.by}/${String(sort.down)}` : ''}`,
   );
 
   const nobody =
@@ -314,7 +316,15 @@ export function Leads({
                   <p className="text-lg">{same(wanted, {}) ? t.empty : t.notFound}</p>
                 ) : (
                   <>
+                    <p role="status" className="text-muted">
+                      {listTexts.count(now.data.meta.total, t.one, t.many)}
+                    </p>
                     <List
+                      sort={sort}
+                      onSort={(next) => {
+                        setSort(next);
+                        setPage(1);
+                      }}
                       leads={now.data.data}
                       setup={known}
                       api={api}

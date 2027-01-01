@@ -33,6 +33,7 @@ use App\Modules\Notices\Domain\AutomaticMail;
 use App\Modules\Questions\Domain\Events\AnswersGraded;
 use App\Modules\Questions\Domain\Events\ExamExcepted;
 use App\Modules\Questions\Domain\Events\FilesRead;
+use App\Modules\Questions\Domain\Events\LinksDown;
 use App\Modules\Reports\Domain\Events\StudentReminded;
 use App\Modules\Rewards\Domain\Events\BadgeEarned;
 use App\Modules\Sales\Domain\Events\InstallmentDue;
@@ -213,6 +214,18 @@ final readonly class WhenToNotify
         $this->notifier->send([$event->userId], 'QUESTIONS', $all === 1 ? 'Terminamos de leer tu archivo de preguntas' : "Terminamos de leer tus $all archivos de preguntas",
             ($event->failed === 0 ? '' : ($event->failed === 1 ? '1 no se pudo leer. ' : "$event->failed no se pudieron leer. ")).'Revisa cómo llegaron y guárdalas en tu banco.', $event->courseId === null ? '/banco' : "/cursos/{$event->courseId}/banco", 'files-read:'.$event->batchId,
             email: false, severity: $event->failed === 0 ? 'SUCCESS' : 'WARNING', action: 'Ver cómo llegaron');
+    }
+
+    /** A quien escribió las preguntas, antes de que un alumno encuentre el hueco. */
+    public function linksDown(LinksDown $event): void
+    {
+        $n = count($event->links);
+        $urls = array_keys($event->links);
+        sort($urls);
+        $list = implode("\n", array_map(fn (string $url, string $stem): string => "- «{$stem}»: ".parse_url($url, PHP_URL_HOST), array_keys(array_slice($event->links, 0, 5)), array_slice($event->links, 0, 5)));
+        $this->notifier->send([$event->userId], 'QUESTIONS', $n === 1 ? 'Un audio o video enlazado dejó de funcionar' : "$n audios o videos enlazados dejaron de funcionar",
+            "Se borró o se hizo privado en su sitio, y tus alumnos ya no lo pueden ver. Cámbialo o súbelo en estas preguntas:\n$list".($n > 5 ? "\ny ".($n - 5).' más.' : ''),
+            $event->courseId === null ? '/banco' : "/cursos/{$event->courseId}/banco", 'links-down:'.md5(implode('|', $urls)).':'.now()->format('Y-m'), email: false, severity: 'WARNING', action: 'Ver mis preguntas');
     }
 
     /** A la administración, que un docente quiere traer sus cursos; al docente, en qué quedó. */

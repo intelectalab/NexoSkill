@@ -5,15 +5,16 @@ declare(strict_types=1);
 namespace App\Modules\Questions\Domain\Kinds;
 
 use App\Modules\Questions\Domain\Built;
+use App\Modules\Questions\Domain\Clued;
 use App\Modules\Questions\Domain\Ids;
 use App\Modules\Questions\Domain\InvalidResponse;
 use App\Modules\Questions\Domain\Kind;
 use Random\Randomizer;
 
 /** Clasificar: cada elemento va en su grupo. Vale por elemento acertado. */
-final class Classify implements Kind
+final class Classify implements Clued, Kind
 {
-    use Common;
+    use Clues, Common;
 
     public function build(array $content, Ids $ids): Built
     {
@@ -21,7 +22,7 @@ final class Classify implements Kind
             'groups' => ['required', 'array', 'list', 'min:2', 'max:5'],
             'groups.*.name' => ['required', 'string', 'max:60'],
             'groups.*.items' => ['required', 'array', 'list', 'min:1', 'max:8'],
-            'groups.*.items.*' => ['required', 'string', 'max:120'],
+            'groups.*.items.*' => self::pieceRules(array_merge(...array_values(array_filter(array_map(fn (mixed $g): mixed => is_array($g) ? $g['items'] ?? null : null, (array) ($content['groups'] ?? [])), is_array(...)))), ['required', 'string', 'max:120']),
         ], [
             'groups.*' => 'Escribe de 2 a 5 grupos.',
             'groups.*.name.*' => 'Ponle nombre a este grupo.',
@@ -33,11 +34,12 @@ final class Classify implements Kind
         foreach ($clean['groups'] as $i => $row) {
             $group = $ids->next();
             $groups[] = ['id' => $group, 'text' => self::text($row['name'])];
-            foreach ($row['items'] as $j => $text) {
-                if (in_array(self::text($text), array_column($items, 'text'), true)) {
+            foreach ($row['items'] as $j => $raw) {
+                $item = self::piece($raw, "groups.$i.items.$j", 120, 'Escribe este elemento, de hasta 120 letras, o quítalo.');
+                if (in_array(self::chipLook($item), array_map(self::chipLook(...), $items), true)) {
                     self::fail("groups.$i.items.$j", 'Este elemento está repetido: solo puede ir en un grupo.');
                 }
-                $items[] = ['id' => $ids->next(), 'text' => self::text($text)];
+                $items[] = ['id' => $ids->next(), ...$item];
                 $place[$items[count($items) - 1]['id']] = $group;
             }
         }
@@ -52,18 +54,23 @@ final class Classify implements Kind
 
     public function form(array $prompt, array $secret, array $feedback): array
     {
-        $texts = array_column($prompt['items'], 'text', 'id');
+        $items = array_column($prompt['items'], null, 'id');
 
         return ['groups' => array_map(fn (array $g): array => ['name' => $g['text'],
-            'items' => array_values(array_map(fn (string $id): string => $texts[$id], array_filter($secret['order'], fn (string $id): bool => $secret['groups'][$id] === $g['id']))),
+            'items' => array_values(array_map(fn (string $id): string|array => self::written($items[$id]), array_filter($secret['order'], fn (string $id): bool => $secret['groups'][$id] === $g['id']))),
         ], $prompt['groups'])];
     }
 
     public function present(array $prompt, array $secret, Randomizer $random): array
     {
-        $chip = fn (array $c): array => ['id' => $c['id'], 'text' => $c['text']];
+        return ['groups' => array_map(self::chip(...), $prompt['groups']), 'items' => array_map(self::chip(...), $random->shuffleArray($prompt['items']))];
+    }
 
-        return ['groups' => array_map($chip, $prompt['groups']), 'items' => array_map($chip, $random->shuffleArray($prompt['items']))];
+    public function answers(array $prompt, array $secret): array
+    {
+        $names = array_column($prompt['groups'], 'text', 'id');
+
+        return array_map(fn (string $group): string => $names[$group], $secret['groups']);
     }
 
     public function read(array $prompt, array $response): ?array

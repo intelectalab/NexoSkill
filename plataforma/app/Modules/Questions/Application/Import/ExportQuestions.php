@@ -9,9 +9,11 @@ use App\Modules\Questions\Application\Banks;
 use App\Modules\Questions\Application\Judge;
 use App\Modules\Questions\Application\QuestionList;
 use App\Modules\Questions\Application\QuestionStore;
+use App\Modules\Questions\Application\SaidMedia;
 use App\Modules\Questions\Domain\FormulaText;
 use App\Modules\Questions\Domain\KindCatalog;
 use App\Modules\Questions\Domain\NumberText;
+use App\Shared\Text\Marks;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -24,7 +26,7 @@ use Illuminate\Support\Str;
  */
 final readonly class ExportQuestions
 {
-    public function __construct(private ImageStore $images, private QuestionList $list, private Banks $banks, private NativeExport $native) {}
+    public function __construct(private ImageStore $images, private QuestionList $list, private Banks $banks, private NativeExport $native, private SaidMedia $said) {}
 
     /**
      * @param  Filter  $filter
@@ -47,6 +49,12 @@ final readonly class ExportQuestions
         foreach ($rows as $row) {
             $version = QuestionStore::decode($row);
             $content = KindCatalog::get($version['kind'])->form($version['prompt'], $version['secret'], $version['feedback']);
+            // Una pista con imagen, audio o video solo cabe en el formato propio
+            if (self::hasMedia($content)) {
+                $left[$version['kind']] = ($left[$version['kind']] ?? 0) + 1;
+
+                continue;
+            }
             $lines = $format === 'xlsx' ? self::sheet($version, $content, $names[$row->topic] ??= $this->banks->pathOf($row->topic), $row->level) : [];
             $parts = match ($format) {
                 'xml' => $this->xml($version, $content), 'aiken' => self::aiken($version, $content), default => [],
@@ -82,6 +90,12 @@ final readonly class ExportQuestions
 
         return ['base64' => false, 'name' => $format === 'xml' ? 'preguntas-moodle.xml' : 'preguntas-aiken.txt', 'count' => $count, 'left_out' => $left,
             'text' => $format === 'xml' ? "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<quiz>\n$out</quiz>\n" : $out];
+    }
+
+    /** @param array<array-key, mixed> $content */
+    private static function hasMedia(array $content): bool
+    {
+        return array_any($content, fn (mixed $value, int|string $key): bool => is_array($value) && ($key === 'media' || self::hasMedia($value)));
     }
 
     /**
@@ -138,7 +152,7 @@ final readonly class ExportQuestions
      */
     private function xml(array $version, array $content): array
     {
-        $answer = fn (int|float $points, string $text, string $feedback = '', string $more = ''): string => '<answer fraction="'.$points.'" format="html">'.self::text($text)."$more<feedback format=\"html\">".self::text($feedback)."</feedback></answer>\n";
+        $answer = fn (int|float $points, string $text, string $feedback = '', string $more = ''): string => '<answer fraction="'.$points.'" format="html">'.self::text($text)."$more<feedback format=\"html\">".$this->said($feedback)."</feedback></answer>\n";
         $stem = $version['prompt']['stem'];
         // Moodle solo entiende el margen como cantidad
         $margin = fn (string $value, string $tolerance, string $usual): string => match (true) {
@@ -166,8 +180,8 @@ final readonly class ExportQuestions
         $each = $type === 'truefalse' ? array_map(fn (array $s): array => [$s['text'], $answer($s['value'] ? 100 : 0, 'true', $s['value'] ? '' : $s['feedback']).$answer($s['value'] ? 0 : 100, 'false', $s['value'] ? $s['feedback'] : '')], $content['statements']) : [[$stem, $inside]];
 
         return array_values(array_map(fn (array $one): string => "<question type=\"$type\">\n<name>".self::text(Str::limit(Found::nameOf($one[0]), 80))."</name>\n"
-            .$this->stem($version['prompt'], $one[0])."\n<generalfeedback format=\"html\">".self::text($version['explanation'])."</generalfeedback>\n$one[1]"
-            .($version['hint'] === '' ? '' : '<hint format="html">'.self::text($version['hint'])."</hint>\n")."</question>\n", $each));
+            .$this->stem($version['prompt'], $one[0])."\n<generalfeedback format=\"html\">".$this->said($version['explanation'])."</generalfeedback>\n$one[1]"
+            .($version['hint'] === '' ? '' : '<hint format="html">'.$this->said($version['hint'])."</hint>\n")."</question>\n", $each));
     }
 
     /** @param array<string, mixed> $prompt */
@@ -189,6 +203,46 @@ final readonly class ExportQuestions
         }
 
         return '<questiontext format="html"><text><![CDATA['.str_replace(']]>', ']]]]><![CDATA[>', $html)."]]></text>$files</questiontext>";
+    }
+
+    /** Una retroalimentación con lo que lleva: lo subido va dentro del archivo, y lo de otro sitio, como un enlace. */
+    private function said(string $text): string
+    {
+        $embeds = Marks::embeds($text);
+        if ($embeds === []) {
+            return self::text($text);
+        }
+        $files = '';
+        $html = [];
+        $plain = function (string $part) use (&$html): void {
+            trim($part) === '' || $html[] = '<p>'.self::html(trim($part), inline: true).'</p>';
+        };
+        foreach ($embeds as $n => $line) {
+            $plain(Str::before($text, $line));
+            $text = Str::after($text, $line);
+            $name = Marks::plain($line);
+            $link = Marks::links($line)[0] ?? null;
+            $file = isset(Marks::files($line)[0]) ? ($this->said->contents(['hint' => $line]) ?? []) : [];
+            if ($link !== null) {
+                $html[] = '<p><a href="'.self::escaped($link).'">'.self::escaped($name === '' ? $link : $name).'</a></p>';
+            } elseif ($file !== []) {
+                ['name' => $called, 'bytes' => $bytes] = array_values($file)[0];
+                $as = 'archivo-'.($n + 1).'.'.(preg_replace('/[^a-z0-9]/', '', strtolower(pathinfo($called, PATHINFO_EXTENSION))) ?: 'webp');
+                $files .= "<file name=\"$as\" path=\"/\" encoding=\"base64\">".base64_encode($bytes).'</file>';
+                $at = "@@PLUGINFILE@@/$as";
+                $html[] = '<p>'.match (true) {
+                    str_starts_with($line, '[[audio') => "<audio controls src=\"$at\">".self::escaped($name).'</audio>',
+                    str_starts_with($line, '[[video') => "<video controls src=\"$at\">".self::escaped($name).'</video>',
+                    str_starts_with($line, '![') => "<img src=\"$at\" alt=\"".self::escaped($name).'">',
+                    default => "<a href=\"$at\">".self::escaped($name).'</a>',
+                }.'</p>';
+            } elseif ($name !== '') {
+                $html[] = '<p>'.self::escaped($name).'</p>';
+            }
+        }
+        $plain($text);
+
+        return '<text>'.self::escaped(implode('', $html))."</text>$files";
     }
 
     private static function text(string $text): string

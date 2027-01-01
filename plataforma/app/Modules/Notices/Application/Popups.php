@@ -38,7 +38,7 @@ final readonly class Popups
     {
         $rows = DB::table('popups')->orderByDesc('priority')->orderByDesc('created_at')->limit(200)->get(['*', DB::raw('starts_at > now() as waits'), DB::raw('ends_at <= now() as ended')]);
 
-        return ['data' => array_values($rows->map(fn (stdClass $p): array => [...self::told($p), 'from' => $p->starts_at, 'priority' => $p->priority, 'audience' => $p->audience, 'category_id' => $p->category_id, 'interest' => $p->interest, 'target_course_id' => $p->target_course_id, 'target_in' => $p->target_in,
+        return ['total' => DB::table('popups')->count(), 'data' => array_values($rows->map(fn (stdClass $p): array => [...self::told($p), 'from' => $p->starts_at, 'priority' => $p->priority, 'audience' => $p->audience, 'category_id' => $p->category_id, 'interest' => $p->interest, 'target_course_id' => $p->target_course_id, 'target_in' => $p->target_in,
             'state' => match (true) {
                 ! $p->is_on => 'OFF', (bool) $p->ended => 'ENDED', (bool) $p->waits => 'WAITS', default => 'ON'
             }])->all()), 'most' => self::most(), 'options' => $this->options()];
@@ -49,8 +49,8 @@ final readonly class Popups
     {
         $interest = $this->own->recommending('PERSON');
 
-        return ['courses' => array_values(DB::table('courses')->where('status', '<>', 'ARCHIVED')->orderBy('title')->limit(1000)->get(['id', 'title'])->all()),
-            'categories' => array_map(fn (array $c): array => ['id' => $c['id'], 'name' => $c['name']], $this->categories->all()),
+        return ['courses' => array_values(DB::table('courses')->where('status', '<>', 'ARCHIVED')->orderBy('title')->get(['id', 'title'])->all()),
+            'categories' => array_map(fn (array $c): array => ['id' => $c['id'], 'name' => $c['path']], $this->categories->all()),
             'interest' => $interest === null ? null : ['name' => $interest['name'], 'choices' => $interest['choices']]];
     }
 
@@ -170,7 +170,9 @@ final readonly class Popups
     private function isBusy(string $me): bool
     {
         return $this->context->elevate(fn (): bool => DB::table('submissions')->where('user_id', $me)->whereIn('status', ['IN_PROGRESS', 'GRACE'])->where('expires_at', '>', now())->exists()
-            || DB::table('live_game_players as p')->join('live_games as g', 'g.id', '=', 'p.game_id')->where('p.user_id', $me)->where('g.status', '<>', 'FINISHED')->exists());
+            || DB::table('live_game_players as p')->join('live_games as g', 'g.id', '=', 'p.game_id')->where('p.user_id', $me)->where('g.status', '<>', 'FINISHED')->exists()
+            // Una programada que dejó a medias no espera a que alguien la cierre
+            || DB::table('game_runs')->where('user_id', $me)->where('status', 'PLAYING')->where('closes_ms', '>', now()->subMinutes(10)->getTimestampMs())->exists());
     }
 
     private static function most(): int

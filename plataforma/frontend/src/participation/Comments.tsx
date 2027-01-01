@@ -12,6 +12,7 @@ import { useSubmit } from '../ui/useSubmit';
 import { type CommentsState, read, send } from './api';
 import { By, PlainText, Quiet } from './common';
 import { texts } from './texts';
+import { Cut } from '../ui/Cut';
 
 const t = texts.comments;
 
@@ -25,7 +26,7 @@ export function Comments({ path, onCount }: { path: string; onCount?: (total: nu
   const [problem, setProblem] = useState<string | null>(null);
   const put = (next: CommentsState) => {
     setShown(next);
-    onCount?.(next.comments.length);
+    onCount?.(next.total ?? next.comments.length);
   };
   const form = useSubmit(async () => {
     put(await send<CommentsState>('POST', path, { key, body }));
@@ -38,6 +39,7 @@ export function Comments({ path, onCount }: { path: string; onCount?: (total: nu
     <div className="grid gap-3">
       {problem && <Notice>{problem}</Notice>}
       {shown.comments.length === 0 && <Empty>{t.empty}</Empty>}
+      <Cut shown={shown.comments.length} total={shown.total} last />
       <ul className="divide-line divide-y empty:hidden">
         {shown.comments.map((c) => (
           <li key={c.id} className="grid gap-1 py-3">

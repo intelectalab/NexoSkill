@@ -47,11 +47,10 @@ final readonly class MonthlyFees
         return $this->context->elevate(function () use ($show, $search): array {
             $fee = $this->fee();
             $month = $this->month();
-            $found = $search === '' ? null : array_column($this->people->search($search, limit: 200), 'id');
             $page = DB::table('monthly_charges')
                 // Lo de meses anteriores sigue aquí mientras se deba
                 ->where(fn (Builder $q) => $q->where('month', '>=', $month)->orWhere('status', 'PENDING'))
-                ->when($found !== null, fn (Builder $q) => $q->whereIn('student_id', $found ?? []))
+                ->when($search !== '', fn (Builder $q) => $this->people->named($q, 'monthly_charges.student_id', $search))
                 ->when($show !== 'ALL', fn (Builder $q) => $q->where('status', $show === 'PAID' ? 'PAID' : 'PENDING'))
                 ->orderByRaw("(status = 'PAID')")->orderBy('due_on')->orderBy('id')->paginate(25);
             $sum = DB::table('monthly_charges')->selectRaw("count(*) filter (where month = ? and status = 'PAID')::int as paid, count(*) filter (where month = ?)::int as total,
