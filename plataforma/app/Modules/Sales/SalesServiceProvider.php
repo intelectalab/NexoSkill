@@ -9,6 +9,7 @@ use App\Modules\Courses\Application\Contracts\CourseSales;
 use App\Modules\Courses\Application\Contracts\PaidModules;
 use App\Modules\Courses\Application\Contracts\SeatHolds;
 use App\Modules\Courses\Domain\Events\CourseCopied;
+use App\Modules\Courses\Domain\Events\CoursePublished;
 use App\Modules\Courses\Domain\Events\EnrolledByHand;
 use App\Modules\Courses\Domain\Events\StudentRemoved;
 use App\Modules\Courses\Domain\Events\WorkFinished;
@@ -19,6 +20,7 @@ use App\Modules\Sales\Application\Contracts\PaymentDates;
 use App\Modules\Sales\Application\CopyOffer;
 use App\Modules\Sales\Application\CourseSale;
 use App\Modules\Sales\Application\DuePayments;
+use App\Modules\Sales\Application\FillSoldModules;
 use App\Modules\Sales\Application\LeadMail;
 use App\Modules\Sales\Application\ModuleAccess;
 use App\Modules\Sales\Application\OverduePayments;
@@ -74,6 +76,7 @@ final class SalesServiceProvider extends ServiceProvider
     {
         Event::listen(CourseCopied::class, [CopyOffer::class, 'handle']);
         Event::listen(EnrolledByHand::class, [WhenEnrolledByHand::class, 'entered']);
+        Event::listen(CoursePublished::class, [FillSoldModules::class, 'handle']);
         foreach ([WorkFinished::class, GradeChanged::class, AnswersGraded::class] as $event) {
             Event::listen($event, [Readiness::class, 'worked']);
         }

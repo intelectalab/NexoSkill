@@ -29,7 +29,7 @@ final readonly class ModuleOffers
 
     public function __construct(private TenantContext $context, private CourseSeats $seats, private Features $features, private AuditTrail $audit, private Calendar $calendar) {}
 
-    /** El plan de pagos con lo publicado, o null si el curso no se vende por módulos. */
+    /** El plan de pagos como se muestra al vender, o null si el curso no se vende por módulos. */
     public function plan(string $courseId): ?ModulePlan
     {
         // Quien compra no lee la configuración: se la cuenta el servidor
@@ -434,12 +434,16 @@ final readonly class ModuleOffers
         return count($sections) > 1 && preg_match(self::WELCOME, $sections[0]['title']) === 1;
     }
 
-    /** @return list<array{id: string, title: string, content: bool}> lo que ve quien estudia; antes de publicarlo, el borrador: se puede matricular desde ya */
+    /**
+     * Lo que se muestra al vender: los del borrador, también los que se llenarán después, y lo publicado que ya no está en él.
+     *
+     * @return list<array{id: string, title: string, content: bool}>
+     */
     private function shown(string $courseId): array
     {
-        $sections = $this->sections($courseId);
+        ['draft' => $draft, 'published' => $published] = $this->sections($courseId);
 
-        return $sections['published'] !== [] ? $sections['published'] : $sections['draft'];
+        return [...$draft, ...array_values(array_filter($published, fn (array $s): bool => ! in_array($s['id'], array_column($draft, 'id'), true)))];
     }
 
     /** @return array{draft: list<array{id: string, title: string, content: bool}>, published: list<array{id: string, title: string, content: bool}>} */

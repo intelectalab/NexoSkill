@@ -8,7 +8,7 @@ namespace App\Modules\Courses\Application\Contracts;
 interface FinishedModules
 {
     /**
-     * Los módulos publicados que ve, en su orden. Vacío: no está en el curso, o todavía no se publica.
+     * Los módulos publicados que ve, en su orden, y después los que todavía se están llenando. Vacío: no está en el curso, o todavía no se publica.
      *
      * @return list<array{id: string, title: string, done: bool}>
      */

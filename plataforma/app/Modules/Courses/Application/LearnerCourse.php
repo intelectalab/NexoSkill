@@ -291,7 +291,12 @@ final readonly class LearnerCourse implements CourseItems, FinishedModules
         $done = $this->completed($row->enrollment_id);
         $passed = SectionPasses::matter($snapshot) ? $this->passes->of($studentId, $courseId, $snapshot, $done, false) : [];
 
-        return array_values(array_map(fn (array $s): array => ['id' => (string) $s['id'], 'title' => (string) $s['title'], 'done' => $passed[$s['id']] ?? self::isDone($s, $done)], array_filter($snapshot['sections'], self::isShown(...))));
+        $ready = array_values(array_map(fn (array $s): array => ['id' => (string) $s['id'], 'title' => (string) $s['title'], 'done' => $passed[$s['id']] ?? self::isDone($s, $done)], array_filter($snapshot['sections'], self::isShown(...))));
+        // Los que todavía se están llenando: nadie pudo terminarlos
+        $live = array_column(self::modules(self::decode($row->snapshot)), 'id');
+        $empty = DB::table('course_sections')->where('course_id', $courseId)->where('is_hidden', false)->whereNotIn('id', $live)->orderBy('position')->pluck('title', 'id')->all();
+
+        return [...$ready, ...array_map(fn (string $id, string $title): array => ['id' => $id, 'title' => $title, 'done' => false], array_keys($empty), array_values($empty))];
     }
 
     public function finishRule(string $courseId): string
