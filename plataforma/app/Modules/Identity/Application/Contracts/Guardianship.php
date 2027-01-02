@@ -27,4 +27,18 @@ interface Guardianship
      * @return array<string, list<string>> por familia, cuáles de esos alumnos son suyos
      */
     public function familiesOf(?array $studentIds): array;
+
+    /**
+     * Las mismas, menos las que apagaron los avisos de asistencia de ese hijo.
+     *
+     * @param  list<string>  $studentIds
+     * @return array<string, list<string>>
+     */
+    public function hearing(array $studentIds): array;
+
+    /** ¿Quien pregunta quiere saber si ese hijo llega o falta? */
+    public function hears(string $studentId): bool;
+
+    /** Solo cambia el vínculo de quien lo pide: el otro familiar decide por su cuenta. */
+    public function hear(string $studentId, bool $on): void;
 }

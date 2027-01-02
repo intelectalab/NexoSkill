@@ -10,6 +10,7 @@ use App\Modules\Agenda\Application\Contracts\WeeklySchedule;
 use App\Modules\Family\Application\ChildOverview;
 use App\Modules\Identity\Application\Contracts\CurrentPerson;
 use App\Modules\Identity\Application\Contracts\Guardianship;
+use App\Modules\Notices\Application\Contracts\AttendanceRules;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,7 +18,7 @@ use Illuminate\Http\Request;
 /** Cada petición comprueba el vínculo: si la institución lo retira, deja de responder en ese momento. */
 final readonly class FamilyController
 {
-    public function __construct(private Guardianship $family, private ChildOverview $overview, private StudentAttendance $absences, private CurrentPerson $person) {}
+    public function __construct(private Guardianship $family, private ChildOverview $overview, private StudentAttendance $absences, private CurrentPerson $person, private AttendanceRules $news) {}
 
     public function index(): JsonResponse
     {
@@ -31,7 +32,18 @@ final readonly class FamilyController
 
     public function attendance(string $student): JsonResponse
     {
-        return new JsonResponse(['data' => $this->overview->attendance($this->family->child($student)['id'])]);
+        $child = $this->family->child($student)['id'];
+
+        // «news»: si quiere los avisos de este hijo. Null: la institución no manda ninguno, y no hay nada que apagar
+        return new JsonResponse(['data' => [...$this->overview->attendance($child), 'news' => array_filter($this->news->show()) === [] ? null : $this->family->hears($child)]]);
+    }
+
+    public function hear(Request $request, string $student): JsonResponse
+    {
+        $request->validate(['on' => ['required', 'boolean']]);
+        $this->family->hear($this->family->child($student)['id'], $request->boolean('on'));
+
+        return $this->attendance($student);
     }
 
     public function excuse(Request $request, string $student, string $sheet): JsonResponse

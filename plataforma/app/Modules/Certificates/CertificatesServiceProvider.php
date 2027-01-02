@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Certificates;
 
+use App\Modules\Agenda\Domain\Events\AttendanceChanged;
+use App\Modules\Agenda\Domain\Events\AttendanceClosed;
 use App\Modules\Assessment\Domain\Events\GradeChanged;
 use App\Modules\Certificates\Application\CarryCertificates;
 use App\Modules\Certificates\Application\Contracts\CertificateParcels;
@@ -41,7 +43,7 @@ final class CertificatesServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        foreach ([WorkFinished::class, GradeChanged::class, AnswersGraded::class, CoursePublished::class, PaymentsCompleted::class] as $event) {
+        foreach ([WorkFinished::class, GradeChanged::class, AnswersGraded::class, CoursePublished::class, PaymentsCompleted::class, AttendanceChanged::class, AttendanceClosed::class] as $event) {
             Event::listen($event, [WhenSomethingChanges::class, 'handle']);
         }
 

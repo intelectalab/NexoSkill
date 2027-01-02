@@ -1,6 +1,6 @@
 import { Link } from '../ui/Link';
 import type { MyPlan, Used } from './api';
-import { texts as t } from './texts';
+import { countedName, texts as t } from './texts';
 import { Usage } from './Usage';
 import { when } from './when';
 
@@ -18,7 +18,7 @@ export function PlanBox({ plan }: { plan: MyPlan }) {
       <ul className="grid gap-3">
         {tightest.map((of) => (
           <li key={of.key}>
-            <Usage of={of} name={of.name} />
+            <Usage of={of} name={countedName(of)} />
           </li>
         ))}
       </ul>

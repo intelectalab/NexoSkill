@@ -148,7 +148,7 @@ export function Write({
         />
         <details className="border-line bg-surface rounded-xl border px-4">
           <summary className="cursor-pointer py-3 font-bold">{t.more}</summary>
-          <table className="mb-3 w-full">
+          <table className="mb-3 w-full table-fixed">
             <tbody>
               {t.rows.map(([sign, meaning]) => (
                 <tr key={sign} className="border-line border-t align-top">

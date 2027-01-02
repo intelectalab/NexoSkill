@@ -26,7 +26,7 @@ final readonly class GradingSettings
             ->orderBy('s.position')->orderBy('a.position')->get(['a.id', 'a.type', 'a.title']);
         $weights = (array) $grading['items'];
 
-        return [...$grading,
+        return [...$grading, 'attendance' => $grading['attendance'] ?? null,
             'items' => $activities->map(fn (stdClass $a): array => ['id' => $a->id, 'type' => $a->type, 'title' => $a->title, ...$weights[$a->id]])->all(),
             'substitute_rule' => DB::scalar('select app.substitute_rule(?)', [$courseId]), 'can_set_substitute' => $rule->teachers_set_substitute,
         ];
@@ -39,7 +39,8 @@ final readonly class GradingSettings
 
         DB::transaction(function () use ($courseId, $clean): void {
             $tenant = $this->context->tenantId();
-            DB::table('courses')->where('id', $courseId)->update(['grading_mode' => $clean['mode'], 'pending_as' => $clean['pending'], 'round_final' => $clean['round'], 'grade_scale_id' => $clean['scale_id']]);
+            DB::table('courses')->where('id', $courseId)->update(['grading_mode' => $clean['mode'], 'pending_as' => $clean['pending'], 'round_final' => $clean['round'], 'grade_scale_id' => $clean['scale_id'],
+                'attendance_grading' => $clean['attendance'] === null ? null : json_encode($clean['attendance'], JSON_THROW_ON_ERROR)]);
             if (isset($clean['substitute_rule']) && DB::table('tenant_settings')->value('teachers_set_substitute')) {
                 DB::table('courses')->where('id', $courseId)->update(['substitute_rule' => $clean['substitute_rule']]);
             }
@@ -74,24 +75,31 @@ final readonly class GradingSettings
             $next['rule'] = $clean['substitute_rule'];
         }
 
-        return count(array_filter($this->book->cells($courseId, $now, $this->courses->students($courseId)),
-            fn (array $cells): bool => $this->book->final($now, $cells)['percent'] !== $this->book->final($next, $cells)['percent']));
+        $students = $this->courses->students($courseId);
+        $cells = $this->book->cells($courseId, $now, $students);
+        // Lo que vale cada estado también cambia la casilla, no solo su peso
+        $then = $now['attendance'] === $next['attendance'] ? $cells : $this->book->cells($courseId, $next, $students);
+
+        return count(array_filter($students, fn (string $id): bool => $this->book->final($now, $cells[$id])['percent'] !== $this->book->final($next, $then[$id])['percent']));
     }
 
     /**
      * @param  array<string, mixed>  $data
-     * @return array{mode: string, pending: string, round: bool, scale_id: string|null, substitute_rule: 'FIXED'|'LOWEST'|null, groups: list<array{id: string, name: string, weight: float, drop_lowest: int}>, items: array<string, array{weight: float, group: string|null, substitute: bool, replaces: string|null}>}
+     * @return array{mode: string, pending: string, round: bool, scale_id: string|null, substitute_rule: 'FIXED'|'LOWEST'|null, groups: list<array{id: string, name: string, weight: float, drop_lowest: int}>, items: array<string, array{weight: float, group: string|null, substitute: bool, replaces: string|null}>, attendance: array{weight: float, group: string|null, present: float, late: float, absent: float}|null}
      */
     private function check(string $courseId, array $data): array
     {
-        /** @var array{mode: string, pending: string, round?: bool, scale_id?: string|null, substitute_rule?: 'FIXED'|'LOWEST'|null, groups?: list<array{id: string, name: string, weight: int|float|string, drop_lowest: int}>, items?: list<array{id: string, weight: int|float|string, group?: string|null, substitute?: bool, replaces?: string|null}>} $v */
+        /** @var array{mode: string, pending: string, round?: bool, scale_id?: string|null, substitute_rule?: 'FIXED'|'LOWEST'|null, groups?: list<array{id: string, name: string, weight: int|float|string, drop_lowest: int}>, items?: list<array{id: string, weight: int|float|string, group?: string|null, substitute?: bool, replaces?: string|null}>, attendance?: array{weight: int|float|string, group?: string|null, present: int|float|string, late: int|float|string, absent: int|float|string}|null} $v */
         $v = validator($data, [
             'mode' => ['required', 'in:SINGLE,GROUPED'], 'pending' => ['required', 'in:EXCLUDE,ZERO'], 'round' => ['boolean'], 'scale_id' => ['nullable', 'uuid'], 'substitute_rule' => ['nullable', 'in:LOWEST,FIXED'],
             'groups' => ['array', 'max:12', 'required_if:mode,GROUPED'], 'groups.*.id' => ['required', 'string', 'max:40', 'distinct'], 'groups.*.name' => ['required', 'string', 'max:80'],
             'groups.*.weight' => ['required', 'decimal:0,2', 'between:0,1000'], 'groups.*.drop_lowest' => ['required', 'integer', 'between:0,5'],
             'items' => ['array', 'max:300'], 'items.*.id' => ['required', 'uuid', 'distinct'], 'items.*.weight' => ['required', 'decimal:0,2', 'between:0,1000'],
+            'attendance' => ['nullable', 'array'], 'attendance.weight' => ['required_with:attendance', 'decimal:0,2', 'between:0,1000'], 'attendance.group' => ['nullable', 'string', 'max:40'],
+            'attendance.present' => ['required_with:attendance', 'decimal:0,2', 'between:0,100'], 'attendance.late' => ['required_with:attendance', 'decimal:0,2', 'between:0,100'], 'attendance.absent' => ['required_with:attendance', 'decimal:0,2', 'between:0,100'],
             'items.*.group' => ['nullable', 'string'], 'items.*.substitute' => ['boolean'], 'items.*.replaces' => ['nullable', 'uuid'],
-        ], ['groups.required_if' => 'Agrega al menos un grupo.', 'groups.max' => 'Hasta 12 grupos.', 'groups.*.name.*' => 'Cada grupo necesita un nombre.', '*.*.weight.*' => 'Un número de 0 a 1000.', 'groups.*.drop_lowest.*' => 'De 0 a 5.'])->validate();
+        ], ['groups.required_if' => 'Agrega al menos un grupo.', 'groups.max' => 'Hasta 12 grupos.', 'groups.*.name.*' => 'Cada grupo necesita un nombre.', '*.*.weight.*' => 'Un número de 0 a 1000.', 'groups.*.drop_lowest.*' => 'De 0 a 5.',
+            'attendance.weight.*' => 'Un número de 0 a 1000.', 'attendance.present.*' => 'De 0 a 100.', 'attendance.late.*' => 'De 0 a 100.', 'attendance.absent.*' => 'De 0 a 100.'])->validate();
 
         if (isset($v['scale_id']) && ! DB::table('grade_scales')->where('id', $v['scale_id'])->exists()) {
             throw ValidationException::withMessages(['scale_id' => 'Elige una escala de la lista.']);
@@ -122,6 +130,13 @@ final readonly class GradingSettings
             $items[$i['id']] = ['weight' => $substitute ? 0.0 : (float) $i['weight'], 'group' => $group, 'substitute' => $substitute, 'replaces' => $replaces];
         }
 
-        return ['mode' => $v['mode'], 'pending' => $v['pending'], 'round' => (bool) ($v['round'] ?? false), 'scale_id' => $v['scale_id'] ?? null, 'substitute_rule' => $v['substitute_rule'] ?? null, 'groups' => $groups, 'items' => $items];
+        // Una pantalla abierta desde antes no la manda: se queda como estaba
+        $a = array_key_exists('attendance', $v) ? $v['attendance'] : ($this->items->grading($courseId)['attendance'] ?? null);
+        $attendance = $a === null ? null : ['weight' => (float) $a['weight'], 'group' => $ids[$a['group'] ?? ''] ?? null, 'present' => (float) $a['present'], 'late' => (float) $a['late'], 'absent' => (float) $a['absent']];
+        if ($attendance !== null && $groups !== [] && $attendance['group'] === null && $attendance['weight'] > 0) {
+            throw ValidationException::withMessages(['attendance.group' => 'Elige en qué grupo va.']);
+        }
+
+        return ['mode' => $v['mode'], 'pending' => $v['pending'], 'round' => (bool) ($v['round'] ?? false), 'scale_id' => $v['scale_id'] ?? null, 'substitute_rule' => $v['substitute_rule'] ?? null, 'groups' => $groups, 'items' => $items, 'attendance' => $attendance];
     }
 }

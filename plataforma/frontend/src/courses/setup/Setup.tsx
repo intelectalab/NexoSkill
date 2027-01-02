@@ -9,6 +9,7 @@ import { texts as moduleTexts } from '../../sales/moduleTexts';
 import { useFeature, useSay } from '../../template';
 import { asApiError } from '../../http';
 import { levelOfStudents } from '../../theme/level';
+import { Button } from '../../ui/Button';
 import { Check } from '../../ui/Check';
 import { Notice } from '../../ui/Notice';
 import { SaveButton, SaveGuard } from '../../ui/SaveButton';
@@ -94,6 +95,7 @@ export function Setup({ course, onSaved }: { course: Draft; onSaved: (next: Draf
     main.change(change, valuesOf(course));
   };
 
+  const publishes = useMay('courses.publish');
   const sells = useFeature('sales');
   const prices = useMay('sales.manage') && sells;
   const [offer, , setOffer] = useLoad<CourseOffer | null>(
@@ -189,12 +191,36 @@ export function Setup({ course, onSaved }: { course: Draft; onSaved: (next: Draf
         )}
       </>
     ),
-    missing: () => <Missing course={course} offer={offer} />,
+    missing: () => (
+      <Missing course={course} offer={offer} onPublish={hidden ? () => void publish() : null} />
+    ),
   };
   // Lo mismo que lista «Lo que falta», para decirlo ya en la barra
   const left = lacks(course, offer);
   const openAlso = (more: Step[]) =>
     show([...new Set([...open, ...more.filter((key) => steps.includes(key))])]);
+  const wrongSteps = () => [
+    ...Object.keys(page.fields('course')).map(
+      (field) => FIELDS[field.split('.')[0] ?? ''] ?? 'basic',
+    ),
+    ...page
+      .wrongParts()
+      .flatMap((name) => (name === 'course' ? [] : [PLACES[name] ?? ('grades' as const)])),
+  ];
+  /** Oculto, y quien mira puede mostrarlo. */
+  const hidden = course.version === null && !course.archived && publishes;
+  /** Lo mismo que encender «Visible» y guardar, en un toque: lo que estaba sin guardar se guarda antes. */
+  const publish = async () => {
+    page.change('visible', { on: true }, { on: false });
+    if (await page.save()) return;
+    const wrong = wrongSteps();
+    openAlso(wrong);
+    setWanted(wrong[0] ?? null);
+  };
+  const seeMissing = () => {
+    show([...new Set<Step>([...open, 'missing'])]);
+    document.getElementById(placeOf('missing'))?.scrollIntoView({ block: 'start' });
+  };
   const onSale = shown?.listed ? shown.price : null;
   return (
     <SavePageContext value={page}>
@@ -217,21 +243,7 @@ export function Setup({ course, onSaved }: { course: Draft; onSaved: (next: Draf
             }}
           />
           <div className="bg-page sticky top-15 z-10 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 py-1">
-            <SaveButton
-              page={page}
-              onWrong={() =>
-                openAlso([
-                  ...Object.keys(page.fields('course')).map(
-                    (field) => FIELDS[field.split('.')[0] ?? ''] ?? 'basic',
-                  ),
-                  ...page
-                    .wrongParts()
-                    .flatMap((name) =>
-                      name === 'course' ? [] : [PLACES[name] ?? ('grades' as const)],
-                    ),
-                ])
-              }
-            />
+            <SaveButton page={page} onWrong={() => openAlso(wrongSteps())} />
             <button
               type="button"
               onClick={() => show(whole ? [] : steps)}
@@ -239,15 +251,21 @@ export function Setup({ course, onSaved }: { course: Draft; onSaved: (next: Draf
             >
               {whole ? texts.closeAll : texts.openAll}
             </button>
-            {/* Solo ayuda: no impide nada */}
-            {left.length > 0 && (
+            {/* Publicar es a lo que se viene: va arriba. Si falta algo, primero se ve qué; no impide nada */}
+            {hidden && (
+              <Button
+                look={left.length === 0 ? 'main' : 'plain'}
+                disabled={page.state === 'saving'}
+                onClick={left.length === 0 ? () => void publish() : seeMissing}
+              >
+                {say(left.length === 0 ? texts.publish : texts.publishLeft(left.length))}
+              </Button>
+            )}
+            {!hidden && left.length > 0 && (
               <button
                 type="button"
                 title={left.join(', ')}
-                onClick={() => {
-                  show([...new Set<Step>([...open, 'missing'])]);
-                  document.getElementById(placeOf('missing'))?.scrollIntoView({ block: 'start' });
-                }}
+                onClick={seeMissing}
                 className="text-brand-ink min-h-11 font-semibold"
               >
                 {texts.leftToDo(left.length)}

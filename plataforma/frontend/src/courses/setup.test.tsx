@@ -405,10 +405,10 @@ it('dice qué falta sin abrirlo, y no impide mostrar el curso', async () => {
       'Faltan 5 cosas: imagen, presentación, fecha de inicio, contenido de «Unidad 1», docente',
     ),
   ).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: 'Faltan 5 cosas por completar' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Publicar · faltan 5' }));
   expect(screen.getByText('«Unidad 1» no tiene contenido')).toBeInTheDocument();
   expect(screen.getByText('La fecha de inicio')).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: /Publicar/ })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Publicar así' })).toBeEnabled();
 
   const visible = screen.getByRole('switch', { name: 'Visible para los alumnos' });
   expect(visible).not.toBeChecked();
@@ -425,6 +425,13 @@ it('dice qué falta sin abrirlo, y no impide mostrar el curso', async () => {
   await save();
   await waitFor(() => expect(visible).not.toBeChecked());
   expect(sent('PUT /courses/c1/visible')).toEqual([{ visible: true }, { visible: false }]);
+  // Ya se ve: no hay nada que publicar, solo lo que falta
+  await userEvent.click(visible);
+  await save();
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Faltan 5 cosas por completar' }),
+  );
+  expect(screen.queryByRole('button', { name: /Publicar/ })).toBeNull();
 });
 
 it('la parte de venta solo está donde se vende, y guarda el precio con sus cuotas', async () => {

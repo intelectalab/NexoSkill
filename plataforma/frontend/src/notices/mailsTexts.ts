@@ -30,6 +30,17 @@ export const texts = {
     save: 'Guardar',
     cancel: 'Cancelar',
   },
+  attendance: {
+    title: 'Asistencia: avisos a la familia',
+    detail:
+      'Como mucho uno de cada uno por hijo y por día, aunque tenga varios cursos. Llegan dentro de la plataforma y por correo. Cada familiar los apaga, hijo por hijo, en su página «Asistencia».',
+    arrival: 'Cuando el alumno marca: que llegó y a qué hora',
+    arrivalHint: 'Con la primera marca del día.',
+    absence: 'Cuando la lista cierra y no marcó: que no registró asistencia hoy',
+    absenceHint:
+      'Espera a que se cierre la lista. Si nadie marcó en ella, o si ya llegó a otra clase ese día, no se avisa.',
+    saved: 'Guardado.',
+  },
   reminders: {
     title: 'Recordatorios',
     detail:

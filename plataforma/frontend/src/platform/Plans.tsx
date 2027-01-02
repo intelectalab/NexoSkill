@@ -22,6 +22,8 @@ import { plansTexts } from './plansTexts';
 
 const t = plansTexts.plans;
 const cell = 'border-line border-t p-3 text-center';
+/** Lo que la lista de precios ofrece sin límite. La cuenta personal de un docente no está en esa lista. */
+const PROMISED = ['TEACHERS', 'COURSES', 'QUESTIONS'];
 const sum = (of: Record<string, number>) => Object.values(of).reduce((a, b) => a + b, 0);
 
 /** Los planes que se venden: precio, límites y cuánto se usan. */
@@ -53,6 +55,15 @@ export function Plans({ edits }: { edits: boolean }) {
         {(list) => (
           <>
             <Grid list={list} edits={edits} onOpen={(what, plan) => setOpen({ what, plan })} />
+            {edits && list.student_margin !== undefined && (
+              <Margin
+                percent={list.student_margin}
+                onSaved={(next) => {
+                  setData(next);
+                  setSaid(t.marginSaved);
+                }}
+              />
+            )}
             {open?.what === 'edit' && (
               <PlanForm
                 plan={open.plan}
@@ -204,6 +215,31 @@ const written = (key: string, value: number | null) =>
 export const readLimit = (key: string, text: string) =>
   text.trim() === '' ? null : Math.round(Number(text) * (key === 'STORAGE_MB' ? 1024 : 1));
 
+function Margin({ percent, onSaved }: { percent: number; onSaved: (next: PlanList) => void }) {
+  const [value, setValue] = useState(String(percent));
+  const form = useSubmit(async () => onSaved(await plansApi.margin(value)));
+  return (
+    <form onSubmit={form.onSubmit} noValidate className="grid max-w-xl gap-3">
+      {form.message && <Notice>{form.message}</Notice>}
+      <Field
+        label={t.margin}
+        hint={t.marginHint}
+        type="number"
+        min={0}
+        max={200}
+        value={value}
+        error={form.fields.percent}
+        onChange={(e) => setValue(e.target.value)}
+        suffix={
+          <Button type="submit" look="plain" disabled={form.busy || value === String(percent)}>
+            {plansTexts.save}
+          </Button>
+        }
+      />
+    </form>
+  );
+}
+
 function PlanForm({
   plan,
   keys,
@@ -247,6 +283,10 @@ function PlanForm({
   });
   const put = (next: Partial<typeof draft>) => setDraft((now) => ({ ...now, ...next }));
   const limit = (key: string, text: string) => setLimits((now) => ({ ...now, [key]: text }));
+  const broken =
+    plan?.audience === 'TEACHER'
+      ? []
+      : keys.filter(({ key }) => PROMISED.includes(key) && limits[key]?.trim());
   return (
     <Dialog title={plan ? t.editOne(plan.name) : t.add} size="wide" onClose={onClose}>
       <form onSubmit={form.onSubmit} noValidate className="grid gap-5">
@@ -287,6 +327,7 @@ function PlanForm({
                 <Field
                   key={key}
                   label={key === 'STORAGE_MB' ? t.gb : name}
+                  hint={key === 'STUDENTS' ? t.studentsHint : undefined}
                   type="number"
                   min={0}
                   value={limits[key]}
@@ -295,6 +336,9 @@ function PlanForm({
                 />
               ))}
           </div>
+          <p role="status" className="text-warn font-semibold empty:hidden">
+            {broken.length > 0 && t.promised(broken.map(({ name }) => name).join(', '))}
+          </p>
         </fieldset>
         <fieldset>
           <legend className="mb-2 text-xl font-bold">{t.features}</legend>

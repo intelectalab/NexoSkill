@@ -65,6 +65,8 @@ export const texts = {
     cancel: 'Cancelar',
     sent: (reason: string) => `Mandaste el motivo: ${reason}. Falta que su docente responda.`,
     rejected: 'Su docente no aceptó el motivo.',
+    news: (name: string) => `Avisarme cuando ${name} llega o falta`,
+    newsHint: 'Vale solo para ti y para este alumno. Los demás avisos te siguen llegando.',
   },
   work: {
     title: 'Tareas',

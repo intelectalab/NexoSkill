@@ -108,7 +108,7 @@ final readonly class ItemSettings implements GradedItems
 
     public function grading(string $courseId): array
     {
-        $course = DB::table('courses')->where('id', $courseId)->sole(['grading_mode', 'pending_as', 'round_final', 'grade_scale_id']);
+        $course = DB::table('courses')->where('id', $courseId)->sole(['grading_mode', 'pending_as', 'round_final', 'grade_scale_id', 'attendance_grading']);
 
         return [
             'mode' => $course->grading_mode, 'pending' => $course->pending_as, 'round' => $course->round_final, 'scale_id' => $course->grade_scale_id,
@@ -116,6 +116,8 @@ final readonly class ItemSettings implements GradedItems
                 ->map(fn (stdClass $g): array => ['id' => $g->id, 'name' => $g->name, 'weight' => (float) $g->weight, 'drop_lowest' => $g->drop_lowest])->all(),
             'items' => (object) Gradebook::graded(DB::table('course_activities')->where('course_id', $courseId)->whereNotNull('section_id'))->get(['id', 'weight', 'grade_group_id', 'is_substitute', 'replaces_activity_id'])
                 ->mapWithKeys(fn (stdClass $i): array => [$i->id => ['weight' => (float) $i->weight, 'group' => $i->grade_group_id, 'substitute' => $i->is_substitute, 'replaces' => $i->replaces_activity_id]])->all(),
+            // Apagada no se escribe: la foto de un curso que no la usa queda como siempre
+            ...($course->attendance_grading === null ? [] : ['attendance' => json_decode($course->attendance_grading, true, flags: JSON_THROW_ON_ERROR)]),
         ];
     }
 
@@ -125,6 +127,11 @@ final readonly class ItemSettings implements GradedItems
         foreach (DB::table('grade_groups')->where('course_id', $fromCourse)->get() as $g) {
             $groups[$g->id] = (string) Str::uuid7();
             DB::table('grade_groups')->insert([...(array) $g, 'id' => $groups[$g->id], 'course_id' => $toCourse]);
+        }
+        // La fila del curso se copió entera, y su asistencia apunta al grupo del original
+        $attendance = json_decode((string) DB::table('courses')->where('id', $fromCourse)->value('attendance_grading'), true);
+        if (is_array($attendance) && ($attendance['group'] ?? null) !== null) {
+            DB::table('courses')->where('id', $toCourse)->update(['attendance_grading' => json_encode([...$attendance, 'group' => $groups[$attendance['group']] ?? null], JSON_THROW_ON_ERROR)]);
         }
         foreach (DB::table('course_activities')->whereIn('id', array_keys($items))->get(['id', 'weight', 'grade_group_id', 'is_substitute', 'replaces_activity_id']) as $a) {
             DB::table('course_activities')->where('id', $items[$a->id])->update(['weight' => $a->weight, 'grade_group_id' => $groups[$a->grade_group_id] ?? null,

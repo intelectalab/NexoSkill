@@ -20,6 +20,7 @@ const said = (a: TeamAction) =>
     a.amount !== null && soles(String(a.amount)),
     a.count !== null && a.count.toLocaleString('es-PE'),
     a.reason,
+    a.from != null && a.to != null && `de ${String(a.from)} % a ${String(a.to)} %`,
   ]
     .filter(Boolean)
     .join(', ');
@@ -62,7 +63,7 @@ export function TeamAudit() {
                 >
                   <span className="text-muted">{soon(a.at)}</span>
                   <strong className="break-words">{a.by}</strong>
-                  <span className="break-words">{a.institution}</span>
+                  <span className="break-words">{a.institution || t.everyone}</span>
                   <span className="break-words">{said(a)}</span>
                 </li>
               ))}

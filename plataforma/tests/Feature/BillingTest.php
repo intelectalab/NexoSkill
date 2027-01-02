@@ -31,8 +31,17 @@ beforeEach(function (): void {
             'started_on' => ($this->day)(-60), 'ends_on' => $ends === null ? null : ($this->day)($ends), 'limits_json' => json_encode([...$all, ...$limits])]);
     };
     $this->team = fn (string $method, string $path, array $data = []) => asTeam($this, $this->owner)->json($method, PLATFORM.$path, $data);
+    /** Estos alumnos ya entraron este mes. */
+    $this->entered = fn (string ...$who): bool => School::db()->table('student_months')->insert(array_map(fn (string $id): array => ['tenant_id' => $this->school->tenant, 'user_id' => $id, 'month' => now('America/Lima')->format('Y-m-01')], $who));
     $this->state = fn (): ?string => School::db()->scalar('select app.plan_state(?)', [$this->school->tenant]);
     $this->told = fn (string $who): array => School::db()->table('notifications')->where('user_id', $this->$who)->where('template_code', 'PLAN')->orderBy('created_at')->pluck('payload')->map(fn (string $p): string => json_decode($p)->title)->all();
+});
+
+// La base guarda lo de cada prueba: que el resumen del equipo no hable de alumnos que ya no vienen al caso
+afterEach(function (): void {
+    School::db()->table('student_months')->where('tenant_id', $this->school->tenant)->delete();
+    School::db()->table('student_months_gone')->where('tenant_id', $this->school->tenant)->delete();
+    School::db()->table('plan_config')->update(['student_margin' => 20]);
 });
 
 it('sin suscripción nada tiene límite', function (): void {
@@ -124,29 +133,33 @@ it('lo concedido por encima del plan se cuenta, sin el motivo del equipo', funct
     expect($answer->content())->not->toContain('Trajo a su colegio');
 });
 
-it('no caben más alumnos: ni uno por uno, ni al reactivar, ni al crear su cuenta', function (): void {
-    ($this->give)(['STUDENTS' => 2]);
+it('pasado el margen no se crean más alumnos, pero reactivar a uno no es crearlo', function (): void {
+    ($this->give)(['STUDENTS' => 2]);   // con el 20 % de margen, hasta 3
     ($this->as)('admin');
     $new = fn (string $email) => $this->school->call('POST', '/people', ['role' => 'STUDENT', 'first_name' => 'Luz', 'last_name' => 'Rojas', 'email' => $email, 'birth_date' => '2000-01-01']);
     $luz = $new('luz@ejemplo.test')->assertCreated()->json('data.id') ?? School::db()->table('users')->where('email', 'luz@ejemplo.test')->where('tenant_id', $this->school->tenant)->value('id');
-    $new('sol@ejemplo.test')->assertStatus(402)->assertJsonPath('used', 3);
-    $this->school->call('POST', "/people/$luz/suspend")->assertSuccessful();
     $new('sol@ejemplo.test')->assertCreated();
-    $this->school->call('POST', "/people/$luz/reactivate")->assertStatus(402);
-    expect($this->school->status($luz))->toBe('SUSPENDED');
+    ($this->entered)($this->ana, $luz, $this->school->person('STUDENT', 'mar@ejemplo.test'));
+    $new('rio@ejemplo.test')->assertStatus(402)->assertJson(['key' => 'STUDENTS', 'used' => 3, 'limit' => 2]);
+    $this->school->call('POST', "/people/$luz/suspend")->assertSuccessful();
+    $this->school->call('POST', "/people/$luz/reactivate")->assertSuccessful();
+    expect($this->school->status($luz))->not->toBe('SUSPENDED');
 
     School::db()->table('tenant_settings')->where('tenant_id', $this->school->tenant)->update(['open_signup' => true]);
     $this->school->call('DELETE', '/session');
     $this->school->call('POST', '/signup', ['first_name' => 'Eva', 'last_name' => 'Díaz', 'email' => 'eva@ejemplo.test', 'birth_date' => '2000-01-01'])->assertStatus(409)->assertJsonPath('code', 'UNAVAILABLE');
 });
 
-it('una lista que no cabe no entra a medias: dice cuántos caben y deja elegir', function (): void {
+it('una lista más larga que el plan entra completa; pasado el margen, no entra nadie', function (): void {
     ($this->give)(['STUDENTS' => 3]);
     ($this->as)('admin');
     $list = fn (): UploadedFile => UploadedFile::fake()->createWithContent('lista.csv', "Nombres,Apellidos,Correo,Fecha de nacimiento\nUno,Rojas,u1@ejemplo.test,2000-01-01\nDos,Rojas,u2@ejemplo.test,2000-01-01\nTres,Rojas,u3@ejemplo.test,2000-01-01\n");
-    $this->school->call('POST', '/people/import', ['file' => $list(), 'signed' => '1'])->assertStatus(402)->assertJson(['key' => 'STUDENTS', 'people' => 3, 'left' => 2, 'message' => 'La lista trae 3 alumnos y en tu plan caben 2 más.']);
+    ($this->entered)($this->ana);
+    School::db()->table('tenant_subscriptions')->where('tenant_id', $this->school->tenant)->update(['limits_json' => json_encode(['STUDENTS' => 0])]);
+    $this->school->call('POST', '/people/import', ['file' => $list(), 'signed' => '1'])->assertStatus(402)->assertJson(['key' => 'STUDENTS', 'people' => 3, 'left' => 0]);
     expect(School::db()->table('users')->where('tenant_id', $this->school->tenant)->count())->toBe(3);
-    $this->school->call('POST', '/people/import', ['file' => $list(), 'signed' => '1', 'only_fit' => '1'])->assertOk()->assertJsonPath('data.created', 2)->assertJsonPath('data.errors.0.name', 'Tres Rojas');
+    ($this->give)(['STUDENTS' => 2]);
+    $this->school->call('POST', '/people/import', ['file' => $list(), 'signed' => '1'])->assertOk()->assertJsonPath('data.created', 3);
 });
 
 it('preguntas y espacio también cuentan; una entrega de alumno nunca se rechaza por el espacio', function (): void {
@@ -203,7 +216,7 @@ it('la administración ve su plan y pide otro; ni un docente ni la aplicación l
     $this->school->call('GET', '/institution/plan')->assertForbidden();
     ($this->as)('admin');
     $data = $this->school->call('GET', '/institution/plan')->assertOk()->json('data');
-    expect($data['usage'][0])->toBe(['key' => 'STUDENTS', 'name' => 'Alumnos', 'used' => 1, 'limit' => 4])->and(array_column($data['plans'], 'name'))->toBe(['Business'])->and($data['price'])->toEqual(590);
+    expect($data['usage'][0])->toBe(['key' => 'STUDENTS', 'name' => 'Alumnos', 'used' => 0, 'limit' => 4])->and(array_column($data['plans'], 'name'))->toBe(['Business'])->and($data['price'])->toEqual(590);
     $this->school->call('POST', '/institution/plan/request', ['plan' => 'Business', 'message' => 'Desde marzo.'])->assertStatus(202);
     $lead = School::db()->table('platform_leads')->where('client_id', $this->school->tenant)->sole();
     expect([$lead->plan, $lead->email, $lead->interest])->toBe(['Business', 'admin@ejemplo.test', 'Colegio de Prueba'])->and($lead->message)->toContain('Desde marzo.');
@@ -270,17 +283,15 @@ it('bajar un límite rige para cuentas nuevas; a las demás se les anuncia con 3
 
 it('avisa una vez, y solo a la administración, de los límites y del vencimiento', function (): void {
     ($this->give)(['STUDENTS' => 5, 'TEACHERS' => 1], 6);
-    foreach (range(1, 3) as $n) {
-        $this->school->person('STUDENT', "p$n@ejemplo.test");
-    }
+    ($this->entered)($this->ana, ...array_map(fn (int $n): string => $this->school->person('STUDENT', "p$n@ejemplo.test"), range(1, 3)));
     dispatch_sync(new WatchPlans);
     dispatch_sync(new WatchPlans);
-    expect(($this->told)('admin'))->toEqualCanonicalizing(['Tu plan se renueva el '.now('America/Lima')->addDays(6)->day.' de '.['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'][now('America/Lima')->addDays(6)->month - 1], 'Te acercas al límite de tu plan: Alumnos'])
+    expect(($this->told)('admin'))->toEqualCanonicalizing(['Tu plan se renueva el '.now('America/Lima')->addDays(6)->day.' de '.['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'][now('America/Lima')->addDays(6)->month - 1], 'Te acercas a los alumnos de tu plan'])
         ->and(($this->told)('docente'))->toBe([]);
-    $this->school->person('STUDENT', 'p4@ejemplo.test');
+    ($this->entered)($this->school->person('STUDENT', 'p4@ejemplo.test'), $this->school->person('STUDENT', 'p5@ejemplo.test'));
     ($this->give)(['STUDENTS' => 5, 'TEACHERS' => 1], -3);
     dispatch_sync(new WatchPlans);
-    expect(($this->told)('admin'))->toHaveCount(4)->toContain('Llegaste al límite de tu plan: Alumnos', 'Tu pago está atrasado');
+    expect(($this->told)('admin'))->toHaveCount(5)->toContain('Entraron más alumnos de los que trae tu plan', 'Ya no se pueden crear más cuentas de alumnos', 'Tu pago está atrasado');
 });
 
 it('cada quien del equipo ve y cambia solo lo suyo', function (string $role, array $may): void {

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
-import { amount, methods, periods, states, texts as billing } from '../billing/texts';
+import { amount, countedName, methods, periods, states, texts as billing } from '../billing/texts';
+import { StudentMonths } from '../billing/StudentMonths';
 import { Usage } from '../billing/Usage';
 import { day, plainDay } from '../dates';
 import { soles } from '../leads/look';
@@ -117,11 +118,20 @@ export function OneClient({
                 <ul className="grid gap-x-10 gap-y-6 sm:grid-cols-2">
                   {client.usage.map((of) => (
                     <li key={of.key}>
-                      <Usage of={of} name={nameOf(of.key)} />
+                      <Usage of={of} name={countedName({ key: of.key, name: nameOf(of.key) })} />
                     </li>
                   ))}
                 </ul>
+                {!!client.student_files_mb && (
+                  <p className="text-muted">
+                    {billing.apart(amount('STORAGE_MB', client.student_files_mb))}
+                  </p>
+                )}
               </section>
+              <StudentMonths
+                months={client.months ?? []}
+                sheet={bills ? (month) => plansApi.sheet(client.id, month) : null}
+              />
               {client.plan && (
                 <section className="grid gap-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">

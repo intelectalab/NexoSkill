@@ -346,7 +346,12 @@ export const texts = {
       author: 'Quién las hizo',
       license: 'Licencia',
       level: 'Nivel de las que no lo traen',
-      levelHint: 'Solo hace falta para «Práctica por niveles» y los retos.',
+      levelHint:
+        'Sin nivel, una pregunta sirve en exámenes pero no aparece en «Practicar por niveles» ni en los retos.',
+      noLevelWarning: (n: number) =>
+        `Ninguna de estas ${plural(n, 'pregunta', 'preguntas')} trae nivel. Los archivos de Moodle nunca lo traen.`,
+      noLevelWhat:
+        'Ponles un nivel aquí si quieres que salgan en «Practicar por niveles» y en los retos. Para exámenes no hace falta.',
       publish: 'Publicarlas al guardar',
       publishHint: 'Quedan listas para usarlas en un examen. Sin marcar, quedan en borrador.',
       topics: (n: number) =>

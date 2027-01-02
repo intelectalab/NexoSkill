@@ -8,6 +8,7 @@ import { Button } from '../ui/Button';
 import { csv, download } from '../ui/csv';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
+import { Link } from '../ui/Link';
 import { Notice } from '../ui/Notice';
 import { Ring } from '../ui/Pen';
 import { useLoad } from '../ui/useLoad';
@@ -104,6 +105,24 @@ export function GradeBook({ courseId }: { courseId: string }) {
                   const shown = c.shown ?? t.states[c.state];
                   const note = s.notes[i.id];
                   const low = c.shown !== null && !c.passes && !note;
+                  // Se corrige en sus listas, que dicen de qué día sale cada falta
+                  if (i.type === 'ATTENDANCE')
+                    return (
+                      <td key={i.id} className="border-line border-b px-1 py-1">
+                        <Link
+                          to={`/cursos/${courseId}/asistencia`}
+                          title={t.fromLists}
+                          aria-label={t.cell(
+                            `${s.first_name} ${s.last_name}`,
+                            i.title,
+                            [shown, low && t.low, t.fromLists].filter(Boolean).join(', '),
+                          )}
+                          className="hover:bg-soft flex min-h-11 items-center rounded-lg px-2 py-1 tabular-nums no-underline"
+                        >
+                          <Mark low={low}>{shown}</Mark>
+                        </Link>
+                      </td>
+                    );
                   return (
                     <td key={i.id} className="border-line border-b px-1 py-1">
                       <button

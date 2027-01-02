@@ -44,6 +44,13 @@ export const plansTexts = {
     limits: 'Límites',
     limitsHint: 'Vacío: sin límite.',
     gb: 'Espacio (GB)',
+    studentsHint: 'Cuentan los que entran al menos una vez en el mes.',
+    promised: (names: string) =>
+      `La lista de precios dice que esto no tiene límite: ${names}. Déjalo vacío para cumplirla.`,
+    margin: 'Margen de alumnos (%)',
+    marginHint:
+      'Cuánto pueden pasarse de su plan antes de que no se creen más cuentas. Quien ya tiene la suya siempre entra. Es interno: no se le ofrece a nadie.',
+    marginSaved: 'Guardamos el margen de alumnos.',
     features: 'Funciones',
     isPublic: 'Mostrar en la página de precios',
     isActive: 'Se puede asignar a una institución',

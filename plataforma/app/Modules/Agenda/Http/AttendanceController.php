@@ -35,7 +35,8 @@ final readonly class AttendanceController
     {
         $request->validate([
             'id' => ['nullable', 'uuid'], 'date' => ['required', 'date_format:Y-m-d'], 'title' => ['nullable', 'string', 'max:120'], 'item_id' => ['nullable', 'uuid'],
-            'marks' => ['required', 'array', 'max:2000'], 'marks.*.student_id' => ['required', 'uuid', 'distinct'], 'marks.*.status' => ['required', 'in:PRESENT,LATE,ABSENT,EXCUSED'],
+            // En una sesión con hora, puede que todavía no haya marcado nadie
+            'marks' => [$request->filled('id') ? 'present' : 'required', 'array', 'max:2000'], 'marks.*.student_id' => ['required', 'uuid', 'distinct'], 'marks.*.status' => ['required', 'in:PRESENT,LATE,ABSENT,EXCUSED'],
             'marks.*.reason' => ['nullable', 'required_if:marks.*.status,EXCUSED', 'string', 'max:200'],
         ], ['date.*' => 'Elige el día.', 'title.*' => 'Hasta 120 letras.', 'marks.*.reason.*' => 'Escribe el motivo de la falta justificada, en hasta 200 letras.', 'marks.required' => 'Este curso todavía no tiene alumnos.', 'marks.*' => 'Marca a cada alumno.']);
         /** @var list<array{student_id: string, status: string, reason?: string|null}> $marks */

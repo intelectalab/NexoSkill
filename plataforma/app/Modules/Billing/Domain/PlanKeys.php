@@ -9,6 +9,7 @@ final class PlanKeys
 {
     /** Se cuentan. */
     public const array COUNTED = [
+        // Los que entraron este mes. Pasarse no deja a nadie fuera: se avisa, y pasado un margen no se crean más cuentas
         'STUDENTS' => 'Alumnos',
         'TEACHERS' => 'Docentes',
         'COURSES' => 'Cursos',
@@ -94,7 +95,7 @@ final class PlanKeys
         $n = number_format($limit);
 
         return match ($key) {
-            'STUDENTS' => "Tu plan llega hasta $n alumnos y no caben más. Suspende cuentas que ya no se usan o cambia de plan.",
+            'STUDENTS' => "Este mes ya entraron los $n alumnos que trae tu plan, y no se pueden crear más cuentas. Quien ya tiene la suya sigue entrando. Cambia de plan para agregar más.",
             'TEACHERS' => "Tu plan llega hasta $n ".($limit === 1 ? 'docente' : 'docentes').'. Suspende una cuenta que ya no se use o cambia de plan.',
             'COURSES' => "Tu plan llega hasta $n ".($limit === 1 ? 'curso' : 'cursos').'. Archiva uno o cambia de plan.',
             'QUESTIONS' => "Tu plan llega hasta $n preguntas y no caben más. Archiva las que no uses o cambia de plan.",

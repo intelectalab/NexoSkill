@@ -107,7 +107,14 @@ export function CourseMarks({ shown, theirs = false }: { shown: MyGrades; theirs
             {shown.items.map((item) => (
               <li key={item.id}>
                 <Row
-                  to={theirs ? null : `/cursos/${shown.id}/${item.id}`}
+                  // La asistencia no se abre: su detalle, día por día, está en la portada del curso
+                  to={
+                    theirs
+                      ? null
+                      : item.type === 'ATTENDANCE'
+                        ? `/cursos/${shown.id}`
+                        : `/cursos/${shown.id}/${item.id}`
+                  }
                   className="flex min-h-16 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-2 py-3 no-underline"
                 >
                   <span className="min-w-0 flex-1 basis-52">
@@ -130,7 +137,8 @@ export function CourseMarks({ shown, theirs = false }: { shown: MyGrades; theirs
                         : `text-xl font-bold tabular-nums ${item.note ? 'text-muted line-through' : ''}`
                     }
                   >
-                    {item.grade ?? t.states[item.state]}
+                    {item.grade ??
+                      (item.type === 'ATTENDANCE' ? t.noClasses : t.states[item.state])}
                   </span>
                 </Row>
               </li>

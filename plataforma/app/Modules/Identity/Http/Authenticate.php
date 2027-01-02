@@ -74,6 +74,8 @@ final readonly class Authenticate
                 if ($person->role === Role::Student) {
                     $here = now()->setTimezone((string) (DB::table('tenant_settings')->value('timezone') ?? 'America/Lima'));
                     DB::table('visit_hours')->insertOrIgnore(['tenant_id' => $this->context->tenantId(), 'user_id' => $person->id, 'visited_on' => $here->toDateString(), 'hour' => $here->hour]);
+                    // Con esto se cuenta el plan: basta entrar una vez en el mes
+                    DB::table('student_months')->insertOrIgnore(['tenant_id' => $this->context->tenantId(), 'month' => $here->format('Y-m-01'), 'user_id' => $person->id]);
                 }
             });
             $request->session()->put($seen, time());

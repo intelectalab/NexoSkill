@@ -5,6 +5,7 @@ import { PageTitle } from '../ui/PageTitle';
 import { useEffect, useRef, useState } from 'react';
 
 import { MyAttendance } from '../agenda/Attendance';
+import { MarkMine } from '../agenda/MarkMine';
 import { StudentChat } from '../ai/chat/StudentChat';
 import { MyCertificate } from '../certificates/MyCertificate';
 import { dayOf } from '../dates';
@@ -409,6 +410,7 @@ export function LearnerContent({
             </Link>
           </div>
         )}
+        {!course.on_trial && !onLook && <MarkMine course={id} />}
         {resume && !self && (
           <Button
             className="max-w-full justify-self-start py-2 text-left break-words"

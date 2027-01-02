@@ -13,7 +13,7 @@ final class ListTooLong extends RuntimeException
     public function __construct(public readonly int $people, public readonly int $left)
     {
         parent::__construct($left === 0
-            ? 'Tu plan ya no tiene lugar para más alumnos. Suspende cuentas que ya no se usan o cambia de plan.'
+            ? 'Este mes ya entraron los alumnos que trae tu plan, y no se pueden crear más cuentas. Quien ya tiene la suya sigue entrando. Cambia de plan para agregar más.'
             : "La lista trae $people alumnos y en tu plan ".($left === 1 ? 'cabe 1' : "caben $left").' más.');
     }
 

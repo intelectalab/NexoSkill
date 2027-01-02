@@ -208,7 +208,7 @@ export interface MyGrades {
   needed: { state: 'NONE' | 'SURE' | 'NEEDS' | 'IMPOSSIBLE'; grade: string | null };
   items: {
     id: string;
-    type: 'QUIZ' | 'TASK' | 'SCORM' | 'EXTERNAL' | 'FORUM';
+    type: 'QUIZ' | 'TASK' | 'SCORM' | 'EXTERNAL' | 'FORUM' | 'ATTENDANCE';
     title: string;
     group: string | null;
     share: number;
@@ -292,7 +292,7 @@ export interface Book {
   scale: ShownScale | null;
   items: {
     id: string;
-    type: 'QUIZ' | 'TASK' | 'SCORM' | 'EXTERNAL' | 'FORUM';
+    type: 'QUIZ' | 'TASK' | 'SCORM' | 'EXTERNAL' | 'FORUM' | 'ATTENDANCE';
     title: string;
     share: number;
     substitute: boolean;
@@ -345,7 +345,17 @@ export interface WeightGroup {
   weight: number | '';
   drop_lowest: number | '';
 }
+/** La columna de asistencia: cuánto pesa y cuánto vale cada marca. */
+export interface AttendanceWorth {
+  weight: number | '';
+  group: string | null;
+  present: number | '';
+  late: number | '';
+  absent: number | '';
+}
 export interface Weights {
+  /** Null: no cuenta para la nota. */
+  attendance?: AttendanceWorth | null;
   mode: 'SINGLE' | 'GROUPED';
   pending: 'EXCLUDE' | 'ZERO';
   round: boolean;

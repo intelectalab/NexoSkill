@@ -28,6 +28,7 @@ export const texts = {
     SCORM: 'Paquete SCORM',
     EXTERNAL: 'Herramienta externa',
     FORUM: 'Foro',
+    ATTENDANCE: 'Listas del curso',
   },
   percent: (n: number) => `${String(Math.round(n * 10) / 10)}${nbsp}%`,
   evaluations: {
@@ -272,6 +273,7 @@ export const texts = {
     substitute: 'Sustitutorio: reemplaza otra nota si te conviene',
     REPLACED: 'La reemplazó el sustitutorio',
     DROPPED: 'No cuenta: es de tus notas más bajas',
+    noClasses: 'Todavía sin clases',
     states: {
       NONE: 'Por hacer',
       OPEN: 'A medias',
@@ -426,6 +428,7 @@ export const texts = {
     final: 'Promedio',
     share: (n: number) => `${String(n)}${nbsp}%`,
     substitute: 'Sustitutorio',
+    fromLists: 'Sale de las listas. Ábrelas para corregirla.',
     states: {
       NONE: '—',
       OPEN: 'A medias',
@@ -479,6 +482,16 @@ export const texts = {
         ? 'A ningún alumno le cambia el promedio.'
         : `Le cambiará el promedio a ${plural(n, 'alumno', 'alumnos')}.`,
     saved: 'Guardado.',
+    attendance: {
+      title: 'Asistencia',
+      counts: 'La asistencia también cuenta para la nota',
+      hint: 'Será una columna más del libro de notas. Sale sola de las listas que pasas.',
+      values: 'Cuánto vale cada marca, de 0 a 100',
+      present: 'Asistió',
+      late: 'Tarde',
+      absent: 'Faltó',
+      excused: 'Una falta justificada no cuenta: ni suma ni resta.',
+    },
   },
   scales: {
     title: 'Escala de notas',

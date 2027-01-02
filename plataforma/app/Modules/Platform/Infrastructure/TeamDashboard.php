@@ -47,7 +47,7 @@ final readonly class TeamDashboard
         return [
             'active' => count($all),
             'trials' => count(array_filter($all, fn (array $c): bool => ($c['plan']['trial'] ?? false) && $c['plan']['state'] === 'TRIAL')),
-            'students' => array_sum(array_map(fn (array $c): int => (int) $c['students']['used'], $all)),
+            'students' => array_sum(array_map(fn (array $c): int => (int) $c['students']['enrolled'], $all)),
             'near' => count(array_filter($all, $near)),
             'late' => count(array_filter($all, fn (array $c): bool => ! ($c['plan']['trial'] ?? true) && in_array($c['plan']['state'], ['LATE', 'READ_ONLY', 'ENDED'], true))),
             'plans' => array_map(fn (int|string $name, int $n): array => ['name' => (string) $name, 'count' => $n], array_keys($byPlan), $byPlan),

@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 
+import type { Permission } from '../permissions';
 import { PLAIN } from '../template';
 import type { Level } from '../theme/level';
 import type { Role } from './api';
@@ -109,4 +110,14 @@ it('una dirección cae en la pantalla más precisa, y sin permiso lleva al inici
   expect(itemFor(admin, '/cursos/c1/ajustes').path).toBe('/cursos');
   expect(itemFor(admin, '/retos/insignias').label).toBe('Retos e insignias');
   expect(itemFor({ role: 'COORDINATOR', permissions: [] }, '/ventas/cupones').path).toBe('/');
+});
+
+it('la asistencia de la institución sale en el menú solo a quien puede ver los informes', () => {
+  const seen = (permissions: Permission[]) =>
+    screensOf({ role: 'COORDINATOR', permissions }, all('SCHOOL')).some(
+      (i) => i.path === '/asistencia',
+    );
+  expect(seen(['sales.manage'])).toBe(false);
+  expect(seen(['attendance.take'])).toBe(false);
+  expect(seen(['reports.view'])).toBe(true);
 });

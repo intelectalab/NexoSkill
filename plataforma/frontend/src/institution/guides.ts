@@ -101,7 +101,41 @@ const progress: HowTo = {
   example: 'Un alumno lleva 12 días sin entrar: le envías un recordatorio desde aquí mismo.',
 };
 
+const attendance: HowTo = {
+  what: 'Junta las listas de todos los cursos: muestra qué porcentaje de las clases asistió cada alumno, y quién está faltando demasiado.',
+  steps: [
+    'Elige las fechas y, si quieres, un curso o un docente. Arriba ves el porcentaje de asistencia de lo que elegiste.',
+    'En «Quién falta más» salen los que asisten menos del porcentaje que pongas, primero el que más falta. Las otras pestañas comparan cursos y docentes.',
+    'Descarga para Excel lo que ves. Con «Excel por mes (UGEL)» bajas a cada alumno con sus asistencias, tardanzas y faltas de cada mes.',
+  ],
+  example:
+    'Hubo 20 clases y a Ana le justificaron 2: cuentan 18. Vino a 12 y faltó a 6: asiste al 67 %, y sale en la lista porque es menos de 70 %.',
+  notes: [
+    'Llegar tarde cuenta como asistir. Una falta justificada no cuenta, ni a favor ni en contra.',
+    'Una sesión que todavía está abierta no entra. Si en un curso nadie pasó lista, dice «Sin lista».',
+    'Nada se envía solo al SIAGIE: descarga el Excel por mes y copia los números a la planilla que presenta tu institución.',
+  ],
+};
+
+const scan: HowTo = {
+  what: 'Para marcar la asistencia en la puerta: cada alumno acerca su carné y queda marcado en su curso.',
+  steps: [
+    'Antes, en el curso, entra a «Asistencia», toca «Programar una sesión» y elige «Con su carné».',
+    'Al llegar los alumnos, abre esta pantalla en tu celular y acerca cada carné a la cámara, uno tras otro.',
+    'Mira el nombre y «Llegó» o «Tarde». Si la cámara no lee, escribe el código que está debajo del QR.',
+  ],
+  example:
+    'Ana acerca su carné a las 7:05 y sale «Ana Pérez · Llegó», en la lista de Álgebra de las 7:00.',
+  notes: [
+    'En un iPhone, abre la cámara del teléfono, apunta al carné y toca el enlace: se marca solo.',
+    'Si olvidó su carné, márcalo a mano en la lista del curso, en «Asistencia».',
+    'Leer dos veces el mismo carné no lo marca dos veces.',
+  ],
+};
+
 const teacher: Record<string, HowTo> = {
+  '/asistencia': attendance,
+  '/escanear': scan,
   '/cursos': {
     steps: [
       'Entra a un curso tocando su imagen o su nombre.',
@@ -150,6 +184,22 @@ const teacher: Record<string, HowTo> = {
 };
 
 const administrator: Record<string, HowTo> = {
+  '/asistencia': attendance,
+  '/escanear': scan,
+  '/carnes': {
+    what: 'El carné sirve para marcar la asistencia al llegar. Lleva un código propio, nunca el documento del alumno.',
+    steps: [
+      'Elige una sección o un curso y toca «Ver los carnés»: a quien nunca tuvo, se le hace.',
+      'Toca «Imprimir» y recorta: salen nueve en cada hoja.',
+      'Si uno se pierde, toca «Cambiar o anular» debajo de ese carné e imprime el nuevo.',
+    ],
+    example: 'Eliges «4.º A», imprimes cuatro hojas y repartes 32 carnés.',
+    notes: [
+      'Para usarlos, abre «Escanear carnés» en el celular de quien está en la puerta.',
+      'Si un alumno lo olvidó, se escribe su código o se le marca a mano en la lista del curso.',
+      'Anular un carné no borra la asistencia que ya marcó.',
+    ],
+  },
   '/calendario': {
     ...calendar,
     example: 'El feriado del 28 de julio, para toda la institución.',
@@ -379,6 +429,13 @@ const administrator: Record<string, HowTo> = {
       'Pausa los que no uses. El aviso dentro de la plataforma sigue llegando.',
     ],
     example: 'El de bienvenida, con el saludo de tu institución.',
+    notes: [
+      'Más abajo están los avisos de asistencia a la familia. Empiezan apagados: marca los que quieras.',
+      'Hay dos: que el alumno llegó y a qué hora, apenas marca; y que no registró asistencia, cuando la lista cierra.',
+      'Sale como mucho uno de cada uno por hijo y por día. Si nadie marcó en la lista, no se avisa ninguna falta.',
+      'Para apagarlos en toda la institución, quítales la marca. Cada familiar también los apaga, hijo por hijo, en «Asistencia».',
+      'Los correos respetan la noche: entre las 8 p. m. y las 8 a. m. esperan a la mañana.',
+    ],
   },
   '/herramientas': {
     steps: [
@@ -506,6 +563,9 @@ const parent: Record<string, HowTo> = {
       'El docente responde, y te llega un aviso.',
     ],
     example: 'Faltó el lunes por una cita médica: lo escribes y queda justificada.',
+    notes: [
+      'Si tu institución avisa cuando llega o falta, abajo puedes apagar esos avisos para cada hijo.',
+    ],
   },
   '/calendario': {
     steps: [

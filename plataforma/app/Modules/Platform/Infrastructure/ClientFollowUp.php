@@ -204,7 +204,7 @@ final readonly class ClientFollowUp
         $reasons = array_keys(array_filter([
             'LATE' => ! $c['suspended'] && $plan !== null && ! $plan['trial'] && in_array($plan['state'], ['LATE', 'READ_ONLY', 'ENDED'], true),
             'SUSPENDED' => $c['suspended'],
-            'LOW_USE' => ! $c['suspended'] && $age > 14 && $c['students']['used'] > 0 && $c['students']['used'] > $c['seen'] * 2,
+            'LOW_USE' => ! $c['suspended'] && $age > 14 && $c['students']['enrolled'] > 0 && $c['students']['enrolled'] > $c['seen'] * 2,
             'TRIAL_ENDS' => ! $c['suspended'] && $plan !== null && $plan['trial'] && $plan['ends_on'] < Carbon::now(self::ZONE)->addDays(7)->toDateString(),
             'QUIET' => Carbon::parse($c['talked_at'] ?? $c['created_at'])->diffInDays(now()) > 30,
             'TICKETS' => $c['tickets'] > 0,

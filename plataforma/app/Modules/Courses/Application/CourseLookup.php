@@ -172,6 +172,11 @@ final readonly class CourseLookup implements CourseDirectory
         DB::table('courses')->where('id', $courseId)->whereNotNull('publish_problem')->exists() && $this->touch($courseId);
     }
 
+    public function sharedWith(string $studentId): array
+    {
+        return $this->access->editableOf($studentId);
+    }
+
     public function students(string $courseId): array
     {
         /** @var list<string> */

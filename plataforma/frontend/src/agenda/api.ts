@@ -1,4 +1,5 @@
 import { request } from '../http';
+import type { Session } from './sessions';
 
 export type EntryKind =
   'OPENS' | 'CLOSES' | 'DUE' | 'CLASS' | 'EVENT' | 'REMINDER' | 'PAYMENT' | 'STARTS' | 'ENDS';
@@ -77,7 +78,17 @@ export interface Excuse {
   reason: string;
 }
 export interface CourseAttendance {
-  sheets: { id: string; date: string; title: string | null; counts: Counts }[];
+  sheets: {
+    id: string;
+    date: string;
+    title: string | null;
+    item_id: string | null;
+    /** Null: una lista de siempre, sin hora. */
+    session: Session | null;
+    /** Ya hay alguien marcado: la hora se cambia, el día no. */
+    day_fixed: boolean;
+    counts: Counts;
+  }[];
   students: { id: string; name: string; counts: Counts }[];
   /** Clases en vivo que ya empezaron y no tienen lista. */
   classes: { item_id: string; title: string; at: string }[];
@@ -89,6 +100,10 @@ export interface Sheet {
   date: string;
   title: string | null;
   item_id: string | null;
+  session: Session | null;
+  /** Todavía nadie tiene marca: lo que sale es una propuesta. */
+  untouched?: boolean;
+  day_fixed?: boolean;
   students: {
     id: string;
     name: string;

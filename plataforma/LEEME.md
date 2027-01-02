@@ -102,7 +102,7 @@ docker compose exec db sh /docker-entrypoint-initdb.d/01-roles.sh
 ## Archivos
 Se guardan en `storage/app/files`, fuera de la carpeta pública y con un nombre que no es el original. Antes de entregarse pasan por el antivirus (ClamAV, el servicio `antivirus`), que tarda unos minutos en encender la primera vez. Se descargan con un enlace firmado que vence en 10 minutos y solo le sirve a quien lo pidió.
 
-Hay un tope por día para cada persona (300 MB un alumno, 3 GB el personal) y otro por institución (20 GB, `INSTITUCION_GB` en producción). Lo que se subió y nadie llegó a usar se borra solo cada madrugada. Si agregas una tabla que guarda archivos, inclúyela en `app.files_unused`: si no, se borrarían.
+Hay un tope por día para cada persona (300 MB un alumno, 3 GB el personal) y el espacio del plan de cada institución; por encima está el techo del servidor (50 GB, `INSTITUCION_GB` en producción), que debe superar al plan más grande que se venda. Lo que entregan los alumnos no cuenta en el plan, pero sí en ese techo, que detiene solo al personal. Lo que se subió y nadie llegó a usar se borra solo cada madrugada. Si agregas una tabla que guarda archivos, inclúyela en `app.files_unused`: si no, se borrarían.
 
 ## Cursos
 No hay botón de publicar: un curso está visible u oculto. Visible, cada cambio saca solo una foto (`course_versions`), que es lo que ven los alumnos; lo que está a medio escribir sigue como lo veían, o no aparece. Oculto, `published_version_id` queda vacío y nadie lo encuentra; el personal sigue leyendo la última foto (`LastVersion`). Las condiciones (fechas, orden, «después de») se comprueban cada vez que el alumno abre algo.

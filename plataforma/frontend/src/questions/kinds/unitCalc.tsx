@@ -321,7 +321,7 @@ export const unitCalc = define<Content, Prompt, Given, { text: string }>({
     <div className="grid gap-4">
       {prompt.table && (
         <div className="grid gap-2">
-          <table className="border-line w-full border-2 text-left sm:max-w-md">
+          <table className="border-line w-full table-fixed border-2 text-left sm:max-w-md">
             <caption className="pb-1 text-left font-semibold">{prompt.table.title}</caption>
             <tbody>
               {prompt.table.rows.map((r) => (
@@ -329,7 +329,9 @@ export const unitCalc = define<Content, Prompt, Given, { text: string }>({
                   <th scope="row" className="px-3 py-2 font-normal break-words">
                     {r.text}
                   </th>
-                  <td className="px-3 py-2 text-right font-semibold tabular-nums">{r.value}</td>
+                  <td className="w-2/5 px-3 py-2 text-right font-semibold break-words tabular-nums">
+                    {r.value}
+                  </td>
                 </tr>
               ))}
             </tbody>

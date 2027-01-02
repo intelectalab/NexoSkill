@@ -35,6 +35,7 @@ import { Field } from '../ui/Field';
 import { Link } from '../ui/Link';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
+import { Switch } from '../ui/Switch';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import {
@@ -698,6 +699,9 @@ function AttendancePage({ id, who }: { id: string; who: string }) {
           )
         }
       </Loaded>
+      {data && typeof data.news === 'boolean' && (
+        <NewsSwitch id={id} who={who} on={data.news} onDone={setData} />
+      )}
       {excusing && (
         <ExcuseForm
           id={id}
@@ -710,6 +714,29 @@ function AttendancePage({ id, who }: { id: string; who: string }) {
         />
       )}
     </section>
+  );
+}
+
+/** Los avisos de este hijo: los del otro, y los del otro familiar, no cambian. */
+function NewsSwitch({
+  id,
+  who,
+  on,
+  onDone,
+}: {
+  id: string;
+  who: string;
+  on: boolean;
+  onDone: (next: ChildAttendance) => void;
+}) {
+  const t = texts.attendance;
+  const turn = useSubmit(async () => onDone(await family.hear(id, !on)));
+  return (
+    <div className="grid justify-items-start gap-1">
+      <Switch label={t.news(who)} on={on} onChange={() => turn.run()} />
+      <p className="text-muted">{t.newsHint}</p>
+      {turn.message && <Notice>{turn.message}</Notice>}
+    </div>
   );
 }
 

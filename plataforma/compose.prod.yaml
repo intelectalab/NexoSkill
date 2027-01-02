@@ -83,7 +83,7 @@ x-app: &app
     ALERTS_EMAIL: ${ALERTAS_CORREO:?Falta a quién avisar}
     BACKUP_MARK: /estado/respaldo
     FPM_HIJOS: ${FPM_HIJOS:-40}
-    INSTITUTION_GB: ${INSTITUCION_GB:-20}
+    INSTITUTION_GB: ${INSTITUCION_GB:-50}
   depends_on:
     migrar: { condition: service_completed_successfully }
     redis: { condition: service_healthy }

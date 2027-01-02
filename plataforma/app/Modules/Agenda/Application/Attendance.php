@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Agenda\Application;
 
 use App\Modules\Agenda\Application\Contracts\StudentAttendance;
+use App\Modules\Agenda\Domain\Events\AttendanceChanged;
+use App\Modules\Agenda\Domain\Events\StudentArrived;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
 use App\Modules\Courses\Application\Contracts\CourseStanding;
 use App\Modules\Identity\Application\Contracts\StudentDirectory;
@@ -23,21 +25,23 @@ final readonly class Attendance implements StudentAttendance
     /** Quien abre la sala después de estos minutos se sugiere como «tarde». */
     private const int LATE_AFTER = 10;
 
-    public function __construct(private TenantContext $context, private CourseDirectory $courses, private CourseStanding $standing, private LiveClasses $classes, private StudentDirectory $people, private Excuses $excuses) {}
+    public function __construct(private TenantContext $context, private CourseDirectory $courses, private CourseStanding $standing, private LiveClasses $classes, private StudentDirectory $people, private Excuses $excuses, private Sessions $sessions, private RoomCode $codes) {}
 
     /** @return array<string, mixed> las listas pasadas, cómo va cada alumno y las clases en vivo sin lista */
     public function ofCourse(string $courseId): array
     {
         $this->courses->authorize($courseId);
-        $marks = DB::table('attendance_marks')->where('course_id', $courseId)->get(['sheet_id', 'student_id', 'status']);
-        $sheets = DB::table('attendance_sheets')->where('course_id', $courseId)->orderByDesc('held_on')->orderByDesc('created_at')->get(['id', 'held_on', 'title', 'activity_id']);
+        $marks = DB::table('attendance_marks')->where('course_id', $courseId)->get(['sheet_id', 'student_id', 'status', 'via']);
+        $sheets = DB::table('attendance_sheets')->where('course_id', $courseId)->orderByDesc('held_on')->orderByDesc('created_at')->get(['id', 'held_on', 'title', 'activity_id', 'mode', 'opens_at', 'closes_at', 'late_after', 'closed_at']);
         $items = array_column($this->standing->items([$courseId]), null, 'id');
         $bySheet = $marks->groupBy('sheet_id');
         $byStudent = $marks->groupBy('student_id');
         $taken = $sheets->pluck('activity_id')->filter()->flip();
+        $zone = LocalTime::zone();
 
         return [
-            'sheets' => array_values($sheets->map(fn (stdClass $s): array => ['id' => $s->id, 'date' => $s->held_on, 'title' => $s->title, 'counts' => self::count($bySheet->get($s->id, new Collection))])->all()),
+            'sheets' => array_values($sheets->map(fn (stdClass $s): array => ['id' => $s->id, 'date' => $s->held_on, 'title' => $s->title, 'item_id' => $s->activity_id,
+                'session' => Sessions::describe($s, $zone), 'day_fixed' => self::fixed($bySheet->get($s->id, new Collection)), 'counts' => self::count($bySheet->get($s->id, new Collection))])->all()),
             'students' => $this->named($this->courses->students($courseId), fn (string $id): array => ['counts' => self::count($byStudent->get($id, new Collection))]),
             'excuses' => $this->excuses->waiting($courseId),
             'classes' => array_values(array_map(fn (array $c): array => ['item_id' => $c['item_id'], 'title' => $items[$c['item_id']]['title'], 'at' => $c['starts_at']],
@@ -55,10 +59,24 @@ final readonly class Attendance implements StudentAttendance
         $marked = $marks->keys()->all();
         $joined = $sheet->activity_id === null ? [] : $this->classes->joined($sheet->activity_id);
 
-        return ['id' => $sheet->id, 'date' => $sheet->held_on, 'title' => $sheet->title, 'item_id' => $sheet->activity_id,
+        $session = Sessions::describe($sheet, LocalTime::zone());
+        // La que pasa el docente, o la que cerró sin que nadie marcara, se abre como siempre: todos «asistió» hasta que él diga otra cosa
+        $first = $session !== null && $marked === [] && ($sheet->mode === 'TEACHER' || ($session['state'] === 'ENDED' && $this->sessions->isShown($sheet->course_id, $sheet->activity_id))) ? 'PRESENT' : null;
+
+        return ['id' => $sheet->id, 'date' => $sheet->held_on, 'title' => $sheet->title, 'item_id' => $sheet->activity_id, 'session' => $session, 'untouched' => $marked === [], 'day_fixed' => self::fixed($marks),
             // Quien se matriculó después no tiene marca; quien salió del curso conserva la suya
-            'students' => $this->named([...$this->courses->students($sheet->course_id), ...$marked], fn (string $id): array => [
-                'status' => $marks[$id]->status ?? null, 'reason' => $marks[$id]->reason ?? '', 'joined_at' => $joined[$id] ?? null])];
+            'students' => $this->named([...($session === null ? $this->courses->students($sheet->course_id) : $this->sessions->expected($sheet->course_id, $sheet->activity_id)), ...$marked], fn (string $id): array => [
+                'status' => $marks[$id]->status ?? $first, 'reason' => $marks[$id]->reason ?? '', 'joined_at' => $joined[$id] ?? null])];
+    }
+
+    /**
+     * Con alguien marcado, la sesión ya no cambia de día. Las faltas que puso el servidor no cuentan: se rehacen al cerrar.
+     *
+     * @param  Collection<array-key, stdClass>  $marks
+     */
+    private static function fixed(Collection $marks): bool
+    {
+        return $marks->contains(fn (stdClass $m): bool => $m->via !== 'AUTO');
     }
 
     /** @return array<string, mixed> una lista nueva; la de una clase en vivo llega con una sugerencia */
@@ -69,9 +87,8 @@ final readonly class Attendance implements StudentAttendance
         $joined = $itemId === null ? [] : $this->classes->joined($itemId);
         $title = $itemId === null ? null : $this->courses->items([$itemId])[$itemId]['title'] ?? null;
         $seen = $itemId === null ? [] : array_column($this->standing->items([$courseId]), null, 'id');
-        $zone = (string) (DB::table('tenant_settings')->value('timezone') ?? 'America/Lima');
 
-        return ['id' => null, 'date' => ($class === null ? now() : Carbon::parse($class['starts_at']))->setTimezone($zone)->toDateString(), 'title' => $title, 'item_id' => $itemId,
+        return ['id' => null, 'date' => ($class === null ? now() : Carbon::parse($class['starts_at']))->setTimezone(LocalTime::zone())->toDateString(), 'title' => $title, 'item_id' => $itemId, 'session' => null,
             // Una clase que es solo de una sección no se le pide a los demás
             'students' => $this->named($this->standing->among($seen[$itemId ?? '']['groups'] ?? null, $this->courses->students($courseId)), function (string $id) use ($class, $joined): array {
                 $at = $joined[$id] ?? null;
@@ -101,13 +118,51 @@ final readonly class Attendance implements StudentAttendance
                 $sheetId = (string) Str::uuid();
                 DB::table('attendance_sheets')->insert(['id' => $sheetId, 'tenant_id' => $this->context->tenantId(), 'course_id' => $courseId, 'held_on' => $date, 'title' => $title, 'activity_id' => $itemId, 'taken_by' => $this->context->userId()]);
             } else {
-                abort_if(DB::table('attendance_sheets')->where('id', $sheetId)->where('course_id', $courseId)->update(['held_on' => $date, 'title' => $title, 'taken_by' => $this->context->userId()]) === 0, 404);
+                $sheet = DB::table('attendance_sheets')->where('id', $sheetId)->where('course_id', $courseId)->lockForUpdate()->first(['held_on', 'opens_at']) ?? abort(404);
+                // El día de una sesión con hora se cambia en su horario, no aquí
+                $date = $sheet->opens_at === null ? $date : $sheet->held_on;
+                DB::table('attendance_sheets')->where('id', $sheetId)->update(['held_on' => $date, 'title' => $title, 'taken_by' => $this->context->userId()]);
                 $known = [...$known, ...DB::table('attendance_marks')->where('sheet_id', $sheetId)->pluck('student_id')->all()];
             }
-            $rows = array_filter($marks, fn (array $m): bool => in_array($m['student_id'], $known, true));
-            DB::table('attendance_marks')->upsert(array_map(fn (array $m): array => [...$m, 'tenant_id' => $this->context->tenantId(), 'sheet_id' => $sheetId, 'course_id' => $courseId], array_values($rows)),
-                ['tenant_id', 'sheet_id', 'student_id'], ['status', 'reason']);
+            $this->write($courseId, $sheetId, $date === LocalTime::today(), array_values(array_filter($marks, fn (array $m): bool => in_array($m['student_id'], $known, true))));
         });
+    }
+
+    /**
+     * Solo lo que el docente cambió pasa a ser suyo: lo demás conserva quién lo marcó y cuándo.
+     *
+     * @param  list<array{student_id: string, status: string, reason: string|null}>  $marks
+     */
+    private function write(string $courseId, string $sheetId, bool $today, array $marks): void
+    {
+        $before = DB::table('attendance_marks')->where('sheet_id', $sheetId)->get(['student_id', 'status', 'reason'])->keyBy('student_id');
+        $changed = array_values(array_filter($marks, fn (array $m): bool => ! $before->has($m['student_id']) || $before[$m['student_id']]->status !== $m['status'] || $before[$m['student_id']]->reason !== $m['reason']));
+        $now = now();
+        DB::table('attendance_marks')->upsert(array_map(fn (array $m): array => [...$m, 'via' => 'TEACHER', 'marked_at' => $now, 'tenant_id' => $this->context->tenantId(), 'sheet_id' => $sheetId, 'course_id' => $courseId], $changed),
+            ['tenant_id', 'sheet_id', 'student_id'], ['status', 'reason', 'via', 'marked_at']);
+        DB::afterCommit(fn () => event(new AttendanceChanged($courseId)));
+        if (! $today) {
+            return;
+        }
+        $came = ['PRESENT', 'LATE'];
+        $arrived = array_filter($changed, fn (array $m): bool => in_array($m['status'], $came, true) && ! in_array($before[$m['student_id']]->status ?? null, $came, true));
+        DB::afterCommit(function () use ($arrived, $courseId, $sheetId, $now): void {
+            foreach ($arrived as $m) {
+                event(new StudentArrived($courseId, $sheetId, $m['student_id'], $now->toIso8601String(), $m['status'] === 'LATE'));
+            }
+        });
+        Sessions::announce($courseId, $sheetId);
+    }
+
+    /** @return array<string, mixed> lo que se proyecta en el salón */
+    public function screen(string $sheetId): array
+    {
+        $sheet = DB::table('attendance_sheets')->where('id', $sheetId)->where('mode', 'ROOM')->first() ?? abort(404);
+        $this->courses->authorize($sheet->course_id);
+        $session = Sessions::describe($sheet, LocalTime::zone());
+
+        return ['title' => $this->courses->titles([$sheet->course_id])[$sheet->course_id] ?? '', 'session' => $session, ...($session !== null && $session['state'] === 'OPEN' ? $this->codes->now($sheetId) : ['code' => null, 'seconds' => 0]),
+            'marked' => DB::table('attendance_marks')->where('sheet_id', $sheetId)->whereIn('status', ['PRESENT', 'LATE'])->count(), 'total' => count($this->sessions->expected($sheet->course_id, $sheet->activity_id))];
     }
 
     /** @return string el curso */
@@ -116,6 +171,7 @@ final readonly class Attendance implements StudentAttendance
         $course = DB::table('attendance_sheets')->where('id', $sheetId)->value('course_id') ?? abort(404);
         $this->courses->authorize($course);
         DB::table('attendance_sheets')->where('id', $sheetId)->delete();
+        event(new AttendanceChanged($course));
 
         return $course;
     }

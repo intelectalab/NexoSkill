@@ -22,6 +22,7 @@ import {
   Gauge,
   Globe,
   GraduationCap,
+  IdCard,
   KeyRound,
   Landmark,
   LayoutDashboard,
@@ -42,6 +43,7 @@ import {
   Plug,
   Presentation,
   Ruler,
+  ScanQrCode,
   ScrollText,
   Settings2,
   Shapes,
@@ -109,6 +111,24 @@ const timetable: Screen = {
   label: 'Horario',
   about: 'Las clases de la semana.',
   feature: 'timetable',
+};
+
+/** La familia tiene otra, la de su hijo. Un docente la abre desde el buscador: lo de cada curso está dentro del curso. */
+const attendance: Screen = {
+  icon: CalendarCheck,
+  label: 'Asistencia',
+  about: 'Quién falta más, y cómo va cada curso y cada docente.',
+  need: 'reports.view',
+  only: 'institution',
+};
+
+/** La abre quien pasa lista, y también el QR de un carné leído con la cámara del teléfono. */
+const scan: Screen = {
+  icon: ScanQrCode,
+  label: 'Escanear carnés',
+  about: 'Marca la asistencia de quien llega, con la cámara o con su código.',
+  need: 'attendance.take',
+  only: 'institution',
 };
 
 const credits: Screen = {
@@ -232,6 +252,8 @@ const screens: Record<Role, Record<string, Screen>> = {
       about: 'Copiarlos a la institución donde enseñas.',
       only: 'personal',
     },
+    '/asistencia': { ...attendance, about: 'Quién falta más en tus cursos.' },
+    '/escanear': scan,
     '/creditos-ia': credits,
     '/plan-y-consumo': {
       icon: Gauge,
@@ -434,6 +456,13 @@ const screens: Record<Role, Record<string, Screen>> = {
       about: 'Alumnos, docentes y administración en una sola lista, con sus filtros.',
       need: 'people.manage',
     },
+    '/carnes': {
+      icon: IdCard,
+      label: 'Carnés',
+      about: 'El carné con QR de cada alumno: imprimirlo, cambiarlo o anularlo.',
+      need: 'people.manage',
+    },
+    '/escanear': scan,
     '/roles': {
       icon: KeyRound,
       label: 'Roles y permisos',
@@ -452,6 +481,7 @@ const screens: Record<Role, Record<string, Screen>> = {
       about: 'Quién avanza y quién necesita ayuda.',
       need: 'reports.view',
     },
+    '/asistencia': attendance,
     '/auditoria': {
       icon: ScrollText,
       label: 'Historial',
@@ -702,17 +732,26 @@ const settings: Entry[] = [
 ];
 const accounts: Entry[] = ['/usuarios', '/roles'];
 // Alumnos y docentes son la misma lista, con otro filtro puesto: sus direcciones abren igual
-const everyone: Entry[] = ['/usuarios', '/familias', '/mensajes', '/roles'];
+const everyone: Entry[] = ['/usuarios', '/familias', '/mensajes', '/carnes', '/escanear', '/roles'];
 const assigning: Entry[] = ['/capacitacion', '/capacitacion/areas', '/capacitacion/registro'];
 const prizes: Entry[] = ['/certificados', '/retos/insignias'];
 type Office = Record<'academic' | 'people', Entry[]>;
 
 const campus = (sections: Entry): Office => ({
-  academic: ['/cursos', '/avance', '/banco', sections, '/horario', '/cursos/rutas', ...prizes],
+  academic: [
+    '/cursos',
+    '/avance',
+    '/asistencia',
+    '/banco',
+    sections,
+    '/horario',
+    '/cursos/rutas',
+    ...prizes,
+  ],
   people: everyone,
 });
 const courses: Office = {
-  academic: ['/cursos', '/avance', '/banco', '/cursos/rutas', ...prizes],
+  academic: ['/cursos', '/avance', '/asistencia', '/banco', '/cursos/rutas', ...prizes],
   people: everyone,
 };
 const school = campus(['/secciones', 'Grados y secciones']);
@@ -722,10 +761,11 @@ const offices: Record<Level, Office> = {
       '/cursos',
       ['/secciones', 'Aulas'],
       ['/alumnos', 'Niños y matrícula'],
+      '/asistencia',
       '/banco',
       '/retos/insignias',
     ],
-    people: ['/mensajes', '/familias', '/docentes', ...accounts],
+    people: ['/mensajes', '/familias', '/docentes', '/carnes', '/escanear', ...accounts],
   },
   PRIMARY: school,
   SCHOOL: school,
@@ -733,7 +773,15 @@ const offices: Record<Level, Office> = {
   CENTER: courses,
   HIGHER: campus('/secciones'),
   COMPANY: {
-    academic: ['/cursos', ...assigning, '/avance', '/banco', '/cursos/rutas', ...prizes],
+    academic: [
+      '/cursos',
+      ...assigning,
+      '/avance',
+      '/asistencia',
+      '/banco',
+      '/cursos/rutas',
+      ...prizes,
+    ],
     people: everyone,
   },
 };

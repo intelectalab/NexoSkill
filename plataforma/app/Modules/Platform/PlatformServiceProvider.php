@@ -7,12 +7,14 @@ namespace App\Modules\Platform;
 use App\Modules\Ai\Domain\Events\CreditsOrdered;
 use App\Modules\Billing\Application\Contracts\PlanCoupons;
 use App\Modules\Billing\Domain\Events\PlanWanted;
+use App\Modules\Files\Domain\Events\ServerFull;
 use App\Modules\Platform\Application\CheckServices;
 use App\Modules\Platform\Application\Contracts\TransferBook;
 use App\Modules\Platform\Application\MorningReport;
 use App\Modules\Platform\Application\ReceiveCreditOrder;
 use App\Modules\Platform\Application\ReceivePlanRequest;
 use App\Modules\Platform\Application\ReceivePresentation;
+use App\Modules\Platform\Application\ReceiveServerFull;
 use App\Modules\Platform\Application\ReceiveTicket;
 use App\Modules\Platform\Application\WatchTeamTickets;
 use App\Modules\Platform\Console\SavePlatformAdmin;
@@ -94,6 +96,7 @@ final class PlatformServiceProvider extends ServiceProvider
         Event::listen(TeamNeeded::class, [ReceiveTicket::class, 'handle']);
         Event::listen(PresentationAnswered::class, [ReceivePresentation::class, 'handle']);
         Event::listen(PlanWanted::class, [ReceivePlanRequest::class, 'handle']);
+        Event::listen(ServerFull::class, [ReceiveServerFull::class, 'handle']);
         Event::listen(CreditsOrdered::class, [ReceiveCreditOrder::class, 'handle']);
         Event::listen(JobFailed::class, fn () => Incidents::add(Incidents::JOBS));
 
@@ -197,6 +200,7 @@ final class PlatformServiceProvider extends ServiceProvider
                         Route::post('plan-coupons', [PlanCouponController::class, 'save']);
                         Route::put('plan-coupons/{coupon}', [PlanCouponController::class, 'save'])->whereUuid('coupon');
                         Route::post('plans', [PlanController::class, 'save']);
+                        Route::put('plans/margin', [PlanController::class, 'margin']);
                         Route::put('plans/{plan}', [PlanController::class, 'save'])->whereUuid('plan');
                         Route::post('plans/{plan}/announce', [PlanController::class, 'announce'])->whereUuid('plan');
                         Route::put('clients/{client}/plan', [PlanController::class, 'put'])->whereUuid('client');
@@ -208,6 +212,8 @@ final class PlatformServiceProvider extends ServiceProvider
                         Route::get('teachers', [PlanController::class, 'teachers']);
                         Route::get('clients/{client}', [PlanController::class, 'client'])->whereUuid('client');
                     });
+                    // Trae nombres de alumnos: solo para quien cobra
+                    Route::get('clients/{client}/students/{month}', [PlanController::class, 'students'])->whereUuid('client')->middleware(EnsureTeamMay::class.':billing');
                     Route::middleware(EnsureTeamMay::class.':billing')->group(function (): void {
                         Route::get('money', [PlanController::class, 'money']);
                         Route::post('credits/gifts', [CreditController::class, 'gift']);

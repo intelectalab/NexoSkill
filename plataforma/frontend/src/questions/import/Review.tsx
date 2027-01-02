@@ -6,7 +6,6 @@ import { Check } from '../../ui/Check';
 import { csv, download } from '../../ui/csv';
 import { Dialog } from '../../ui/Dialog';
 import { Field } from '../../ui/Field';
-import { More } from '../../ui/More';
 import { WithFormulas } from '../../ui/RichText';
 import { Select } from '../../ui/Select';
 import { TextArea } from '../../ui/TextArea';
@@ -304,9 +303,14 @@ export function Review({
         <NewCategories bank={bank} list={topics} settings={settings} onSettings={onSettings} />
       )}
       {toSave > 0 && (
-        <div className="grid gap-1">
-          <Publish settings={settings} onSettings={onSettings} />
-          <More used={settings.level !== ''}>
+        <div className="grid gap-4">
+          <div className="grid gap-3">
+            {ready.length > 0 && ready.every((x) => x.question.level === null) && (
+              <div role="status" className="bg-warn-soft grid gap-1 rounded-xl px-4 py-3">
+                <p className="font-semibold">{t.noLevelWarning(ready.length)}</p>
+                <p>{t.noLevelWhat}</p>
+              </div>
+            )}
             <div className="grid gap-1 sm:max-w-md">
               <Select
                 label={t.level}
@@ -316,7 +320,8 @@ export function Review({
               />
               <p className="text-muted">{t.levelHint}</p>
             </div>
-          </More>
+          </div>
+          <Publish settings={settings} onSettings={onSettings} />
         </div>
       )}
       <div className="flex flex-wrap gap-3">

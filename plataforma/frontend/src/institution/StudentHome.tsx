@@ -1,6 +1,7 @@
 import { type ReactNode, useContext, useState } from 'react';
 
 import { timetable } from '../agenda/schedule';
+import { MarkMine } from '../agenda/MarkMine';
 import { ComingUp } from '../agenda/Soon';
 import { learn } from '../courses/api';
 import { PathLine } from '../courses/MyPaths';
@@ -110,6 +111,7 @@ export function StudentHome({ me }: { me: Me }) {
         </p>
       </header>
       <Welcome />
+      <MarkMine />
       <LiveNow />
       <div className="grid gap-x-8 gap-y-7 lg:grid-cols-2">
         {parts.map((part, i) => (

@@ -401,7 +401,8 @@ it('un alumno no llena el disco de todos, y lo que nadie publicó se borra solo'
     config(['filesystems.quota.student_day_mb' => 0]);
     $send()->assertJsonValidationErrorFor('file');
     config(['filesystems.quota.student_day_mb' => 300, 'filesystems.quota.institution_gb' => 0]);
-    $send()->assertJsonPath('errors.file.0', 'Tu institución ya no tiene espacio para más archivos. Avisa a quien la administra.');
+    $extra = $send()->assertCreated()->json('data.id');   // el techo del servidor no rechaza lo de un alumno
+    School::db()->table('files')->where('id', $extra)->delete();
 
     $paths = School::db()->table('files')->whereIn('id', [$lost, $kept])->pluck('path', 'id');
     dispatch_sync(new DeleteUnusedFiles);

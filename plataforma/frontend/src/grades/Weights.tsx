@@ -15,15 +15,22 @@ import { Select } from '../ui/Select';
 import { SavePageContext, useSavePart } from '../ui/saving';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
+import { AttendanceWeight } from './AttendanceWeight';
 import { grading, type Scale, scales, type Weights as Settings } from './api';
 import { texts } from './texts';
-import { useSay } from '../template';
+import { TemplateContext, useSay } from '../template';
 
 const t = texts.weights;
 
+/** La columna de asistencia, que no es un elemento del curso. */
+export const ATTENDANCE = 'attendance';
+
 /** Cuánto de la nota final vale cada una, como lo reparte el servidor cuando todas tienen nota. */
 export function shareOf(value: Settings, id: string): number {
-  const own = value.items.filter((i) => !i.substitute && Number(i.weight) > 0);
+  const own = [
+    ...value.items.filter((i) => !i.substitute),
+    ...(value.attendance ? [{ id: ATTENDANCE, ...value.attendance }] : []),
+  ].filter((i) => Number(i.weight) > 0);
   const item = own.find((i) => i.id === id);
   if (!item) return 0;
   const sum = (list: { weight: number | '' }[]) => list.reduce((n, x) => n + Number(x.weight), 0);
@@ -36,6 +43,7 @@ export function shareOf(value: Settings, id: string): number {
 }
 
 export function Weights({ courseId, onSaved }: { courseId: string; onSaved: () => void }) {
+  const { personal = false } = useContext(TemplateContext);
   const [loaded, error] = useLoad(
     (signal) => Promise.all([grading.weights(courseId, signal), scales.get(signal)]),
     courseId,
@@ -43,7 +51,8 @@ export function Weights({ courseId, onSaved }: { courseId: string; onSaved: () =
   if (loaded === null)
     return error ? <Notice>{error}</Notice> : <p role="status">{texts.loading}</p>;
   const [settings, { scales: list }] = loaded;
-  if (settings.items.length === 0) return <Empty>{t.empty}</Empty>;
+  // Por su cuenta un docente no pasa lista: sin evaluaciones no hay nada que pesar
+  if (settings.items.length === 0 && personal) return <Empty>{t.empty}</Empty>;
   return <WeightsForm courseId={courseId} initial={settings} scaleList={list} onSaved={onSaved} />;
 }
 
@@ -59,6 +68,7 @@ function WeightsForm({
   onSaved: () => void;
 }) {
   const say = useSay();
+  const { personal = false } = useContext(TemplateContext);
   // En los ajustes del curso se guarda con el botón de toda la pantalla
   const page = useContext(SavePageContext);
   const [value, setValue] = useState(
@@ -120,6 +130,12 @@ function WeightsForm({
             mode: 'GROUPED',
             groups,
             items: value.items.map((x) => ({ ...x, group: x.group ?? groups[0]?.id ?? null })),
+            ...(value.attendance && {
+              attendance: {
+                ...value.attendance,
+                group: value.attendance.group ?? groups[0]?.id ?? null,
+              },
+            }),
           });
         }}
       >
@@ -140,6 +156,8 @@ function WeightsForm({
               items: value.items.map((x) =>
                 x.group === value.groups[i]?.id ? { ...x, group: null } : x,
               ),
+              ...(value.attendance?.group === value.groups[i]?.id &&
+                value.attendance && { attendance: { ...value.attendance, group: null } }),
             })
           }
         >
@@ -182,6 +200,7 @@ function WeightsForm({
 
       <fieldset className="grid gap-3">
         <legend className="mb-2 text-2xl font-bold">{t.items}</legend>
+        {value.items.length === 0 && <Empty>{t.empty}</Empty>}
         <ul className="sheet divide-line divide-y">
           {value.items.map((item, i) => {
             const set = (next: Partial<typeof item>) =>
@@ -256,6 +275,16 @@ function WeightsForm({
           })}
         </ul>
       </fieldset>
+
+      {!personal && (
+        <AttendanceWeight
+          value={value.attendance ?? null}
+          groups={grouped ? value.groups : null}
+          share={shareOf(value, ATTENDANCE)}
+          errors={fields}
+          onChange={(attendance) => change({ attendance })}
+        />
+      )}
 
       <More
         used={initial.scale_id !== null || initial.round || initial.pending !== 'EXCLUDE'}

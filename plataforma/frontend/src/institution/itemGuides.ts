@@ -299,6 +299,49 @@ export const toolGuides = {
       '¿Quieres que cuente para abrir el siguiente módulo, o que cada uno la juegue cuando pueda? Agrégala como actividad en «Contenido».',
     ],
   },
+  attendance: {
+    what: 'Sirve para que los alumnos marquen solos, a la hora de la clase, y tú solo revises. También puedes seguir con «Pasar lista», como siempre.',
+    steps: [
+      'Toca «Programar una sesión», elige el día y cómo se marca: con un código en el salón, con un botón, con el carné o sola en la clase en vivo.',
+      'Las horas ya vienen puestas. Si quieres otras, o repetirla cada semana, están en «Más opciones». Toca «Guardar cambios».',
+      'A la hora de la clase, toca «Mostrar el código». Cuando cierra, quien no marcó queda con falta, y tú puedes cambiarlo.',
+    ],
+    example:
+      'Tu clase es a las 7:00 p. m. Se puede marcar desde las 6:45, desde las 7:10 cuenta como tarde y a las 8:30 se cierra. Lo repites cuatro semanas y ya está listo todo el mes.',
+    notes: [
+      'Si nadie marcó, no se pone ninguna falta: puede que no hubiera clase.',
+      'El código cambia cada 30 segundos, así que una foto de hace un rato ya no sirve.',
+      'Lo que tú corriges siempre manda sobre lo que marcó el alumno.',
+    ],
+  },
+  attendanceTable: {
+    what: 'Es el registro de asistencia del curso: cada alumno en una fila y cada sesión en una columna.',
+    steps: [
+      'Mira el porcentaje junto al nombre: de las clases que le tocaban, a cuántas vino.',
+      'Desliza de lado para ver cada día. La falta va encerrada, para encontrarla de un vistazo.',
+      'Abajo está el porcentaje de cada día y el de todo el curso. Con el botón de arriba lo bajas a Excel.',
+    ],
+    example: 'De 10 clases, Luis vino a 7, llegó tarde a 1 y faltó a 2: asiste al 80 %.',
+    notes: [
+      'Una falta justificada no cuenta, ni a favor ni en contra.',
+      '¿Hay un error? Abre esa lista en «Listas pasadas» y corrígela: el porcentaje cambia solo.',
+    ],
+  },
+  attendanceGrade: {
+    what: 'Sirve para que venir a clase valga una nota más. Está apagado: si no lo enciendes, la asistencia no cambia ninguna nota.',
+    steps: [
+      'Marca «La asistencia también cuenta para la nota» y pon cuánto pesa, como en un examen.',
+      'Cambia cuánto vale cada marca si lo necesitas: asistió 100, tarde 50 y faltó 0 ya vienen puestos.',
+      'Toca «Ver a cuántos alumnos les cambia» y guarda. Sale como una columna más en el libro de notas.',
+    ],
+    example:
+      'De 4 clases, Ana vino a 2, llegó tarde a 1 y faltó a 1: (100 + 100 + 50 + 0) ÷ 4 = 62.5 %, que es un 12.5 de 20.',
+    notes: [
+      'Una falta justificada sale de la cuenta: no baja la nota.',
+      'Solo cuentan las clases que ya pasaron. Quien todavía no tiene ninguna no recibe un cero.',
+      'Esta nota no se cambia a mano: corrige la lista de ese día y cambia sola. Un sustitutorio no la reemplaza.',
+    ],
+  },
   weights: {
     steps: [
       'Pon un peso a cada evaluación: al lado se calcula cuánto es de la nota final. No hace falta que sumen 100.',

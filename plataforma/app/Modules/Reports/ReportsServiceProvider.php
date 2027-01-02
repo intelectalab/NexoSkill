@@ -6,6 +6,7 @@ namespace App\Modules\Reports;
 
 use App\Modules\Reports\Application\Contracts\NeedsAttention;
 use App\Modules\Reports\Application\FollowUp;
+use App\Modules\Reports\Http\AttendanceReportController;
 use App\Modules\Reports\Http\DataController;
 use App\Modules\Reports\Http\InsightController;
 use App\Modules\Reports\Http\PanelController;
@@ -39,6 +40,12 @@ final class ReportsServiceProvider extends ServiceProvider
             Route::get('courses/{course}/report/questions', [InsightController::class, 'questions'])->whereUuid('course')->middleware('may:reports.view');
             Route::get('courses/{course}/report/questions/{question}', [InsightController::class, 'people'])->whereUuid(['course', 'question'])->middleware('may:reports.view');
             Route::get('courses/{course}/report/grades', [InsightController::class, 'grades'])->whereUuid('course')->middleware('may:reports.view');
+            // La ve quien pasa lista, que la necesita ahí mismo, o quien mira los informes
+            Route::get('courses/{course}/report/attendance', [AttendanceReportController::class, 'course'])->whereUuid('course')->middleware('may:attendance.take,reports.view');
+            Route::get('courses/{course}/report/attendance/export', [AttendanceReportController::class, 'courseSheet'])->whereUuid('course')->middleware(['may:attendance.take,reports.view', 'throttle:20,1']);
+            Route::get('reports/attendance', [AttendanceReportController::class, 'index'])->middleware('may:reports.view');
+            Route::get('reports/attendance/export', [AttendanceReportController::class, 'sheet'])->middleware(['may:reports.view', 'throttle:20,1']);
+            Route::get('reports/attendance/months', [AttendanceReportController::class, 'months'])->middleware(['may:reports.view', 'throttle:20,1']);
             Route::get('reports/courses', [InsightController::class, 'courses'])->middleware('may:reports.view');
             Route::get('courses/{course}/report/{item}', [ReportController::class, 'item'])->whereUuid(['course', 'item'])->middleware('may:reports.view');
         });

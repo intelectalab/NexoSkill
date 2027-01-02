@@ -17,7 +17,7 @@ interface CourseResults
     public function finals(string $courseId, array $studentIds, bool $closing = false): array;
 
     /**
-     * Lo que lleva nota en la versión publicada, en su orden.
+     * Lo que lleva nota en la versión publicada, en su orden. Solo lo que se abre: la asistencia no va aquí.
      *
      * @return list<array{id: string, type: string, title: string}>
      */
@@ -29,6 +29,14 @@ interface CourseResults
      * @return array<string, array{percent: float|null, state: string}> state: REVIEW espera al docente
      */
     public function marks(string $courseId, string $studentId): array;
+
+    /**
+     * Lo que vale hoy la asistencia de cada alumno, como se muestra. Null por alumno: todavía no tiene sesiones que contar.
+     *
+     * @param  list<string>  $studentIds
+     * @return array<string, string|null>|null null: en este curso la asistencia no cuenta para la nota
+     */
+    public function attendance(string $courseId, array $studentIds): ?array;
 
     /**
      * El promedio de cada alumno y su nota en cada cosa que se califica, como se muestran.

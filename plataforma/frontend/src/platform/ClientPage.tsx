@@ -26,7 +26,14 @@ import { HealthTag, why } from './ClientList';
 import { ClientMail } from './ClientMail';
 import { type ClientCard, clientsApi } from './clientsApi';
 import { ClientTasks } from './ClientTasks';
-import { clientsTexts, daysSince, daysTo, type Template, percentIn } from './clientsTexts';
+import {
+  clientsTexts,
+  daysSince,
+  daysTo,
+  enrolled,
+  type Template,
+  percentIn,
+} from './clientsTexts';
 import { OneClient } from './OneClient';
 
 const t = clientsTexts.card;
@@ -239,7 +246,7 @@ function Summary({
               ))}
             </ul>
           )}
-          {client.students.used === 0 ? (
+          {enrolled(client) === 0 ? (
             <p className="text-muted">{t.noStudents}</p>
           ) : (
             <div className="grid gap-1.5">

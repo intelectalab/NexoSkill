@@ -53,8 +53,9 @@ final readonly class TeacherGrades
     /** Cambia una nota a mano. La anterior queda guardada con el motivo. Sin nota, vuelve a la original. */
     public function change(string $courseId, string $studentId, string $itemId, ?string $grade, string $reason): void
     {
+        // La de asistencia no llega aquí: se corrige en sus listas, que dicen de qué día sale
         $rules = $this->book->rules($courseId) ?? abort(404);
-        abort_unless(in_array($itemId, array_column($rules['items'], 'id'), true) && in_array($studentId, $this->courses->students($courseId), true), 404);
+        abort_unless($itemId !== Gradebook::ATTENDANCE && in_array($itemId, array_column($rules['items'], 'id'), true) && in_array($studentId, $this->courses->students($courseId), true), 404);
         try {
             $percent = $grade === null ? null : $rules['scale']->toPercent($grade);
         } catch (InvalidArgumentException $e) {

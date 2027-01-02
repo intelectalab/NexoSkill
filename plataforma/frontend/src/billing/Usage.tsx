@@ -28,7 +28,13 @@ export function Usage({ of, name }: { of: Pick<Used, 'key' | 'used' | 'limit'>; 
         </span>
       )}
       {near && (
-        <span className="text-warn font-semibold">{used >= (limit ?? 0) ? t.full : t.near}</span>
+        <span className="text-warn font-semibold">
+          {key === 'STUDENTS' && used > (limit ?? 0)
+            ? t.over
+            : used >= (limit ?? 0)
+              ? t.full
+              : t.near}
+        </span>
       )}
     </div>
   );

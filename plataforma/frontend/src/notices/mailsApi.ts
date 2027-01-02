@@ -25,6 +25,12 @@ export interface Reminders {
   week: boolean;
 }
 
+/** Qué se le avisa a la familia de la asistencia. */
+export interface AttendanceNews {
+  arrival: boolean;
+  absence: boolean;
+}
+
 type Data<T> = { data: T };
 const data = <T>({ data: value }: Data<T>) => value;
 
@@ -42,6 +48,13 @@ export interface CourseReminders {
   on: boolean;
   institution: boolean;
 }
+
+export const attendanceNews = {
+  get: (signal: AbortSignal) =>
+    request<Data<AttendanceNews>>('GET', '/attendance-news', { signal }).then(data),
+  save: (body: AttendanceNews) =>
+    request<Data<AttendanceNews>>('PUT', '/attendance-news', { body }).then(data),
+};
 
 export const mails = {
   list: (signal: AbortSignal) =>

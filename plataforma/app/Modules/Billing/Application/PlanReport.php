@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace App\Modules\Billing\Application;
 
+use App\Modules\Billing\Application\Contracts\ActiveStudents;
 use App\Modules\Billing\Domain\PlanKeys;
 use Illuminate\Support\Facades\DB;
 use stdClass;
 
 /** Lo que la institución ve de su plan: qué trae, cuánto usa, cuándo renueva y qué pagó. */
-final class PlanReport
+final readonly class PlanReport
 {
+    public function __construct(private ActiveStudents $students) {}
+
     /** @return array<string, mixed>|null nulo: es anterior a los planes y no tiene límites */
     public function show(): ?array
     {
@@ -29,6 +32,9 @@ final class PlanReport
             // Desde cuándo nadie podría entrar, si no se renueva
             'closes_on' => $s->closes_on,
             'usage' => array_map(fn (string $key): array => ['key' => $key, 'name' => PlanKeys::name($key), 'used' => self::used($key), 'limit' => $limits[$key]], array_keys(PlanKeys::COUNTED)),
+            // Lo que entregan los alumnos se mide aparte: no cuenta en el espacio del plan
+            'student_files_mb' => self::used('STUDENT_FILES_MB'),
+            'months' => $this->students->months(DB::connection(), (string) $s->tenant_id),
             'thanks' => self::extras($s, $limits),
             'amounts' => array_map(fn (string $key): array => ['key' => $key, 'name' => PlanKeys::name($key), 'limit' => $limits[$key]], self::ready(PlanKeys::AMOUNTS)),
             'features' => array_map(fn (string $key): array => ['key' => $key, 'name' => PlanKeys::name($key), 'on' => $limits[$key] !== 0], self::ready(PlanKeys::FEATURES)),

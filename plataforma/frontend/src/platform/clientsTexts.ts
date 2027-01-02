@@ -16,9 +16,11 @@ export const daysSince = (iso: string, now = new Date()) =>
   );
 export const daysTo = (on: string, now = new Date()) =>
   Math.round((new Date(`${on}T12:00:00`).getTime() - new Date(now).setHours(12, 0, 0, 0)) / DAY);
+/** Cuántos tienen cuenta, hayan entrado o no. */
+export const enrolled = (c: KeptClient) => c.students.enrolled ?? c.students.used;
 /** Cuántos de cada cien alumnos entraron este mes. */
 export const percentIn = (c: KeptClient) =>
-  c.students.used === 0 ? 0 : Math.min(100, Math.round((100 * c.seen) / c.students.used));
+  enrolled(c) === 0 ? 0 : Math.min(100, Math.round((100 * c.seen) / enrolled(c)));
 
 /** Para escribirle: el asunto y el mensaje se pueden cambiar antes de enviar. */
 export type Template = 'welcome' | 'use' | 'renew' | 'late' | 'upgrade';
@@ -247,6 +249,7 @@ export const clientsTexts = {
   },
   audit: {
     title: 'Auditoría',
+    everyone: 'Todas las instituciones',
     about: 'Lo que hizo el equipo con las instituciones. Se guarda solo y nadie puede borrarlo.',
     search: 'Buscar por persona o institución',
     none: 'No hay nada que coincida.',
@@ -256,6 +259,7 @@ export const clientsTexts = {
     what: 'Qué hizo',
     other: 'hizo un cambio',
     actions: {
+      'plans.student_margin_changed': 'cambió el margen de alumnos de los planes',
       'institution.created': 'creó la institución',
       'institution.updated': 'cambió sus datos',
       'institution.suspended': 'la dio de baja',
@@ -263,6 +267,7 @@ export const clientsTexts = {
       'institution.administrator_invited': 'invitó a un administrador',
       'institution.administrator_phone_forgotten': 'quitó el teléfono de un administrador',
       'institution.plan_set': 'puso un plan',
+      'institution.students_downloaded': 'descargó la lista de alumnos de un mes',
       'institution.plan_paid': 'registró un pago',
       'institution.plan_payment_voided': 'anuló un pago',
       'institution.plan_change_announced': 'anunció un cambio de límites',
@@ -310,7 +315,7 @@ export function letter(which: Template, c: KeptClient & { url: string }, to: str
     ],
     upgrade: [
       'Estás cerca del límite de alumnos',
-      `Ya tienes ${String(c.students.used)}${c.students.limit === null ? '' : ` de ${String(c.students.limit)}`} alumnos. Con un plan mayor pueden entrar más.\n\n¿Quieres que lo conversemos?`,
+      `Este mes entraron ${String(c.students.used)} alumnos${c.students.limit === null ? '' : `, y tu plan trae ${String(c.students.limit)}`}. Con un plan mayor pueden entrar más.\n\n¿Quieres que lo conversemos?`,
     ],
   };
   const [subject, body] = all[which];

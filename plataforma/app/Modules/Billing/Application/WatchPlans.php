@@ -22,8 +22,6 @@ final class WatchPlans implements ShouldBeUnique, ShouldQueue
 
     private const array MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
-    private const int DAYS_OF_DATA = 28;
-
     public int $timeout = 600;
 
     public int $tries = 1;
@@ -65,11 +63,16 @@ final class WatchPlans implements ShouldBeUnique, ShouldQueue
 
                 continue;
             }
+            if ($key === 'STUDENTS') {
+                self::students($used, $cap);
+
+                continue;
+            }
             $have = 'Tienes '.PlanKeys::amount($key, $used).' de '.PlanKeys::amount($key, $cap).($key === 'STORAGE_MB' ? ' de espacio' : ' '.mb_strtolower($name)).'.';
             if ($used >= $cap) {
                 event(new PlanNews("Llegaste al límite de tu plan: $name", "$have No se pueden agregar más; lo que ya tienes sigue igual.", "plan-full:$key:$cap", 'WARNING'));
             } elseif ($used * 100 >= $cap * 80) {
-                event(new PlanNews("Te acercas al límite de tu plan: $name", $have.($key === 'STUDENTS' ? self::pace($cap - $used) : ''), "plan-near:$key:$cap"));
+                event(new PlanNews("Te acercas al límite de tu plan: $name", $have, "plan-near:$key:$cap"));
             }
         }
     }
@@ -87,17 +90,25 @@ final class WatchPlans implements ShouldBeUnique, ShouldQueue
             : event(new PlanNews('Te acercas a cuántos rinden a la vez en tu plan', "$have Si el próximo examen es más grande, repártelo en dos horarios o cambia de plan.", "plan-exam:$month:$cap"));
     }
 
-    /** «A este ritmo llegas en unas 3 semanas», solo con cuatro semanas de datos. */
-    private static function pace(int $left): string
+    /** Cuentan los que entraron este mes, y el mes que viene se empieza de nuevo. Nadie se queda fuera; del margen no se habla hasta que se acaba. */
+    private static function students(int $used, int $cap): void
     {
-        $row = DB::selectOne("select min(u.created_at) as first, count(*) filter (where u.created_at > ?) as lately from users u join user_roles x on x.tenant_id = u.tenant_id and x.user_id = u.id join roles r on r.tenant_id = x.tenant_id and r.id = x.role_id where r.base_role = 'STUDENT' and u.status in ('ACTIVE','INVITED')",
-            [now()->subDays(self::DAYS_OF_DATA)]);
-        if ($row === null || $row->first === null || $row->lately === 0 || Carbon::parse($row->first)->gt(now()->subDays(self::DAYS_OF_DATA))) {
-            return '';
+        if ($used * 100 < $cap * 80) {
+            return;
         }
-        $weeks = (int) max(1, round($left / ($row->lately / 4)));
+        $month = Carbon::parse((string) DB::scalar('select app.plan_today(app.tenant_id())'))->format('Y-m');
+        $have = "Este mes entraron $used alumnos y tu plan trae $cap.";
+        // Sin margen se llega aquí justo en el límite, sin haberlo pasado
+        $stopped = $used >= (int) DB::scalar('select app.student_ceiling(app.tenant_id())');
+        if ($used <= $cap && ! $stopped) {
+            event(new PlanNews('Te acercas a los alumnos de tu plan', "$have Quien ya tiene su cuenta siempre entra. Para seguir agregando alumnos, conviene cambiar de plan.", "plan-students-near:$month:$cap"));
 
-        return $weeks > 26 ? '' : ' A este ritmo llegas en '.($weeks === 1 ? 'una semana.' : "unas $weeks semanas.");
+            return;
+        }
+        $used > $cap && event(new PlanNews('Entraron más alumnos de los que trae tu plan', "$have Todos siguen entrando. Te ofrecemos el plan que sigue, sin cobrarte lo que ya pasó.", "plan-students-over:$month:$cap", 'WARNING'));
+        if ($stopped) {
+            event(new PlanNews('Ya no se pueden crear más cuentas de alumnos', "$have Quien ya tiene su cuenta sigue entrando. Para agregar más, cambia de plan.", "plan-students-stop:$month:$cap", 'WARNING'));
+        }
     }
 
     private function dates(stdClass $s): void

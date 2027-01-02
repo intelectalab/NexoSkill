@@ -1,4 +1,4 @@
-import type { Limit, Method, Payment, Period, PlanState } from '../billing/api';
+import type { ActiveMonth, Limit, Method, Payment, Period, PlanState } from '../billing/api';
 import { request } from '../http';
 
 export interface PlanKey {
@@ -37,6 +37,8 @@ export interface PlanList {
   plans: Plan[];
   keys: PlanKey[];
   notice_days: number;
+  /** Cuánto pueden pasarse de alumnos, en %, antes de dejar de crear cuentas. */
+  student_margin?: number;
 }
 
 export interface Subscription {
@@ -61,7 +63,8 @@ export interface Client {
   suspended: boolean;
   last_seen_at: string | null;
   plan: Subscription | null;
-  students: Amount;
+  /** «used»: los que entraron este mes. «enrolled»: todos los que tienen cuenta. */
+  students: Amount & { enrolled?: number };
   storage_mb: Amount;
 }
 /** Una cuenta de docente y hasta dónde llegó. */
@@ -98,6 +101,8 @@ export interface OneClient {
   last_seen_at: string | null;
   plan: Subscription | null;
   usage: ({ key: string } & Amount)[];
+  student_files_mb?: number;
+  months?: ActiveMonth[];
   overrides: {
     id: string;
     key: string;
@@ -143,6 +148,8 @@ export const plansApi = {
   all: get<PlanList>('/plans'),
   save: (id: string | null, body: PlanInput) =>
     send<PlanList>(id ? 'PUT' : 'POST', `/plans${id ? `/${id}` : ''}`, body),
+  sheet: (id: string, month: string) => `/api/v1/platform/clients/${id}/students/${month}`,
+  margin: (percent: string) => send<PlanList>('PUT', '/plans/margin', { percent }),
   announce: (id: string, body: { on: string; note: string }) =>
     send<{ told: number }>('POST', `/plans/${id}/announce`, body),
   clients: get<Client[]>('/clients'),

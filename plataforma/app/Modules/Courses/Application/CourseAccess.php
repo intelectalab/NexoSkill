@@ -38,12 +38,31 @@ final readonly class CourseAccess
         return is_string($role) ? CourseRole::from($role) : null;
     }
 
+    /** @return list<string> los cursos donde hoy está ese alumno, de los que `canEdit` aceptaría */
+    public function editableOf(string $studentId): array
+    {
+        $courses = DB::table('enrollments as s')->where('s.student_id', $studentId)->where('s.status', 'ACTIVE');
+        if (! $this->person->isAdministrator()) {
+            if ($this->person->role() !== 'TEACHER') {
+                return [];
+            }
+            $roles = array_values(array_filter(CourseRole::cases(), self::allows(...)));
+            $courses->join('course_teachers as t', 't.course_id', '=', 's.course_id')->where('t.user_id', $this->person->id())->whereIn('t.role', array_column($roles, 'value'))
+                ->whereNotExists(fn (Builder $q) => $q->from('enrollments as e')->whereColumn('e.course_id', 't.course_id')->whereColumn('e.student_id', 't.user_id')->whereIn('e.status', Enrollments::INSIDE));
+        }
+
+        /** @var list<string> */
+        return $courses->pluck('s.course_id')->all();
+    }
+
     /** Lo que pide la ruta tiene que caber en su papel: así vale para todos los módulos que preguntan por el curso. */
     private static function allows(CourseRole $role): bool
     {
         $changes = ! request()->isMethodSafe();
         foreach (request()->route()?->gatherMiddleware() ?? [] as $middleware) {
-            if (is_string($middleware) && str_starts_with($middleware, 'may:') && ! $role->may(substr($middleware, 4), $changes)) {
+            if (is_string($middleware) && str_starts_with($middleware, 'may:')
+                // Con varios permisos basta uno, igual que en RequirePermission
+                && array_filter(explode(',', substr($middleware, 4)), fn (string $one): bool => $role->may($one, $changes)) === []) {
                 return false;
             }
         }

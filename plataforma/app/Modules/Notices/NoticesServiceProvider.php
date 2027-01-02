@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Modules\Notices;
 
+use App\Modules\Agenda\Domain\Events\AttendanceClosed;
 use App\Modules\Agenda\Domain\Events\ExcuseDecided;
 use App\Modules\Agenda\Domain\Events\ExcuseSent;
 use App\Modules\Agenda\Domain\Events\ReminderCame;
+use App\Modules\Agenda\Domain\Events\StudentArrived;
 use App\Modules\Ai\Domain\Events\CourseWritten;
 use App\Modules\Ai\Domain\Events\CreditNews;
 use App\Modules\Ai\Domain\Events\StudentAtRisk;
@@ -25,13 +27,16 @@ use App\Modules\Kinder\Domain\Events\DaySent;
 use App\Modules\Messages\Domain\Events\MessageSent;
 use App\Modules\MockExams\Domain\Events\MockMoved;
 use App\Modules\MockExams\Domain\Events\MockPublished;
+use App\Modules\Notices\Application\AttendanceNews;
 use App\Modules\Notices\Application\AutomaticMails;
+use App\Modules\Notices\Application\Contracts\AttendanceRules;
 use App\Modules\Notices\Application\Contracts\MailTexts;
 use App\Modules\Notices\Application\NoticeMail;
 use App\Modules\Notices\Application\RemindDeadlines;
 use App\Modules\Notices\Application\RemindStudents;
 use App\Modules\Notices\Application\SampleMail;
 use App\Modules\Notices\Application\WhenToNotify;
+use App\Modules\Notices\Http\AttendanceNewsController;
 use App\Modules\Notices\Http\AutomaticMailController;
 use App\Modules\Notices\Http\NoticeController;
 use App\Modules\Notices\Http\PopupController;
@@ -71,6 +76,7 @@ final class NoticesServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(MailTexts::class, AutomaticMails::class);
+        $this->app->bind(AttendanceRules::class, AttendanceNews::class);
         $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->job(new RemindStudents)->dailyAt('08:30')->timezone('America/Lima'));
         $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->job(new RemindDeadlines)->everyFifteenMinutes());
         $this->app->tag([NoticeMail::class, SampleMail::class], OutboxHandler::TAG);
@@ -99,6 +105,8 @@ final class NoticesServiceProvider extends ServiceProvider
         Event::listen(CourseWritten::class, [WhenToNotify::class, 'written']);
         Event::listen(FilesRead::class, [WhenToNotify::class, 'filesRead']);
         Event::listen(LinksDown::class, [WhenToNotify::class, 'linksDown']);
+        Event::listen(StudentArrived::class, [AttendanceNews::class, 'arrived']);
+        Event::listen(AttendanceClosed::class, [AttendanceNews::class, 'closed']);
         Event::listen(ExcuseSent::class, [WhenToNotify::class, 'excuse']);
         Event::listen(ExcuseDecided::class, [WhenToNotify::class, 'excuseDecided']);
         Event::listen(DaySent::class, [WhenToNotify::class, 'day']);
@@ -130,6 +138,8 @@ final class NoticesServiceProvider extends ServiceProvider
             Route::middleware(['person:COORDINATOR', 'may:institution.manage'])->group(function (): void {
                 Route::get('reminders', [ReminderController::class, 'show']);
                 Route::put('reminders', [ReminderController::class, 'update']);
+                Route::get('attendance-news', [AttendanceNewsController::class, 'show']);
+                Route::put('attendance-news', [AttendanceNewsController::class, 'update']);
             });
             Route::middleware(['person:TEACHER,COORDINATOR', 'may:courses.edit'])->group(function (): void {
                 Route::get('courses/{course}/reminders', [ReminderController::class, 'course'])->whereUuid('course');

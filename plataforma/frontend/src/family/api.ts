@@ -64,6 +64,8 @@ export interface ChildAttendance {
     /** Lo que mandó la familia, mientras siga siendo una falta. */
     excuse: { status: 'PENDING' | 'ACCEPTED' | 'REJECTED'; reason: string } | null;
   }[];
+  /** Si recibe los avisos de este hijo. Null: la institución no manda ninguno. */
+  news?: boolean | null;
 }
 export interface ChildCourseDetail {
   grades: MyGrades;
@@ -137,6 +139,10 @@ export const family = {
   excuse: (id: string, sheet: string, reason: string) =>
     request<{ data: ChildAttendance }>('POST', `/family/${id}/attendance/${sheet}/excuse`, {
       body: { reason },
+    }).then(({ data }) => data),
+  hear: (id: string, on: boolean) =>
+    request<{ data: ChildAttendance }>('PUT', `/family/${id}/attendance/news`, {
+      body: { on },
     }).then(({ data }) => data),
   course: (id: string, course: string, signal: AbortSignal) =>
     get<ChildCourseDetail>(`/${id}/courses/${course}`, signal),

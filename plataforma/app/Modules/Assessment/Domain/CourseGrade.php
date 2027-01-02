@@ -12,6 +12,7 @@ namespace App\Modules\Assessment\Domain;
  * - Sustitutorio: no tiene peso propio y solo reemplaza si su nota es mejor. La regla sale de app.substitute_rule(curso):
  *   LOWEST reemplaza la más baja de su grupo; FIXED, la evaluación elegida ('replaces'), también si el alumno no la rindió.
  * - drop_lowest: quita las más bajas del grupo; siempre queda al menos una.
+ * - «fixed» (la asistencia): no es una evaluación, así que un sustitutorio no la reemplaza ni sale por ser la más baja.
  * - Durante el curso, lo pendiente se excluye o vale cero. Para el certificado llama SIEMPRE con $pendingAsZero = true.
  *
  * Todo está en porcentaje. La escala se aplica al mostrar (GradingScale).
@@ -19,7 +20,7 @@ namespace App\Modules\Assessment\Domain;
 final class CourseGrade
 {
     /**
-     * @param  list<array{id:string, weight:float, group:?string, substitute:bool, percent:?float, replaces?:?string}>  $items
+     * @param  list<array{id:string, weight:float, group:?string, substitute:bool, percent:?float, replaces?:?string, fixed?:bool}>  $items
      * @param  list<array{id:string, weight:float, drop_lowest:int}>  $groups  vacío = un peso por evaluación
      * @param  ?float  $roundTo  nota máxima de la escala (20, 10…) para redondear al entero; null = sin redondeo
      * @param  'LOWEST'|'FIXED'  $substituteRule
@@ -53,7 +54,7 @@ final class CourseGrade
             }
             $lowest = null;
             foreach ($items as $i => $item) {
-                if ($item['substitute'] || $item['weight'] <= 0 || $item['percent'] === null || isset($replaced[$i])
+                if ($item['substitute'] || ($item['fixed'] ?? false) || $item['weight'] <= 0 || $item['percent'] === null || isset($replaced[$i])
                     || ($groups !== [] && $item['group'] !== $sub['group'])) {
                     continue;
                 }
@@ -77,8 +78,8 @@ final class CourseGrade
             $total = 0.0;
             foreach ($groups as $group) {
                 $own = array_values(array_filter($counted, fn (array $x) => $x['group'] === $group['id']));
-                usort($own, fn (array $a, array $b) => $a['percent'] <=> $b['percent']);   // estable desde PHP 8
-                $drop = min($group['drop_lowest'], max(0, count($own) - 1));
+                usort($own, fn (array $a, array $b) => [$a['fixed'] ?? false, $a['percent']] <=> [$b['fixed'] ?? false, $b['percent']]);   // estable desde PHP 8
+                $drop = min($group['drop_lowest'], max(0, count(array_filter($own, fn (array $x) => ! ($x['fixed'] ?? false))) - 1));
                 foreach (array_splice($own, 0, $drop) as $out) {
                     $notes[$out['id']] = 'DROPPED';
                 }

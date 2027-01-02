@@ -38,6 +38,8 @@ final class World
             $this->add('user_roles', null, ['user_id' => $this->id[$name], 'role_id' => $this->id["rol_$name"]]);
             $this->add('user_credentials', null, ['user_id' => $this->id[$name], 'password_hash' => 'x']);
             $this->add('auth_tokens', null, ['user_id' => $this->id[$name], 'purpose' => 'INVITATION', 'token_hash' => hash('sha256', Str::random()), 'expires_at' => now()->addDay()]);
+            $base === 'STUDENT' && $this->add('student_months', null, ['user_id' => $this->id[$name], 'month' => '2027-01-01']);
+            $name === 'ana' && $this->add('student_months_gone', null, ['month' => '2026-12-01', 'people' => 1]);
             $this->add('notifications', null, ['user_id' => $this->id[$name], 'channel' => 'IN_APP', 'template_code' => 'x', 'dedupe_key' => 'x']);
         }
 
@@ -119,6 +121,8 @@ final class World
         $this->add('lti_tool_results', null, [...$inCourse, 'activity_id' => $this->id['video'], 'student_id' => $this->id['ana'], 'tool_id' => $this->id['herramienta']]);
         $this->add('attendance_sheets', 'lista', [...$inCourse, 'held_on' => '2026-12-21', 'taken_by' => $this->id['docente']]);
         $this->add('attendance_marks', null, [...$inCourse, 'sheet_id' => $this->id['lista'], 'student_id' => $this->id['ana'], 'status' => 'PRESENT']);
+        $this->add('attendance_seeds', null, [...$inCourse, 'sheet_id' => $this->id['lista'], 'seed_enc' => 'x']);
+        $this->add('student_cards', 'carne', ['student_id' => $this->id['ana'], 'code' => Str::upper(Str::random(10)), 'issued_by' => $this->id['admin']]);
         $this->add('certificate_templates', 'plantilla', ['name' => 'Del curso', 'title' => 'Certificado', 'body' => 'por terminar', 'color' => '#33415c']);
         $this->add('certificate_settings', 'ajuste_certificado', [...$inCourse, 'is_enabled' => true, 'template_id' => $this->id['plantilla']]);
         $this->add('reminder_rules', null, ['kind' => 'DUE']);

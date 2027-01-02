@@ -13,6 +13,13 @@ export interface Used {
   used: number;
   limit: Limit;
 }
+/** Cuántos alumnos entraron en un mes, «2027-01». */
+export interface ActiveMonth {
+  month: string;
+  students: number;
+  /** De esos, los que ya se eliminaron: siguen en el total, sin nombre. */
+  unnamed?: number;
+}
 export interface Payment {
   id: string;
   plan_name: string;
@@ -40,6 +47,10 @@ export interface MyPlan {
   ends_on: string | null;
   closes_on: string | null;
   usage: Used[];
+  /** Lo que ocupan las entregas de los alumnos: no cuenta en el plan. */
+  student_files_mb?: number;
+  /** Del más nuevo al más antiguo; el primero es el que corre. */
+  months?: ActiveMonth[];
   /** Lo que se le dio por encima de su plan. */
   thanks: { key: string; name: string; limit: Limit; until: string | null }[];
   amounts: { key: string; name: string; limit: Limit }[];
@@ -52,6 +63,7 @@ export interface MyPlan {
 }
 
 const planAt = (path: string) => ({
+  sheet: (month: string) => `/api/v1${path}/students/${month}`,
   show: (signal: AbortSignal) =>
     request<{ data: MyPlan | null }>('GET', path, { signal }).then(({ data }) => ({ plan: data })),
   ask: (plan: string, message: string, coupon: string) =>

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Platform\Http;
 
+use App\Modules\Billing\Application\Contracts\ActiveStudents;
 use App\Modules\Billing\Application\Contracts\PlanCatalog;
 use App\Modules\Platform\Infrastructure\ClientPlans;
 use App\Modules\Platform\Infrastructure\PlanStore;
@@ -11,7 +12,9 @@ use App\Modules\Platform\Infrastructure\PlatformAdmin;
 use App\Modules\Platform\Infrastructure\TeacherAccounts;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /** Los planes de NexoSkill y el de cada cliente. */
 final readonly class PlanController
@@ -38,6 +41,15 @@ final readonly class PlanController
             'name' => trim($clean['name']), 'price_month' => (float) $clean['price_month'], 'price_year' => isset($clean['price_year']) ? (float) $clean['price_year'] : null,
             'public' => $request->boolean('public'), 'active' => $request->boolean('active'), 'limits' => array_map(fn (mixed $v): ?int => $v === null ? null : (int) $v, $clean['limits']),
         ]);
+
+        return $this->index();
+    }
+
+    /** Cuánto pueden pasarse de alumnos antes de dejar de crear cuentas. */
+    public function margin(Request $request): JsonResponse
+    {
+        $request->validate(['percent' => ['required', 'integer', 'between:0,200']], ['percent.*' => 'Escribe un número del 0 al 200.']);
+        $this->plans->margin($request->integer('percent'), self::admin($request));
 
         return $this->index();
     }
@@ -70,6 +82,17 @@ final readonly class PlanController
     public function client(string $client): JsonResponse
     {
         return new JsonResponse(['data' => $this->clients->show($client)]);
+    }
+
+    /** Con nombres, los alumnos que contaron en un mes. Queda anotado en la institución: son datos de sus alumnos. */
+    public function students(Request $request, string $client, string $month, ActiveStudents $students): BinaryFileResponse
+    {
+        abort_unless(preg_match(ActiveStudents::MONTH, $month) === 1, 404);
+        $db = DB::connection('pgsql_platform');
+        $db->table('tenants')->where('id', $client)->exists() || abort(404);
+        ClientPlans::audit($client, self::admin($request), 'institution.students_downloaded', ['month' => $month]);
+
+        return $students->sheet($db, $client, $month);
     }
 
     public function put(Request $request, string $client): JsonResponse

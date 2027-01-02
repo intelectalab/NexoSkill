@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Agenda\Application;
 
+use App\Modules\Agenda\Domain\Events\AttendanceChanged;
 use App\Modules\Agenda\Domain\Events\ExcuseDecided;
 use App\Modules\Agenda\Domain\Events\ExcuseSent;
 use App\Modules\Courses\Application\Contracts\CourseDirectory;
@@ -49,8 +50,9 @@ final readonly class Excuses
             }
             DB::table('absence_excuses')->where('sheet_id', $sheetId)->where('student_id', $studentId)->update(['status' => $accept ? 'ACCEPTED' : 'REJECTED', 'decided_by' => $this->context->userId(), 'decided_at' => now()]);
             if ($accept) {
-                DB::table('attendance_marks')->where('sheet_id', $sheetId)->where('student_id', $studentId)->where('status', 'ABSENT')->update(['status' => 'EXCUSED', 'reason' => $excuse->reason]);
+                DB::table('attendance_marks')->where('sheet_id', $sheetId)->where('student_id', $studentId)->where('status', 'ABSENT')->update(['status' => 'EXCUSED', 'reason' => $excuse->reason, 'via' => 'TEACHER']);
             }
+            $accept && DB::afterCommit(fn () => event(new AttendanceChanged($excuse->course_id)));
             DB::afterCommit(fn () => event(new ExcuseDecided($excuse->guardian_id, $studentId, $sheetId, $excuse->held_on, $accept)));
 
             return $excuse->course_id;

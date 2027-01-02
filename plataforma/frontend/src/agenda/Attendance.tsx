@@ -1,3 +1,4 @@
+import { ScanButton } from '../cards/ScanButton';
 import { Empty } from '../ui/Empty';
 import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
@@ -9,9 +10,16 @@ import { Confirm } from '../ui/Confirm';
 import { Field } from '../ui/Field';
 import { Loaded } from '../ui/Loaded';
 import { Notice } from '../ui/Notice';
+import { HowToButton } from '../institution/HowTo';
+import { toolGuides } from '../institution/itemGuides';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
+import { AttendanceTable } from '../reports/AttendanceTable';
+import { useStanding } from '../reports/Standing';
 import { attendance, type CourseAttendance, type Excuse, type Mark, type Sheet } from './api';
+import { RoomScreen } from './RoomScreen';
+import { SessionForm } from './SessionForm';
+import { sessionTexts as st } from './sessionTexts';
 import { texts } from './texts';
 
 const t = texts.attendance;
@@ -19,12 +27,27 @@ const list = 'divide-line border-line divide-y border-y';
 const row = 'flex flex-wrap items-center gap-3 px-2 py-3';
 
 type Open = { sheet: string } | { class: string | null };
+type Row = CourseAttendance['sheets'][number];
+/** Lo que se ve de las que vienen: programar todo el ciclo no llena la pantalla. */
+const FEW = 5;
 
 /** La pestaña «Asistencia» de un curso. */
 export function Attendance({ courseId }: { courseId: string }) {
   const [data, error, setData] = useLoad((signal) => attendance.course(courseId, signal), courseId);
   const [open, setOpen] = useState<Open | null>(null);
+  const [planning, setPlanning] = useState<Row | 'new' | null>(null);
 
+  if (planning !== null)
+    return (
+      <SessionForm
+        courseId={courseId}
+        sheet={planning === 'new' ? null : asInput(planning)}
+        onDone={(next) => {
+          if (next) setData(next);
+          setPlanning(null);
+        }}
+      />
+    );
   if (open !== null)
     return (
       <TakeAttendance
@@ -34,18 +57,35 @@ export function Attendance({ courseId }: { courseId: string }) {
           if (next) setData(next);
           setOpen(null);
         }}
+        onChange={(row) => {
+          setOpen(null);
+          setPlanning(row);
+        }}
       />
     );
   return (
     <Loaded value={data} error={error}>
-      {({ sheets, students, classes, excuses }) =>
-        students.length === 0 && sheets.length === 0 ? (
+      {({ sheets, students, classes, excuses }) => {
+        const past = sheets.filter((s) => s.session === null || s.session.state === 'ENDED');
+        return students.length === 0 && sheets.length === 0 ? (
           <Empty>{t.noStudents}</Empty>
         ) : (
           <div className="grid gap-8">
-            <Button className="justify-self-start" onClick={() => setOpen({ class: null })}>
-              {t.take}
-            </Button>
+            <div className="flex flex-wrap items-center gap-3">
+              <Button onClick={() => setOpen({ class: null })}>{t.take}</Button>
+              <Button look="plain" onClick={() => setPlanning('new')}>
+                {st.plan}
+              </Button>
+              {sheets.some((s) => s.session?.mode === 'CARNET' && s.session.state !== 'ENDED') && (
+                <ScanButton />
+              )}
+              <HowToButton guide={toolGuides.attendance} name={st.plan} />
+            </div>
+            <Coming
+              sheets={sheets.filter((s) => s.session !== null && s.session.state !== 'ENDED')}
+              onOpen={(id) => setOpen({ sheet: id })}
+              onChange={setPlanning}
+            />
             <Excuses all={excuses} onDone={setData} />
             {classes.length > 0 && (
               <section className="grid gap-3">
@@ -71,18 +111,21 @@ export function Attendance({ courseId }: { courseId: string }) {
             )}
             <section className="grid gap-3">
               <h2 className="text-2xl font-bold">{t.sheets}</h2>
-              {sheets.length === 0 ? (
+              {past.length === 0 ? (
                 <Empty>{t.noSheets}</Empty>
               ) : (
                 <ul className={list}>
-                  {sheets.map((s) => (
+                  {past.map((s) => (
                     <li key={s.id} className={row}>
                       <div className="min-w-0 flex-1 basis-48">
                         <p className="font-semibold break-words">
                           {plainDay(s.date)}
                           {s.title && ` · ${s.title}`}
                         </p>
-                        <p className="text-muted text-[0.9375rem]">{t.counts(s.counts)}</p>
+                        <p className="text-muted text-[0.9375rem]">
+                          {s.session && `${st.hours(s.session)} · `}
+                          {s.session && hasNone(s.counts) ? st.noMarks : t.counts(s.counts)}
+                        </p>
                       </div>
                       <Button look="plain" onClick={() => setOpen({ sheet: s.id })}>
                         {t.open}
@@ -96,32 +139,90 @@ export function Attendance({ courseId }: { courseId: string }) {
                 </ul>
               )}
             </section>
-            {sheets.length > 0 && (
-              <section className="grid gap-3">
-                <h2 className="text-2xl font-bold">{t.students}</h2>
-                <ul className={list}>
-                  {students.map((s) => (
-                    <li key={s.id} className={row}>
-                      <p className="min-w-0 flex-1 basis-40 font-semibold break-words">{s.name}</p>
-                      <p className="text-muted text-[0.9375rem]">
-                        {s.counts.percent === null && s.counts.EXCUSED === 0
-                          ? t.none
-                          : t.counts(s.counts)}
-                      </p>
-                      {s.counts.percent !== null && (
-                        <p className="w-16 text-right text-lg font-bold tabular-nums">
-                          {t.percent(s.counts.percent)}
-                        </p>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </section>
+            {past.length > 0 && (
+              <AttendanceTable
+                courseId={courseId}
+                version={JSON.stringify(past.map((s) => [s.id, s.counts]))}
+              />
             )}
           </div>
-        )
-      }
+        );
+      }}
     </Loaded>
+  );
+}
+
+const hasNone = (c: CourseAttendance['sheets'][number]['counts']) =>
+  c.PRESENT + c.LATE + c.ABSENT + c.EXCUSED === 0;
+const NONE = { PRESENT: 0, LATE: 0, ABSENT: 0, EXCUSED: 0, percent: null };
+const asInput = ({ id, date, title, item_id, session, day_fixed }: Omit<Row, 'counts'>) =>
+  session && { id, dayFixed: day_fixed, session: { ...session, date, title, item_id } };
+
+/** Las sesiones con hora que están abiertas o por venir, primero la más cercana. */
+function Coming({
+  sheets,
+  onOpen,
+  onChange,
+}: {
+  sheets: Row[];
+  onOpen: (id: string) => void;
+  onChange: (row: Row) => void;
+}) {
+  const [all, setAll] = useState(false);
+  const [showing, setShowing] = useState<string | null>(null);
+  if (sheets.length === 0) return null;
+  const key = (s: Row) => `${s.date} ${s.session?.start ?? ''}`;
+  const sorted = [...sheets].sort((a, b) => key(a).localeCompare(key(b)));
+  return (
+    <section className="grid gap-3">
+      <h2 className="text-2xl font-bold">{st.coming}</h2>
+      <ul className={list}>
+        {sorted.slice(0, all ? undefined : FEW).map((s) => {
+          if (s.session === null) return null;
+          const { mode, state } = s.session;
+          const name = `${plainDay(s.date)}${s.title ? ` · ${s.title}` : ''}`;
+          return (
+            <li key={s.id} className={row}>
+              <div className="min-w-0 flex-1 basis-48">
+                <p className="font-semibold break-words">{name}</p>
+                <p className="text-muted text-[0.9375rem]">
+                  {st.hours(s.session)} · {st.modes[mode][0]}
+                </p>
+                {state === 'OPEN' && (
+                  <p className="text-ok text-[0.9375rem] font-semibold">
+                    {st.states.OPEN}
+                    {mode !== 'TEACHER' && ` · ${t.counts(s.counts)}`}
+                  </p>
+                )}
+              </div>
+              {mode === 'ROOM' && state === 'OPEN' && (
+                <Button aria-label={st.of(st.show, name)} onClick={() => setShowing(s.id)}>
+                  {st.show}
+                </Button>
+              )}
+              {state === 'OPEN' && (
+                <Button
+                  look="plain"
+                  aria-label={st.of(mode === 'TEACHER' ? t.take : st.who, name)}
+                  onClick={() => onOpen(s.id)}
+                >
+                  {mode === 'TEACHER' ? t.take : st.who}
+                </Button>
+              )}
+              <Button look="plain" aria-label={st.of(st.change, name)} onClick={() => onChange(s)}>
+                {st.change}
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+      {!all && sorted.length > FEW && (
+        <Button look="plain" className="justify-self-start" onClick={() => setAll(true)}>
+          {st.all(sorted.length)}
+        </Button>
+      )}
+      {showing && <RoomScreen sheetId={showing} onClose={() => setShowing(null)} />}
+    </section>
   );
 }
 
@@ -168,10 +269,12 @@ function TakeAttendance({
   courseId,
   open,
   onDone,
+  onChange,
 }: {
   courseId: string;
   open: Open;
   onDone: (next: Awaited<ReturnType<typeof attendance.save>> | null) => void;
+  onChange: (row: Row) => void;
 }) {
   const [sheet, error, setSheet] = useLoad(
     (signal) =>
@@ -183,6 +286,7 @@ function TakeAttendance({
   const [removing, setRemoving] = useState(false);
   const [missing, setMissing] = useState<string[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
+  const standing = useStanding(courseId);
   const form = useSubmit(async () => {
     if (sheet === null) return;
     setProblem(null);
@@ -220,12 +324,33 @@ function TakeAttendance({
           <form onSubmit={form.onSubmit} className="grid gap-5" noValidate>
             <h2 className="text-2xl font-bold">{t.take}</h2>
             <div className="grid gap-5 sm:grid-cols-2">
-              <Field
-                label={t.date}
-                type="date"
-                value={s.date}
-                onChange={(e) => setSheet({ ...s, date: e.target.value })}
-              />
+              {s.session ? (
+                <div className="grid content-start justify-items-start gap-1">
+                  <p className="font-semibold">{plainDay(s.date)}</p>
+                  <p className="text-muted">{st.hours(s.session)}</p>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onChange({
+                        ...s,
+                        id: s.id ?? '',
+                        day_fixed: s.day_fixed ?? false,
+                        counts: NONE,
+                      })
+                    }
+                    className="text-brand-ink min-h-11 font-semibold"
+                  >
+                    {st.changeHours}
+                  </button>
+                </div>
+              ) : (
+                <Field
+                  label={t.date}
+                  type="date"
+                  value={s.date}
+                  onChange={(e) => setSheet({ ...s, date: e.target.value })}
+                />
+              )}
               <Field
                 label={t.title}
                 hint={t.titleHint}
@@ -234,6 +359,15 @@ function TakeAttendance({
                 onChange={(e) => setSheet({ ...s, title: e.target.value })}
               />
             </div>
+            {s.session && s.session.mode !== 'TEACHER' && (
+              <p className="bg-soft rounded-xl px-4 py-3">
+                {s.session.state !== 'ENDED'
+                  ? st.openNote
+                  : s.untouched
+                    ? st.nobody
+                    : st.closedNote}
+              </p>
+            )}
             {s.id === null && s.item_id !== null && (
               <p className="bg-soft rounded-xl px-4 py-3">{t.suggested}</p>
             )}
@@ -244,6 +378,11 @@ function TakeAttendance({
                     <legend className="contents">
                       <span className="min-w-0 flex-1 basis-48 font-semibold break-words">
                         {p.name}
+                        {standing(p.id) !== '' && (
+                          <span className="text-muted block text-[0.9375rem] font-normal">
+                            {standing(p.id)}
+                          </span>
+                        )}
                         {p.joined_at && (
                           <span className="text-muted block text-[0.9375rem] font-normal">
                             {t.joined(p.joined_at)}

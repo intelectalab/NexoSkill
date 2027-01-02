@@ -85,6 +85,9 @@ export interface TeamAction {
   amount: number | null;
   count: number | null;
   reason: string | null;
+  /** El margen de alumnos, antes y después. */
+  from: number | null;
+  to: number | null;
 }
 
 const get =

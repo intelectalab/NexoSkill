@@ -13,6 +13,19 @@ export const amount = (key: string, value: Limit) =>
         ? `${number.format(value / 1024)} GB`
         : `${number.format(value)} MB`;
 
+/** «Enero de 2027», de «2027-01». */
+export const monthName = (month: string) => {
+  const said = new Date(`${month}-15T12:00:00`).toLocaleDateString('es-PE', {
+    month: 'long',
+    year: 'numeric',
+  });
+  return said.charAt(0).toUpperCase() + said.slice(1);
+};
+
+/** Cómo se llama lo que se cuenta. De los alumnos se dice cuáles: no son todos los matriculados. */
+export const countedName = ({ key, name }: { key: string; name: string }) =>
+  key === 'STUDENTS' ? 'Alumnos que entraron este mes' : name;
+
 export const states: Record<PlanState, string> = {
   TRIAL: 'En prueba',
   ACTIVE: 'Al día',
@@ -54,6 +67,21 @@ export const texts = {
   free: (used: string) => `${used}, sin límite`,
   full: 'Llegaste al límite',
   near: 'Cerca del límite',
+  over: 'Más de lo que trae el plan. Todos siguen entrando.',
+  apart: (size: string) => `Las entregas de los alumnos ocupan ${size} más. No cuentan en el plan.`,
+  active: {
+    title: 'Alumnos que entraron cada mes',
+    about:
+      'Se cuenta a cada alumno que entró al menos una vez en el mes. El matriculado que no entró no cuenta.',
+    count: (n: number) => `${number.format(n)} ${n === 1 ? 'alumno' : 'alumnos'}`,
+    soFar: 'hasta hoy',
+    unnamed: (n: number) =>
+      n === 1
+        ? '1 ya se eliminó y no tiene nombre'
+        : `${number.format(n)} ya se eliminaron y no tienen nombre`,
+    download: 'Descargar en Excel',
+    downloadOf: (month: string) => `Descargar en Excel los alumnos de ${month.toLowerCase()}`,
+  },
   includes: 'Qué incluye',
   yes: 'Incluido',
   no: 'No incluido',

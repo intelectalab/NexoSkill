@@ -31,8 +31,8 @@ return [
     */
 
     // Archivos de las instituciones: privados, fuera de la carpeta pública. En producción, un volumen que entra en cada respaldo.
-    // Todas las instituciones comparten el disco
-    'quota' => ['student_day_mb' => 300, 'staff_day_mb' => 3000, 'institution_gb' => (int) env('INSTITUTION_GB', 20)],
+    // Todas las instituciones comparten el disco. El tope de cada una es el de su plan; este es el techo del servidor, por encima del plan más grande que se venda en él
+    'quota' => ['student_day_mb' => 300, 'staff_day_mb' => 3000, 'institution_gb' => (int) env('INSTITUTION_GB', 50)],
     'files_disk' => env('FILES_DISK', 'files'),
 
     'disks' => [

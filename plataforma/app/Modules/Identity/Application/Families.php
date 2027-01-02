@@ -97,10 +97,38 @@ final readonly class Families implements Guardianship
 
     public function familiesOf(?array $studentIds): array
     {
-        return $this->context->elevate(function () use ($studentIds): array {
+        return $this->linked($studentIds, false);
+    }
+
+    public function hearing(array $studentIds): array
+    {
+        return $this->linked($studentIds, true);
+    }
+
+    public function hears(string $studentId): bool
+    {
+        return (bool) $this->between($this->person->id(), $studentId)->whereNotNull('verified_at')->value('attendance_news');
+    }
+
+    public function hear(string $studentId, bool $on): void
+    {
+        $me = $this->person->id();
+        // La base solo deja cambiar vínculos a la administración: se cambia por quien lo pide, y solo el suyo
+        $changed = $this->context->elevate(fn (): int => $this->between($me, $studentId)->whereNotNull('verified_at')->update(['attendance_news' => $on]));
+        abort_if($changed === 0, 404);
+    }
+
+    /**
+     * @param  list<string>|null  $studentIds
+     * @param  bool  $attendance  solo quienes quieren los avisos de asistencia
+     * @return array<string, list<string>>
+     */
+    private function linked(?array $studentIds, bool $attendance): array
+    {
+        return $this->context->elevate(function () use ($studentIds, $attendance): array {
             $families = [];
             foreach (DB::table('guardian_links as g')->join('users as u', 'u.id', '=', 'g.guardian_user_id')->whereNotNull('g.verified_at')->where('u.status', '<>', 'SUSPENDED')
-                ->when($studentIds !== null, fn (Builder $q) => $q->whereIn('g.student_user_id', $studentIds ?? []))
+                ->when($studentIds !== null, fn (Builder $q) => $q->whereIn('g.student_user_id', $studentIds ?? []))->when($attendance, fn (Builder $q) => $q->where('g.attendance_news', true))
                 ->orderBy('u.last_name')->orderBy('u.first_name')->get(['g.guardian_user_id', 'g.student_user_id']) as $row) {
                 $families[(string) $row->guardian_user_id][] = (string) $row->student_user_id;
             }

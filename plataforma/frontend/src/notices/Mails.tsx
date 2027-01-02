@@ -15,6 +15,7 @@ import { staffTools, TextToolsContext } from '../ui/text/upload';
 import { TextEditor } from '../ui/TextEditor';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
+import { AttendanceNews } from './AttendanceNews';
 import { type AutomaticMail, mails } from './mailsApi';
 import { texts as t } from './mailsTexts';
 import { Reminders } from './Reminders';
@@ -121,6 +122,7 @@ export function Mails() {
         }}
       </Loaded>
       <Reminders />
+      <AttendanceNews />
       {open?.what === 'see' && <Preview mail={open.mail} onClose={() => setOpen(null)} />}
       {open?.what === 'edit' && (
         <Edit

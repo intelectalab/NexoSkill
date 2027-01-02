@@ -14,6 +14,9 @@ export const texts = {
   openAll: 'Abrir todo',
   leftToDo: (n: number) =>
     n === 1 ? 'Falta 1 cosa por completar' : `Faltan ${String(n)} cosas por completar`,
+  /** De un curso oculto: lo muestra a sus alumnos. */
+  publish: 'Publicar',
+  publishLeft: (n: number) => `Publicar · ${n === 1 ? 'falta' : 'faltan'} ${String(n)}`,
   closeAll: 'Cerrar todo',
   preview: 'Así se verá',
   start: {
@@ -214,6 +217,8 @@ export const texts = {
     noMocks: 'Los simulacros se arman en «Evaluaciones», cuando quieras',
     emptyModule: (name: string) => `«${name}» no tiene contenido`,
     noTeacher: 'Aún no tiene docente',
+    publish: 'Publicar así',
+    publishHint: 'Puedes publicarlo aunque falte algo de la lista.',
     goContent: 'Ir a Contenido',
     goMocks: 'Ir a sus simulacros',
     /** En una sola línea. */

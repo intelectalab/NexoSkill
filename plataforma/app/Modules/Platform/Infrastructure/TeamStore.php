@@ -33,15 +33,19 @@ final class TeamStore
     {
         $like = '%'.addcslashes($text, '%_\\').'%';
 
-        return $this->db()->table('audit_events as e')->join('platform_admins as a', 'a.id', '=', 'e.platform_admin_id')->join('tenants as t', 't.id', '=', 'e.tenant_id')
-            ->when($text !== '', fn (Builder $q) => $q->where(fn (Builder $w) => $w->where('a.full_name', 'ilike', $like)->orWhere('t.name', 'ilike', $like)))
-            ->orderByDesc('e.created_at')->orderByDesc('e.id')->paginate(30, ['e.id', 'e.action', 'e.changes_json', 'e.created_at', 'a.full_name', 't.name'])
+        $ofAll = $this->db()->table('platform_audit_events as e')->selectRaw("e.id, e.action, e.changes_json, e.created_at, e.platform_admin_id, '' as name");
+        $events = $this->db()->table('audit_events as e')->join('tenants as t', 't.id', '=', 'e.tenant_id')->whereNotNull('e.platform_admin_id')->selectRaw('e.id, e.action, e.changes_json, e.created_at, e.platform_admin_id, t.name')->unionAll($ofAll);
+
+        return $this->db()->query()->fromSub($events, 'e')->join('platform_admins as a', 'a.id', '=', 'e.platform_admin_id')
+            ->when($text !== '', fn (Builder $q) => $q->where(fn (Builder $w) => $w->where('a.full_name', 'ilike', $like)->orWhere('e.name', 'ilike', $like)))
+            ->orderByDesc('e.created_at')->orderByDesc('e.id')->paginate(30, ['e.id', 'e.action', 'e.changes_json', 'e.created_at', 'a.full_name', 'e.name'])
             ->through(function (stdClass $e): array {
                 $changes = json_decode($e->changes_json, true);
+                $margin = $e->action === 'plans.student_margin_changed';
 
                 return ['id' => $e->id, 'action' => $e->action, 'at' => $e->created_at, 'by' => $e->full_name, 'institution' => $e->name,
                     // Solo lo que explica el cambio: nunca los datos que se escribieron
-                    'plan' => $changes['plan'] ?? null, 'amount' => $changes['amount'] ?? null, 'count' => $changes['count'] ?? null, 'reason' => $changes['reason'] ?? null];
+                    'plan' => $changes['plan'] ?? null, 'amount' => $changes['amount'] ?? null, 'count' => $changes['count'] ?? null, 'reason' => $changes['reason'] ?? null, 'from' => $margin ? $changes['from'] : null, 'to' => $margin ? $changes['to'] : null];
             });
     }
 

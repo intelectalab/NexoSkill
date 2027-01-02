@@ -228,7 +228,7 @@ CREATE POLICY lc_sel ON class_sessions FOR SELECT USING (tenant_id = app.tenant_
        AND e.student_id = app.user_id() AND e.status = 'ACTIVE')));
 CREATE POLICY lc_all ON class_sessions USING (tenant_id = app.tenant_id() AND app.is_staff()) WITH CHECK (tenant_id = app.tenant_id() AND app.is_staff());
 
--- La asistencia oficial es `live_class_attendances` (módulo Schedules). Esto la alimenta.
+-- La asistencia oficial es `attendance_marks` (módulo Agenda). Esto la alimenta.
 -- Registra que abrió la sala desde aquí. No prueba cuánto tiempo permaneció.
 CREATE TABLE class_session_joins (
     tenant_id UUID NOT NULL,

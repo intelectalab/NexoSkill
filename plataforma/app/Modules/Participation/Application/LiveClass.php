@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Participation\Application;
 
+use App\Modules\Participation\Domain\Events\ClassJoined;
 use App\Shared\Tenancy\TenantContext;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -47,7 +48,11 @@ final readonly class LiveClass
                 default => null,
             };
             $this->context->elevate(fn () => DB::table('class_session_joins')->insertOrIgnore(['tenant_id' => $this->context->tenantId(), 'class_session_id' => $class->id, 'user_id' => $room->personId]));
+            // Si la clase se pasó a otra fecha, la entrada que vale es la de ahora
+            $this->context->elevate(fn () => DB::table('class_session_joins')->where('class_session_id', $class->id)->where('user_id', $room->personId)->where('first_joined_at', '<', self::opens($class))->update(['first_joined_at' => now()]));
             $this->rooms->done($room);
+            // Anotar la asistencia es un extra: si falla, igual entra a su clase
+            rescue(fn () => event(new ClassJoined($room->itemId, $room->personId)));
         }
 
         return $class->join_url;

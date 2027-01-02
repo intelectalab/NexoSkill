@@ -233,7 +233,7 @@ final readonly class ImportQuestions
                 }
             }
             $ready[] = [
-                'number' => $one->number, 'line' => $one->line, 'name' => $one->name, 'kind' => $data['kind'], 'id' => $saved, 'stem' => $data['stem'],
+                'number' => $one->number, 'line' => $one->line, 'name' => $one->name, 'kind' => $data['kind'], 'id' => $saved, 'stem' => $data['stem'], 'level' => $one->level,
                 'topic' => $wanted->topicId === null ? $title : (string) DB::table('skills')->where('id', $wanted->topicId)->value('title'),
                 'notes' => array_values(array_unique($notes)), 'before' => $one->before, 'kept' => $one->kept, 'images' => count($one->pictures) + count($one->media),
                 'traits' => Traits::of($data), 'print' => $print, 'shown' => self::shown($data),

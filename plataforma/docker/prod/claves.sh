@@ -46,7 +46,7 @@ RESPALDO_S3_CLAVE=
 # Cuántas peticiones atiende a la vez. Unas 10 por núcleo.
 FPM_HIJOS=40
 
-# Cuántos GB de archivos puede guardar cada institución
-INSTITUCION_GB=20
+# Techo del servidor: cuántos GB puede guardar una institución, tenga el plan que tenga. Va por encima del plan más grande
+INSTITUCION_GB=50
 FIN
 echo "Listo: $archivo. Completa el correo y el destino de los respaldos."

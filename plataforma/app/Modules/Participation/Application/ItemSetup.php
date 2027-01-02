@@ -10,6 +10,7 @@ use App\Modules\Files\Application\Contracts\FileCatalog;
 use App\Modules\LiveGames\Application\Contracts\GameSetup;
 use App\Modules\LiveGames\Application\Contracts\PlayedGames;
 use App\Modules\Participation\Application\Contracts\SharedItems;
+use App\Modules\Participation\Domain\Events\ClassChanged;
 use App\Modules\Questions\Application\Contracts\QuestionCatalog;
 use App\Shared\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
@@ -67,6 +68,7 @@ final readonly class ItemSetup implements SharedItems
             unset($settings['class']);
             DB::table('class_sessions')->upsert([...$class, 'tenant_id' => $row->tenant_id, 'course_id' => $courseId, 'activity_id' => $itemId],
                 ['tenant_id', 'activity_id'], ['starts_at', 'duration_minutes', 'provider', 'join_url', 'recording_url', 'status']);
+            event(new ClassChanged($courseId, $itemId));
         }
         if ($type === 'VIDEO') {
             $file = $settings['file_id'] === null ? null : $this->files->describe([$settings['file_id']], 'course_resource')[$settings['file_id']] ?? null;
@@ -99,8 +101,9 @@ final readonly class ItemSetup implements SharedItems
 
     public function moveClass(string $itemId, CarbonImmutable $to): string
     {
-        $class = DB::table('class_sessions')->where('activity_id', $itemId)->lockForUpdate()->sole(['id', 'starts_at']);
+        $class = DB::table('class_sessions')->where('activity_id', $itemId)->lockForUpdate()->sole(['id', 'course_id', 'starts_at']);
         DB::table('class_sessions')->where('id', $class->id)->update(['starts_at' => $to]);
+        event(new ClassChanged($class->course_id, $itemId));
 
         return $class->starts_at;
     }

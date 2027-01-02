@@ -267,6 +267,8 @@ export interface ReadyQuestion {
   name: string;
   kind: string;
   topic: string;
+  /** El que traía el archivo. Null: no traía. */
+  level?: number | null;
   notes: string[];
   before: string;
   /** Lo que llegó entero: FORMULA, IMAGE, TABLE, UNIT, VARIABLES. */

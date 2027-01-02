@@ -23,6 +23,9 @@ final class CurrentPlan implements Plan
 
     public function left(string $key): ?int
     {
+        if ($key === 'STUDENTS') {
+            return $this->fits($key) ? null : 0;
+        }
         $cap = self::cap($key);
 
         return $cap === null ? null : max(0, $cap - (int) DB::scalar('select app.plan_used(app.tenant_id(), ?)', [$key]));
@@ -31,6 +34,11 @@ final class CurrentPlan implements Plan
     public function refusal(string $key): ?string
     {
         return $this->allows($key) ? null : PlanKeys::sentence($key, 0);
+    }
+
+    public function full(string $key): string
+    {
+        return PlanKeys::sentence($key, self::cap($key) ?? 0);
     }
 
     public function demand(string $key): void

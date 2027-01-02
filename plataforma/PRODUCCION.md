@@ -72,6 +72,8 @@ Mientras `CONTENT_DOMAIN` está vacío, nadie ve «Paquete SCORM» al armar un c
 
 ## Archivos más grandes
 
+Cuánto guarda en total lo dice su plan. Por encima hay un techo del servidor para cada institución, `INSTITUCION_GB` en `.env.produccion` (50 GB si no se escribe): tiene que superar al plan más grande que se venda aquí. Si una institución lo alcanza, llega un correo a quien administra la plataforma.
+
 Cada institución decide cuánto puede pesar un video, un audio, un documento o una imagen en Configuración › Institución, hasta lo que recibe el servidor: 32 MB. Subir ese tope cuesta disco y ancho de banda. Son dos valores, en este orden:
 
 1. **nginx** (y Caddy, si tiene su propio tope): `client_max_body_size` en `docker/prod/nginx-compartido.conf`, y `nginx -s reload`. Tiene que quedar unos MB por encima del de PHP.

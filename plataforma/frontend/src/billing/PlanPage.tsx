@@ -16,8 +16,9 @@ import { TextArea } from '../ui/TextArea';
 import { useLoad } from '../ui/useLoad';
 import { useSubmit } from '../ui/useSubmit';
 import { type MyPlan, myPlan, teacherPlan } from './api';
-import { amount, methods, states, texts as t } from './texts';
+import { amount, countedName, methods, states, texts as t } from './texts';
 import { BuyCredits } from './BuyCredits';
+import { StudentMonths } from './StudentMonths';
 import { Usage } from './Usage';
 import { when } from './when';
 import { Cut } from '../ui/Cut';
@@ -43,7 +44,7 @@ export function PlanPage({ personal = false }: { personal?: boolean }) {
         {({ plan }) =>
           plan ? (
             <>
-              <Shown plan={plan} />
+              <Shown plan={plan} sheet={from.sheet} />
               {asking && (
                 <Ask
                   plan={plan}
@@ -67,7 +68,7 @@ export function PlanPage({ personal = false }: { personal?: boolean }) {
   );
 }
 
-function Shown({ plan }: { plan: MyPlan }) {
+function Shown({ plan, sheet }: { plan: MyPlan; sheet: (month: string) => string }) {
   return (
     <>
       <div className="border-line bg-surface grid gap-2 rounded-2xl border p-6">
@@ -110,11 +111,15 @@ function Shown({ plan }: { plan: MyPlan }) {
         <ul className="grid gap-x-10 gap-y-6 sm:grid-cols-2">
           {plan.usage.map((of) => (
             <li key={of.key}>
-              <Usage of={of} name={of.name} />
+              <Usage of={of} name={countedName(of)} />
             </li>
           ))}
         </ul>
+        {!!plan.student_files_mb && (
+          <p className="text-muted">{t.apart(amount('STORAGE_MB', plan.student_files_mb))}</p>
+        )}
       </section>
+      <StudentMonths months={plan.months ?? []} sheet={sheet} />
       <section className="grid gap-4">
         <h2 className="text-2xl font-bold">{t.includes}</h2>
         <ul className="grid gap-x-10 sm:grid-cols-2">

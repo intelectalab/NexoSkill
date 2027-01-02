@@ -228,12 +228,15 @@ function Table({ rows, onOpen }: { rows: Row[]; onOpen: (open: Open) => void }) 
                   </th>
                 </tr>
               </thead>
-              <tbody className="max-sm:grid max-sm:gap-4">
+              <tbody className="max-sm:grid max-sm:grid-cols-1 max-sm:gap-4">
                 {courses.map((c) => {
                   const now = rate(c);
                   const low = now < ENOUGH;
                   return (
-                    <tr key={c.id} className="align-middle max-sm:grid max-sm:gap-1">
+                    <tr
+                      key={c.id}
+                      className="align-middle max-sm:grid max-sm:grid-cols-1 max-sm:gap-1"
+                    >
                       <th scope="row" className="py-1.5 pr-4 text-left font-normal break-words">
                         {c.course}
                       </th>

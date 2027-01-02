@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 
 import { Calendar } from '../agenda/Calendar';
+import { CardsPage as StudentCards } from '../cards/CardsPage';
+import { ScanPage } from '../cards/ScanPage';
 import { Campuses } from '../agenda/Campuses';
 import { MyTimetable, Timetables } from '../agenda/Timetable';
 import { Admin as CertificatesAdmin } from '../certificates/Admin';
@@ -28,6 +30,7 @@ import { BankView } from '../questions/BankView';
 import { StylesPage } from '../questions/StylesPage';
 import { TypesPage } from '../questions/TypesPage';
 import { CoursesReport } from '../reports/CourseReport';
+import { AttendancePage } from '../reports/AttendancePage';
 import { FollowUp, OnePerson } from '../reports/FollowUp';
 import { Overview } from '../reports/Overview';
 import { OfficePanel } from '../panel/OfficePanel';
@@ -246,6 +249,9 @@ export function Home({
     if (at === '/integraciones')
       return courseId === 'ia' ? <OwnKey onOpen={onLook} /> : <IntegrationsPage />;
     if (at === '/sedes') return <Campuses />;
+    if (at === '/asistencia') return <AttendancePage />;
+    if (at === '/carnes') return <StudentCards />;
+    if (at === '/escanear') return <ScanPage />;
     if (at === '/plantilla') return <TemplatePage institution={institution} onSaved={onLook} />;
     if (at === '/roles') return <Roles />;
     if (at === '/auditoria') return <Audit />;

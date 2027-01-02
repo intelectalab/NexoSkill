@@ -106,6 +106,13 @@ interface CourseDirectory
     /** Algo de fuera del curso pudo resolver lo que los alumnos todavía no ven: se vuelve a mirar. */
     public function recheck(string $courseId): void;
 
+    /**
+     * Los cursos donde hoy está ese alumno y en los que quien hace la petición puede hacer lo que pide la ruta. Una sola consulta.
+     *
+     * @return list<string>
+     */
+    public function sharedWith(string $studentId): array;
+
     /** @return list<string> los alumnos que hoy están en el curso */
     public function students(string $courseId): array;
 

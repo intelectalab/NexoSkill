@@ -28,8 +28,8 @@ final class MorningReport implements ShouldBeUnique, ShouldQueue
     public function handle(ClientPlans $clients): void
     {
         $today = now('America/Lima')->startOfDay();
-        $lines = ['Pruebas que terminan esta semana' => [], 'Pagos vencidos' => [], 'Sin actividad hace más de '.self::QUIET_DAYS.' días' => [], 'Cerradas hace 90 días: toca decidir si se eliminan' => [], 'De baja: ofréceles volver o llevarse sus datos' => []];
-        [$trials, $late, $quiet, $gone, $soon] = array_keys($lines);
+        $lines = ['Pruebas que terminan esta semana' => [], 'Pagos vencidos' => [], 'Llegaron a los alumnos de su plan, o lo pasaron: ofréceles el que sigue' => [], 'Sin actividad hace más de '.self::QUIET_DAYS.' días' => [], 'Cerradas hace 90 días: toca decidir si se eliminan' => [], 'De baja: ofréceles volver o llevarse sus datos' => []];
+        [$trials, $late, $over, $quiet, $gone, $soon] = array_keys($lines);
         foreach ($clients->clients() as $c) {
             $plan = $c['plan'];
             // Dada de baja a mano: se avisa a los 60, a los 85 y a los 90 días
@@ -51,6 +51,10 @@ final class MorningReport implements ShouldBeUnique, ShouldQueue
                 $lines[$late][] = "{$c['name']}: S/ ".number_format($plan['price'], 2).', hace '.-$left.($left === -1 ? ' día' : ' días').($plan['state'] === 'READ_ONLY' ? ', en solo lectura' : '');
             } elseif ($plan['state'] === 'ENDED' && $left <= -($plan['trial'] ? 120 : 135)) {
                 $lines[$gone][] = $c['name'];
+            }
+            ['used' => $used, 'limit' => $cap, 'stopped' => $stopped] = $c['students'];
+            if ($plan['state'] !== 'ENDED' && $cap !== null && $cap > 0 && ($used > $cap || $stopped)) {
+                $lines[$over][] = "{$c['name']}: $used de $cap este mes".($stopped ? ', ya no puede crear cuentas' : '');
             }
             if (in_array($plan['state'], ['TRIAL', 'ACTIVE'], true) && ($c['last_seen_at'] === null || Carbon::parse($c['last_seen_at'])->lt(now()->subDays(self::QUIET_DAYS)))) {
                 $lines[$quiet][] = $c['name'].($c['last_seen_at'] === null ? ': nadie entró todavía' : '');

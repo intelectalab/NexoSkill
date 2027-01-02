@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Billing\Http;
 
+use App\Modules\Billing\Application\Contracts\ActiveStudents;
 use App\Modules\Billing\Application\Contracts\PlanCoupons;
 use App\Modules\Billing\Application\PlanReport;
 use App\Modules\Billing\Domain\Events\PlanWanted;
@@ -13,6 +14,7 @@ use App\Shared\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /** «Plan y consumo», de la administración de la institución. */
 final readonly class PlanController
@@ -20,6 +22,14 @@ final readonly class PlanController
     public function show(PlanReport $report, TenantContext $context): JsonResponse
     {
         return new JsonResponse(['data' => $context->elevate($report->show(...))]);
+    }
+
+    /** Con nombres, los alumnos que contaron en un mes. */
+    public function students(string $month, ActiveStudents $students, TenantContext $context): BinaryFileResponse
+    {
+        abort_unless(preg_match(ActiveStudents::MONTH, $month) === 1, 404);
+
+        return $context->elevate(fn (): BinaryFileResponse => $students->sheet(DB::connection(), (string) $context->tenantId(), $month));
     }
 
     /** No cambia nada: le llega al equipo de NexoSkill como interesado. */
